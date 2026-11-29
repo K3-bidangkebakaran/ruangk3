@@ -5069,7 +5069,7 @@ const Cloud = {
     const keys = Object.keys(files).filter(k => !k.startsWith("doc:")); // berkas Word tidak perlu diunduh
     await this.fetchFiles(ev, files, keys, prog);
     Object.values(ev.lap.hari).forEach(h => { h.fotos = h.fotos.filter(Boolean); });
-    ev.sync = { h: {}, v: 0, sv: 0, at: Date.now(), folderUrl: r.folderUrl || "", ru };
+    ev.sync = { h: {}, v: 0, sv: 0, at: Date.now(), folderUrl: r.folderUrl || "", ru, sa: String(d.savedAt || "") }; // sa = versi data.json (savedAt) yang sama dengan salinan ini
     this.files(ev).forEach(f => ev.sync.h[f.key] = f.hash);
     ev.sync.bt = Merge.snap(ev); // dasar penggabungan: keadaan yang sama dengan Drive
     return ev;
@@ -5109,6 +5109,26 @@ const Cloud = {
     else await this.storeEv(ev);
     return true;
   },
+  /** Kolom "Diperbarui" di Drive juga berubah tiap kali Apps Script menyimpan foto/TTD dari APK PIC (picSheet_, tiap 5 menit),
+   *  padahal data.json tidak berubah. Dulu hal itu membuat SEMUA kegiatan tersebut (termasuk yang sudah selesai) diunduh ulang
+   *  lengkap dengan seluruh foto/TTD, digabung ulang dengan hasil PIC dan dikirim ulang ke APK -> jaringan penuh, kegiatan baru
+   *  terlambat sampai ke APK & hasil APK terlambat masuk web. Kini dicek dulu data.json saja (tanpa berkas): bila versinya
+   *  (savedAt) sama, atau isinya sama dengan salinan di perangkat ini, cukup catat waktu Drive. Mengembalikan true bila tidak perlu unduh. */
+  async cekRingan(e) {
+    const id = e.id, loc = EV.find(x => x.id === id);
+    if (!loc || !loc.cloud || (id === S.id && this.dirty(S))) return false;
+    const old = id === S.id ? S : await idbGet("event:" + id); if (!old || !old.sync) return false;
+    const r = await this.api("getEvent", { id }), d = r && r.event; if (!d) return false;
+    const sa = String(d.savedAt || "");
+    let sama = !!sa && old.sync.sa === sa;
+    if (!sama) { try { const { savedAt, ...isi } = d; sama = JSON.stringify(this.payload(id === S.id ? S : normalize(JSON.parse(JSON.stringify(old))))) === JSON.stringify(isi); } catch (_) { sama = false; } }
+    if (!sama) return false;
+    const ru = Number(e.updated) || 0;
+    if (id === S.id) { S.sync = { ...S.sync, ru, sa }; await idbPut("event:" + id, JSON.parse(JSON.stringify(S))).catch(() => { }); }
+    else { old.sync = { ...old.sync, ru, sa }; await idbPut("event:" + id, old).catch(() => { }); }
+    const i = EV.findIndex(x => x.id === id); if (i >= 0) { EV[i] = { ...EV[i], ru }; await idbPut(IDX, EV).catch(() => { }); }
+    return true;
+  },
   /** Samakan SEMUA kegiatan dengan Drive: yang belum ada diunduh, yang usang diperbarui, yang belum terkirim dikirim. Terbaru dulu. */
   async align() {
     if (!this.ready() || !navigator.onLine || this.alBusy || !Array.isArray(this.remote) || Date.now() - (this.remoteAt || 0) > 180000) return;
@@ -5123,7 +5143,10 @@ const Cloud = {
         for (const j of jobs) {
           for (let w = 0; loadBusy && w < 240; w++) await sleepMs(500); // pengguna sedang membuka kegiatan: beri jalan
           this.status(`☁️ Mengunduh kegiatan ${++i}/${jobs.length}…`, "busy");
-          try { if (await this.refresh(j.e.id)) n++; }
+          try {
+            if (j.st === "stale" && await this.cekRingan(j.e)) continue; // hanya kolom "Diperbarui" yang berubah (foto/TTD APK disimpan Apps Script), data.json sama: tidak perlu unduh ulang
+            if (await this.refresh(j.e.id)) n++;
+          }
           catch (e) { if (e && e.retry) break; } // sinyal buruk: berhenti, dicoba lagi otomatis
         }
         this.status();
@@ -5469,12 +5492,17 @@ const Pic = {
         this.drops = this.drops.filter(x => x !== id); await idbPut("pic-del", this.drops);
       }
       let nlRules = false, gagal = null; // satu kegiatan gagal tidak menghentikan kegiatan lain; dicoba lagi otomatis
-      for (const id of [...this.dirty]) { try {
+      const urut = id => id === S.id ? 0 : !this.hash[id] ? 1 : 2; // kegiatan yang sedang dibuka & kegiatan BARU (belum pernah ke APK) didahulukan; kegiatan lama tidak lagi menahan kegiatan baru
+      for (const id of [...this.dirty].sort((x, y) => urut(x) - urut(y))) { try {
         const ev = id === S.id ? S : (await idbGet("event:" + id));
         if (!ev) { this.dirty.delete(id); continue; }
         const n = this.node(ev); if (!n.nama || !n.tgl.length) { this.dirty.delete(id); continue; } // belum layak dikirim: butuh nama + tanggal (peserta boleh kosong, kegiatan tetap tampil di APK; dikirim lagi otomatis saat diubah)
         try { await this.pubNilai(id, ev, n); } catch (e) { if (/permission/i.test(String((e && e.message) || ""))) nlRules = true; } // daftar nama untuk link nilai narasumber; gagal (mis. aturan Firebase belum dipasang) tidak boleh menghalangi kegiatan ke APK
         await this.pubSelfie(id, ev, n); // daftar nama link absen selfie diterbitkan lebih dulu (ringan), tidak menunggu unggah gambar
+        if (!this.hash[id]) { // kegiatan baru: langsung tampil di APK, gambar dari website menyusul di bawah
+          const n0 = { ...n }, w0 = this.hash["wms:" + id] || ""; if (w0) n0.wm = w0;
+          await this.d.set(this.r(`dh_kegiatan/${id}`), { ...n0, upd: Date.now() }); this.hash[id] = fnv(JSON.stringify(n0)); await idbPut("pic-hash", this.hash).catch(() => { });
+        }
         let wmGagal = false;
         try { n.wm = await this.pubWeb(id, ev); } catch (e) { n.wm = this.hash["wms:" + id] || ""; wmGagal = true; } // gambar yang hanya ada di website ikut dikirim (supaya Word & foto di APK sama dengan website); gagal = dicoba lagi otomatis
         if (!n.wm) delete n.wm;
