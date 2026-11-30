@@ -2934,13 +2934,13 @@ const Ev = {
     if (!from) $("#f-kegiatan").focus();
   },
   /** hapus kegiatan dari perangkat ini TANPA bertanya. drive=true: antre hapus folder di Google Drive juga. */
-  async purge(id, drive) {
+  async purge(id, drive, simpanPic) { // simpanPic: data APK di Firebase TIDAK ikut dibuang (penghapusan yang hanya disimpulkan / diterima dari perangkat lain)
     tombAdd(id);
     if (id === S.id) { clearTimeout(saveT); saveT = null; }
     Cloud.gone.add(id);
     if (drive) { await Cloud.queueDelete(id); try { Pic.signal(id, true); } catch (_) { } } // perintah hapus disimpan dulu, jadi tidak hilang walau offline / aplikasi ditutup; akun / perangkat lain diberi tahu agar ikut menghapus
     await idbDel("event:" + id);
-    Pic.drop(id);
+    if (simpanPic) { Pic.dirty.delete(id); idbPut("pic-pub", [...Pic.dirty]).catch(() => { }); } else Pic.drop(id);
     EV = EV.filter(x => x.id !== id); await idbPut(IDX, EV).catch(() => { }); if (Pic.sfxSync) Pic.sfxSync();
     if (id === S.id) {
       S = blank(); landingLast = ""; applyState(); showLanding(true); // kegiatan yang sedang dibuka dihapus: kembali ke layar pilih kegiatan (tidak membuka kegiatan lain otomatis)
@@ -4698,6 +4698,25 @@ const Cloud = {
   },
   /** Kegiatan yang sudah dihapus di Google Drive (dari tab Rekap / perangkat lain) otomatis ikut dihapus di perangkat ini.
    *  Aman: hanya kegiatan yang sudah pernah tersinkron & tidak ada perubahan belum terkirim, dan dipastikan lagi ke Drive sebelum dihapus. */
+  /** Kegiatan yang pernah tersinkron tetapi kini "tidak ditemukan di Drive". Dulu langsung DIHAPUS dari perangkat ini DAN data APK-nya
+   *  di Firebase (dh_kegiatan/dh_hasil/dh_media) ikut dibuang -> kegiatan hilang di semua tempat bila Drive keliru menjawab (baris sheet /
+   *  folder hilang, folder dipindah/terhapus manual). Kini: hanya dihapus bila memang ada SINYAL HAPUS yang sah (dh_upd/{id}.del, dikirim
+   *  setiap tombol Hapus di aplikasi / Rekap), dan itu pun data APK tidak disentuh. Tanpa sinyal: kegiatan DIKIRIM ULANG ke Drive (folder
+   *  baru, semua berkas diunggah lagi). Mengembalikan true bila kegiatan dihapus dari perangkat ini. */
+  async hilangDiDrive(id) {
+    let sinyal = null;
+    try { if (await Pic.load()) sinyal = (await Promise.race([Pic.d.get(Pic.r("dh_upd/" + id)), new Promise((_, rej) => setTimeout(() => rej(new Error("waktu habis")), 15000))])).val(); } catch (_) { return false; } // tidak bisa memastikan: jangan apa-apakan dulu
+    const loc = EV.find(x => x.id === id), nm = (loc && loc.kegiatan) || "(tanpa nama)";
+    if (sinyal && sinyal.del) { await Ev.purge(id, false, true); toast(`Kegiatan "${nm}" sudah dihapus dari akun lain, jadi ikut dihapus di perangkat ini.`); return true; }
+    const raw = id === S.id ? S : await idbGet("event:" + id); if (!raw) return false;
+    const sy = raw.sync || {};
+    raw.sync = { ...sy, h: {}, at: 0, ru: 0, sa: "", v: (sy.v || 0) + 1, sv: sy.sv || 0 }; // dianggap belum pernah dikirim: dibuat ulang di Drive lengkap dengan berkasnya
+    if (id === S.id) await doSave(); else { await idbPut("event:" + id, raw); const i = EV.findIndex(x => x.id === id); if (i >= 0) { EV[i] = { ...meta(raw), updated: EV[i].updated }; await idbPut(IDX, EV).catch(() => { }); } }
+    this.gone.delete(id);
+    toast(`Kegiatan "${nm}" tidak ditemukan di Google Drive. Kegiatan TIDAK dihapus; dikirim ulang ke Drive dari perangkat ini.`);
+    this.schedule(1500);
+    return false;
+  },
   async reconcile(force) {
     if (!this.ready() || !navigator.onLine || this.recBusy || this.busy) return 0;
     if (!force && Date.now() - (this.recAt || 0) < 45000) return 0;
@@ -4729,9 +4748,9 @@ const Cloud = {
         if (e.id === S.id && this.dirty(S)) continue;
         try { await this.api("getEvent", { id: e.id }); continue; } // ternyata masih ada
         catch (x) { if (!/tidak ditemukan di Drive/i.test(String((x && x.message) || ""))) continue; }
-        await Ev.purge(e.id, false); n++;
+        if (await this.hilangDiDrive(e.id)) n++;
       }
-      if (n) toast(n === 1 ? "Satu kegiatan yang sudah dihapus di Google Drive ikut dihapus di perangkat ini." : `${n} kegiatan yang sudah dihapus di Google Drive ikut dihapus di perangkat ini.`);
+      if (n) toast(n === 1 ? "Satu kegiatan yang sudah dihapus dari akun lain ikut dihapus di perangkat ini." : `${n} kegiatan yang sudah dihapus dari akun lain ikut dihapus di perangkat ini.`);
     } catch (_) { }
     finally { this.recBusy = false; }
     setTimeout(() => this.align(), 0); // samakan isi perangkat ini dengan Drive (unduh yang baru / perbarui yang usang / kirim yang belum terkirim)
@@ -4815,7 +4834,7 @@ const Cloud = {
           const ent = (this.remote || []).find(x => x.id === ev.id);
           if (!ent && Array.isArray(this.remote) && this.remote.length && Date.now() - (this.remoteAt || 0) < 60000) {
             let hilang = false; try { await this.api("getEvent", { id: ev.id }); } catch (x) { hilang = /tidak ditemukan di Drive/i.test(String((x && x.message) || "")); }
-            if (hilang) { const nm = ev.acara.kegiatan || "(tanpa nama)"; await Ev.purge(ev.id, false); toast(`Kegiatan "${nm}" sudah dihapus dari akun lain, jadi ikut dihapus di perangkat ini.`); return; }
+            if (hilang) { if (await this.hilangDiDrive(ev.id)) return; if (ev !== S) ev.sync = { ...ev.sync, h: {}, at: 0, ru: 0, sa: "", v: (ev.sync.v || 0) + 1 }; v0 = ev.sync.v || 0; } // tidak dihapus dengan sengaja: dikirim ulang (lanjut di bawah)
           } else if (ent && (Number(ent.updated) || 0) > ev.sync.ru) {
             const R = await this.fetchEvent(ev.id), M = Merge.apply(ev, R);
             if (M) {
