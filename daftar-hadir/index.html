@@ -2916,6 +2916,7 @@ const Ev = {
       if (Array.isArray(d.peserta)) d.peserta = d.peserta.filter(p => p && typeof p === "object"); // baris peserta rusak (kosong) dibuang supaya kegiatan tetap bisa dibuka
       S = normalize(d); idbPut(CUR, S.id).catch(() => { });
       applyState(); setTab("data"); $("#saveSt").textContent = "Tersimpan otomatis"; toast("Kegiatan dibuka.");
+      setTimeout(() => Cloud.segarkanSatu(id).catch(() => { }), 800);
     } catch (e) { console.error(e); $("#saveSt").textContent = "Gagal membuka kegiatan"; toast("Gagal membuka kegiatan: " + String((e && e.message) || e).slice(0, 160)); }
     finally { this.loading = false; loadBusy = Math.max(0, loadBusy - 1); }
   },
@@ -2996,6 +2997,14 @@ Ev.quick = function () {
    Dibuka di luar panel admin: persen foto dari data perangkat, status menurut tanggal, aktivitas tidak tersedia. */
 var KPS; // var: aman dipanggil sebelum baris ini dijalankan (kpRender keluar lebih dulu)
 function kpPar(fn, arg) { try { const w = window.parent; return w && w !== window && typeof w[fn] === "function" ? w[fn](arg) : null; } catch (_) { return null; } }
+/* Kegiatan SELESAI (tanda Selesai APK PIC / Selesai paksa admin, rumus dhSelesai di panel admin) dibekukan: tidak diunduh ulang dari Drive,
+   tidak diperiksa ulang hasil PIC-nya tiap sesi, dan tidak dikirim ulang ke APK -- kecuali admin membukanya atau ada isian PIC baru.
+   Tanpa panel admin (aplikasi dibuka sendiri): dari snapshot dh_hasil (tanda selT terbaru); tidak tahu = dianggap belum selesai (diproses seperti biasa). */
+function selesaiKeg(id) {
+  const info = kpPar("dhPanelInfo"), x = info && info.ev && info.ev[id];
+  if (x && x.selesai != null) return !!x.selesai;
+  try { const A = Pic.snapAll && Pic.snapAll[id]; if (!A) return false; let best = null; Object.values(A).forEach(h => { if (h && typeof h === "object" && h.selT && (!best || h.selT > best.t)) best = { t: h.selT, v: !!h.selesai }; }); return !!(best && best.v); } catch (_) { return false; }
+}
 function kpFrac(v) { const m = /^(\d+)\s*\/\s*(\d+)$/.exec(String(v == null ? "" : v).trim()); return m ? [+m[1], +m[2]] : null; }
 function kpWaktu(t) { const d = new Date(+t); if (!(+t)) return ""; const B = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]; return `${d.getDate()} ${B[d.getMonth()]} ${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`; }
 function kpRender() {
@@ -5094,12 +5103,12 @@ const Cloud = {
     return ev;
   },
   /** simpan kegiatan hasil unduhan ke perangkat ini TANPA membukanya */
-  async storeEv(ev) {
+  async storeEv(ev, lunak = true) { // lunak: salinan hasil UNDUHAN Drive -> dikirim ke APK hanya bila APK belum punya kegiatan ini (tidak menimpa versi server)
     await idbPut("event:" + ev.id, ev);
     const m = meta(ev), i = EV.findIndex(e => e.id === ev.id);
     if (i >= 0) EV[i] = m; else EV.push(m);
     await idbPut(IDX, EV);
-    Pic.mark(ev.id); // kegiatan hasil unduhan Drive (mis. diinput di admin LPMI01 / perangkat lain) ikut dikirim ke aplikasi PIC; yang tidak berubah dilewati lewat hash
+    Pic.mark(ev.id, lunak); // kegiatan hasil unduhan Drive (mis. diinput di admin LPMI01 / perangkat lain) ikut dikirim ke aplikasi PIC; yang tidak berubah dilewati lewat hash
   },
   /** Samakan satu kegiatan di perangkat ini dengan Drive (kegiatan baru diunduh; yang sudah ada diperbarui). Mengembalikan true bila diganti. */
   async refresh(id, force) {
@@ -5114,7 +5123,7 @@ const Cloud = {
     if (!force && lokalBerubah) { // ada perubahan di sini DAN di akun lain: digabung per isian, tidak ada yang ditimpa
       if (id === S.id && (saveT || Date.now() - lastEditAt < 10000)) { this.waitEdit = true; return false; }
       const M = Merge.apply(id === S.id ? S : old, ev); if (!M) return false;
-      if (id === S.id) { S = M; await doSave(); applyState(); } else await this.storeEv(M);
+      if (id === S.id) { S = M; await doSave(); applyState(); } else await this.storeEv(M, false); // hasil gabungan memuat perubahan di sini: kirim biasa
       if (this.dirty(M)) this.schedule(1500); // hasil gabungan memuat perubahan di sini: kirim ke Drive
       return true;
     }
@@ -5124,7 +5133,7 @@ const Cloud = {
     }
     if (old && Array.isArray(old.hapus) && old.hapus.length) ev.hapus = [...new Set([...(ev.hapus || []), ...old.hapus])].slice(-1000);
     if (old && old.pic) ev.pic = { ...old.pic, msig: "x", merged: 0 }; // catatan PIC milik perangkat ini dipertahankan; tanda "sudah digabung" dicabut: versi Drive bisa belum memuat foto/TTD dari PIC, jadi hasil PIC digabung ulang pada penarikan berikutnya
-    if (id === S.id) { S = ev; await doSave(); applyState(); }
+    if (id === S.id) { S = ev; await doSave(); applyState(); Pic.mark(S.id, true); } // salinan unduhan: jangan menimpa versi APK
     else await this.storeEv(ev);
     return true;
   },
@@ -5133,6 +5142,13 @@ const Cloud = {
    *  lengkap dengan seluruh foto/TTD, digabung ulang dengan hasil PIC dan dikirim ulang ke APK -> jaringan penuh, kegiatan baru
    *  terlambat sampai ke APK & hasil APK terlambat masuk web. Kini dicek dulu data.json saja (tanpa berkas): bila versinya
    *  (savedAt) sama, atau isinya sama dengan salinan di perangkat ini, cukup catat waktu Drive. Mengembalikan true bila tidak perlu unduh. */
+  /** kegiatan dibuka admin: bila salinan Drive lebih baru (mis. kegiatan Selesai yang dibekukan), samakan dulu */
+  async segarkanSatu(id) {
+    if (!this.ready() || !navigator.onLine) return;
+    const e = this.remoteList().find(x => x.id === id); if (!e) return;
+    const st = this.stateOf(e); if (st !== "stale") return;
+    try { if (await this.cekRingan(e)) return; if (await this.refresh(id)) toast("Kegiatan diperbarui dari Google Drive."); } catch (_) { }
+  },
   async cekRingan(e) {
     const id = e.id, loc = EV.find(x => x.id === id);
     if (!loc || !loc.cloud || (id === S.id && this.dirty(S))) return false;
@@ -5151,11 +5167,13 @@ const Cloud = {
   /** Samakan SEMUA kegiatan dengan Drive: yang belum ada diunduh, yang usang diperbarui, yang belum terkirim dikirim. Terbaru dulu. */
   async align() {
     if (!this.ready() || !navigator.onLine || this.alBusy || !Array.isArray(this.remote) || Date.now() - (this.remoteAt || 0) > 180000) return;
+    { const info = kpPar("dhPanelInfo"), belum = info ? !info.hasil : !Pic.snapAll; if (belum && (this.alWait = (this.alWait || 0) + 1) <= 10) { setTimeout(() => this.align(), 3000); return; } } // status Selesai (panel admin / hasil PIC) belum terbaca: tunggu sebentar (maks. 30 dtk)
     this.alBusy = true; let n = 0;
     try {
       const q = (await idbGet(DEL_KEY)) || [];
       const jobs = this.remoteList().filter(e => !TOMBS.has(e.id) && !q.includes(e.id)).sort((x, y) => String(y.tanggal).localeCompare(String(x.tanggal)))
-        .map(e => ({ e, st: this.stateOf(e) })).filter(j => j.st === "new" || j.st === "stale" || j.st === "conflict");
+        .map(e => ({ e, st: this.stateOf(e) })).filter(j => j.st === "new" || j.st === "stale" || j.st === "conflict")
+        .filter(j => j.e.id === S.id || j.st === "conflict" || !selesaiKeg(j.e.id)); // kegiatan SELESAI dibekukan: tidak diunduh/diperbarui otomatis (diambil saat admin membukanya)
       if (jobs.length) {
         toast(jobs.length === 1 ? "Menyamakan 1 kegiatan dari Google Drive…" : `Menyamakan ${jobs.length} kegiatan dari Google Drive…`);
         let i = 0;
@@ -5419,20 +5437,21 @@ const Pic = {
     b.textContent = txt; b.title = tip;
   },
   async start() {
-    this.dirty = new Set((await idbGet("pic-pub")) || []); this.hash = (await idbGet("pic-hash")) || {}; this.drops = (await idbGet("pic-del") || []);
+    this.dirty = new Set((await idbGet("pic-pub")) || []); this.hash = (await idbGet("pic-hash")) || {}; this.drops = (await idbGet("pic-del") || []); this.lunak = new Set((await idbGet("pic-lunak")) || []);
     if (!(await idbGet("pic-seeded"))) { // sekali: kegiatan terbaru yang sudah ada ikut dikirim ke PIC
       await idbPut("pic-seeded", 1);
       const batas = Date.now() - 30 * 864e5;
-      for (const e of EV) { const l = (e.hari && e.hari[e.hari.length - 1]) || e.tanggal2 || e.tanggal; if (e.kegiatan && (!l || new Date(l + "T00:00:00").getTime() >= batas)) this.dirty.add(e.id); }
-      await idbPut("pic-pub", [...this.dirty]);
+      for (const e of EV) { const l = (e.hari && e.hari[e.hari.length - 1]) || e.tanggal2 || e.tanggal; if (e.kegiatan && (!l || new Date(l + "T00:00:00").getTime() >= batas)) { this.dirty.add(e.id); this.lunak.add(e.id); } }
+      await idbPut("pic-pub", [...this.dirty]); await idbPut("pic-lunak", [...this.lunak]);
     }
     if (!(await idbGet("pic-seed-v23"))) { // sekali: kegiatan terbaru dikirim ulang agar status TTD/foto dari website ikut terbaca di APK (yang tidak berubah dilewati lewat hash)
       await idbPut("pic-seed-v23", 1);
       const batas = Date.now() - 60 * 864e5;
-      for (const e of EV) { const l = (e.hari && e.hari[e.hari.length - 1]) || e.tanggal2 || e.tanggal; if (e.kegiatan && (!l || new Date(l + "T00:00:00").getTime() >= batas)) this.dirty.add(e.id); }
-      await idbPut("pic-pub", [...this.dirty]);
+      for (const e of EV) { const l = (e.hari && e.hari[e.hari.length - 1]) || e.tanggal2 || e.tanggal; if (e.kegiatan && (!l || new Date(l + "T00:00:00").getTime() >= batas)) { this.dirty.add(e.id); this.lunak.add(e.id); } }
+      await idbPut("pic-pub", [...this.dirty]); await idbPut("pic-lunak", [...this.lunak]);
     }
     this.status();
+    setTimeout(() => { this.load().then(ok => { if (ok) this.bersihSampah(); }).catch(() => { }); }, 60000); // bersihkan Sampah (> 30 hari) satu menit setelah dibuka
     window.addEventListener("online", () => { this.status(); this.flush(); this.pullAll(); });
     window.addEventListener("offline", () => this.status());
     const kirimSkrg = () => { if (this.dirty.size && navigator.onLine) { clearTimeout(this.t); this.flush(); } }; // tab ditutup/disembunyikan: kirim sekarang juga
@@ -5478,8 +5497,11 @@ const Pic = {
     }
     if (kick) Cloud.kickSoon();
   },
-  mark(id) {
+  mark(id, lunak) {
     if (!id) return;
+    this.lunak = this.lunak || new Set();
+    if (lunak) this.lunak.add(id); else this.lunak.delete(id); // lunak = salinan unduhan/awal perangkat baru: dikirim hanya bila server belum punya kegiatan ini
+    idbPut("pic-lunak", [...this.lunak]).catch(() => { });
     this.dirty.add(id); idbPut("pic-pub", [...this.dirty]).catch(() => { });
     clearTimeout(this.t); this.t = setTimeout(async () => { for (let i = 0; loadBusy && i < 120; i++) await sleepMs(1000); this.flush(); }, 800); // cepat: PIC melihat perubahan dalam hitungan detik
   },
@@ -5504,10 +5526,11 @@ const Pic = {
     if (!navigator.onLine) { this.status(); return; }
     if (!(await this.load())) { this.status(); clearTimeout(this.t); this.t = setTimeout(() => this.flush(), 30000); return; }
     try {
-      for (const id of [...this.drops]) { // kegiatan yang dihapus: buang juga dari aplikasi PIC
-        await Promise.all(["dh_kegiatan", "dh_hasil", "dh_media", "dh_wmedia", "dh_wmedia_st"].map(n => this.d.remove(this.r(`${n}/${id}`))));
+      for (const id of [...this.drops]) { // kegiatan yang dihapus: hilang dari aplikasi PIC SEKARANG, tetapi hasil & gambar PIC disimpan 30 hari di "Sampah" (bisa dipulihkan)
+        await this.d.remove(this.r(`dh_kegiatan/${id}`)); // APK membuang kegiatan yang tidak ada di dh_kegiatan; Apps Script juga melewatinya
+        const t = Date.now(); try { await this.d.set(this.r(`dh_sampah/${id}`), { t, by: Cloud.dev() }); } catch (_) { } // penanda (aturan Firebase menolak = tetap aman, ada catatan lokal)
+        const L = (await idbGet("pic-sampah")) || {}; L[id] = L[id] || t; await idbPut("pic-sampah", L).catch(() => { });
         if (this.wmine) { delete this.wmine[id]; await idbPut("pic-wmine", this.wmine).catch(() => { }); } delete this.hash["wm:" + id]; delete this.hash["wms:" + id];
-        await this.hapusSelfieSemua(id);
         this.drops = this.drops.filter(x => x !== id); await idbPut("pic-del", this.drops);
       }
       let nlRules = false, gagal = null; // satu kegiatan gagal tidak menghentikan kegiatan lain; dicoba lagi otomatis
@@ -5515,6 +5538,11 @@ const Pic = {
       for (const id of [...this.dirty].sort((x, y) => urut(x) - urut(y))) { try {
         const ev = id === S.id ? S : (await idbGet("event:" + id));
         if (!ev) { this.dirty.delete(id); continue; }
+        if (this.lunak && this.lunak.has(id)) { // salinan unduhan: APK sudah punya kegiatan ini -> versi server tidak ditimpa
+          const ada = (await this.d.get(this.r(`dh_kegiatan/${id}/upd`))).val();
+          this.lunak.delete(id); idbPut("pic-lunak", [...this.lunak]).catch(() => { });
+          if (ada) { this.dirty.delete(id); continue; }
+        }
         const n = this.node(ev); if (!n.nama || !n.tgl.length) { this.dirty.delete(id); continue; } // belum layak dikirim: butuh nama + tanggal (peserta boleh kosong, kegiatan tetap tampil di APK; dikirim lagi otomatis saat diubah)
         try { await this.pubNilai(id, ev, n); } catch (e) { if (/permission/i.test(String((e && e.message) || ""))) nlRules = true; } // daftar nama untuk link nilai narasumber; gagal (mis. aturan Firebase belum dipasang) tidak boleh menghalangi kegiatan ke APK
         await this.pubSelfie(id, ev, n); // daftar nama link absen selfie diterbitkan lebih dulu (ringan), tidak menunggu unggah gambar
@@ -5535,6 +5563,24 @@ const Pic = {
     await idbPut("pic-pub", [...this.dirty]).catch(() => { });
     this.status();
     this.bersihkan();
+  },
+  /** Bersihkan "Sampah": hasil/gambar PIC kegiatan yang dihapus > 30 hari lalu dibuang permanen (dicek maks. 2x sehari).
+   *  Kegiatan yang sudah dipulihkan (ada lagi di dh_kegiatan) tidak dibuang; penandanya dilepas. */
+  async bersihSampah() {
+    try {
+      const now = Date.now(); if (now - ((await idbGet("sampah-cek")) || 0) < 12 * 3600e3) return; await idbPut("sampah-cek", now).catch(() => { });
+      let srv = {}; try { srv = (await this.d.get(this.r("dh_sampah"))).val() || {}; } catch (_) { }
+      const L = (await idbGet("pic-sampah")) || {}, semua = { ...L };
+      Object.entries(srv).forEach(([id, v]) => { const t = Number(v && v.t) || 0; if (t && (!semua[id] || t < semua[id])) semua[id] = t; });
+      for (const [id, t] of Object.entries(semua)) {
+        const pulih = (await this.d.get(this.r(`dh_kegiatan/${id}/upd`))).val();
+        if (!pulih && now - t < 30 * 864e5) continue; // belum 30 hari
+        if (!pulih) { await Promise.all(["dh_hasil", "dh_media", "dh_wmedia", "dh_wmedia_st"].map(n => this.d.remove(this.r(`${n}/${id}`)))); await this.hapusSelfieSemua(id); }
+        try { await this.d.remove(this.r(`dh_sampah/${id}`)); } catch (_) { }
+        delete L[id];
+      }
+      await idbPut("pic-sampah", L).catch(() => { });
+    } catch (_) { }
   },
   drop(id) {
     this.dirty.delete(id); delete this.hash[id]; idbPut("pic-hash", this.hash).catch(() => { });
@@ -5581,7 +5627,7 @@ const Pic = {
         const cur = kid === S.id ? S : await idbGet("event:" + kid);
         const sig = Object.entries(all[kid] || {}).filter(([, x]) => x && typeof x === "object").map(([u, x]) => `${u}:${x.upd || 0}:${x.rev || 0}:${x.dev || ""}`).sort().join("|"); // sidik semua akun PIC (bukan hanya jam): HP dengan jam lebih lambat tidak terlewat
         const sudah = !!(cur && cur.pic && (cur.pic.msig ? cur.pic.msig === sig : (cur.pic.merged || 0) >= upd));
-        const cek = sudah && !this.healed.has(kid); this.healed.add(kid);
+        const cek = sudah && !this.healed.has(kid) && !selesaiKeg(kid); this.healed.add(kid); // kegiatan Selesai: tidak diperiksa ulang tiap sesi (hanya bila ada isian PIC baru)
         if (!force && sudah && !(cek && this.picGaps(kid === S.id ? S : normalize(cur), all[kid]) > 0)) return;  // sudah digabung (sekali per sesi diperiksa: foto/TTD yang dicatat PIC tetapi tidak ada di kegiatan ini ikut digabung ulang)
         const media = await this.mediaFor(kid, all[kid], force);
         await this.lock(kid, async () => {
@@ -5639,7 +5685,11 @@ const Pic = {
     let nx = 0;
     await Promise.all(Array.from({ length: Math.min(3, put.length) }, async () => { while (nx < put.length) { const [k, u, h] = put[nx++]; await this.d.set(this.r(`dh_wmedia/${id}/${k}`), u); upd[k] = h; st[k] = h; } }));
     const keep = new Set(up.map(x => x[0]));
-    for (const k of was) if (!keep.has(k) && k in st) { await this.d.remove(this.r(`dh_wmedia/${id}/${k}`)); upd[k] = null; delete st[k]; }
+    // Gambar hanya DIBUANG dari APK bila admin memang mengubah kegiatan ini di perangkat ini (ada perubahan belum terkirim / baru diedit).
+    // Dulu salinan yang baru diunduh (berkasnya belum lengkap) ikut membuang gambar di APK -> data "hilang lalu muncul lagi" / hilang sungguhan.
+    const bolehBuang = Cloud.dirty(ev) || (id === S.id && Date.now() - lastEditAt < 300000);
+    if (bolehBuang) { for (const k of was) if (!keep.has(k) && k in st) { await this.d.remove(this.r(`dh_wmedia/${id}/${k}`)); upd[k] = null; delete st[k]; } }
+    else for (const k of was) if (!keep.has(k) && k in st) keep.add(k); // belum dibuang: tetap tercatat milik perangkat ini
     if (Object.keys(upd).length) await this.d.update(this.r("dh_wmedia_st/" + id), upd);
     mine[id] = [...keep]; await idbPut("pic-wmine", mine).catch(() => { });
     const sig = Object.keys(st).length ? fnv(Object.keys(st).sort().map(k => k + "=" + st[k]).join("|")) : "";
@@ -5998,7 +6048,7 @@ const Pic = {
       for (let i = 0; loadBusy && i < 120; i++) await sleepMs(1000);
       if (!(await this.load())) return false;
       toast("Sinkron penuh terjadwal: menyamakan semua absensi website dan aplikasi PIC…");
-      EV.forEach(e => { if (e && e.id) this.dirty.add(e.id); }); await idbPut("pic-pub", [...this.dirty]).catch(() => { });
+      EV.forEach(e => { if (e && e.id) { this.dirty.add(e.id); if (!this.hash[e.id]) (this.lunak = this.lunak || new Set()).add(e.id); } }); await idbPut("pic-pub", [...this.dirty]).catch(() => { });
       await this.flush();
       if (Cloud.ready()) { try { await Cloud.reconcile(true); await sleepMs(300); for (let i = 0; i < 240 && Cloud.alBusy; i++) await sleepMs(500); } catch (_) { } }
       await this.pullAll(false, true); if (this.err) return false;
