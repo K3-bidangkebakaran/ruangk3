@@ -3000,6 +3000,7 @@ function kpPar(fn, arg) { try { const w = window.parent; return w && w !== windo
 /* Kegiatan SELESAI (tanda Selesai APK PIC / Selesai paksa admin, rumus dhSelesai di panel admin) dibekukan: tidak diunduh ulang dari Drive,
    tidak diperiksa ulang hasil PIC-nya tiap sesi, dan tidak dikirim ulang ke APK -- kecuali admin membukanya atau ada isian PIC baru.
    Tanpa panel admin (aplikasi dibuka sendiri): dari snapshot dh_hasil (tanda selT terbaru); tidak tahu = dianggap belum selesai (diproses seperti biasa). */
+const verDj = d => String((d && (d.webSavedAt || d.savedAt)) || ""); // versi data.json milik web (tahap 2: server menggabung isian APK tanpa mengubah versi ini)
 function selesaiKeg(id) {
   const info = kpPar("dhPanelInfo"), x = info && info.ev && info.ev[id];
   if (x && x.selesai != null) return !!x.selesai;
@@ -4008,7 +4009,7 @@ setTimeout(() => { try { tenantAuto(); } catch (e) { } setInterval(() => { try {
 }
 
 /* ---------- sinkron Google Drive (lewat Google Apps Script) ---------- */
-const CFG_LS = "rk3_dh_cfg", CFG_HAD = "rk3_dh_had", CFG_BAK = "rk3_dh_bak", DRIVE_URL_OK = /^https:\/\/script\.google(usercontent)?\.com\//, API_VER = 11; // API_VER: versi Code.gs yang dibutuhkan aplikasi ini
+const CFG_LS = "rk3_dh_cfg", CFG_HAD = "rk3_dh_had", CFG_BAK = "rk3_dh_bak", DRIVE_URL_OK = /^https:\/\/script\.google(usercontent)?\.com\//, API_VER = 12; // API_VER: versi Code.gs yang dibutuhkan aplikasi ini
 const REMOTE_KEY = "cloud-remote-list"; // salinan terakhir daftar kegiatan di Drive (supaya langsung tampil)
 const CLOUD_KEY = "cloud-config", CLOUD_BAK = "cloud-config-bak", DEL_KEY = "cloud-del"; // DEL_KEY: antrean kegiatan yang harus dihapus juga di Google Drive
 function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + ":" + str.length; }
@@ -4924,7 +4925,7 @@ const Cloud = {
       const removed = Object.keys(ev.sync.h).filter(k => !keys.has(k));
       const r = await this.api("saveEvent", { event: this.payload(ev), keys: [...keys], removed });
       removed.forEach(k => delete ev.sync.h[k]);
-      ev.sync.at = Date.now(); ev.sync.sv = v0; ev.sync.folderUrl = r.folderUrl || ev.sync.folderUrl; ev.sync.ru = Number(r.updated) || 0; // Apps Script v8 mengembalikan waktu 'Diperbarui'
+      ev.sync.at = Date.now(); ev.sync.sv = v0; ev.sync.folderUrl = r.folderUrl || ev.sync.folderUrl; ev.sync.ru = Number(r.updated) || 0; if (r.savedAt) ev.sync.sa = String(r.savedAt); // Apps Script v8 mengembalikan waktu 'Diperbarui'; v12 versi data.json (savedAt)
       ev.sync.bt = bt0; try { Pic.signal(ev.id, false); } catch (_) { } // beri tahu akun / perangkat lain: kegiatan ini baru diperbarui di Drive
       if (ev === S) save(); else if (!this.gone.has(ev.id)) await idbPut("event:" + ev.id, JSON.parse(JSON.stringify(ev))).catch(() => { });
       this.fail = 0; this.nextAt = 0; this.lastErr = null; this.status(); this.heal();
@@ -5097,7 +5098,7 @@ const Cloud = {
     const keys = Object.keys(files).filter(k => !k.startsWith("doc:")); // berkas Word tidak perlu diunduh
     await this.fetchFiles(ev, files, keys, prog);
     Object.values(ev.lap.hari).forEach(h => { h.fotos = h.fotos.filter(Boolean); });
-    ev.sync = { h: {}, v: 0, sv: 0, at: Date.now(), folderUrl: r.folderUrl || "", ru, sa: String(d.savedAt || "") }; // sa = versi data.json (savedAt) yang sama dengan salinan ini
+    ev.sync = { h: {}, v: 0, sv: 0, at: Date.now(), folderUrl: r.folderUrl || "", ru, sa: verDj(d) }; // sa = versi data.json (savedAt) yang sama dengan salinan ini
     this.files(ev).forEach(f => ev.sync.h[f.key] = f.hash);
     ev.sync.bt = Merge.snap(ev); // dasar penggabungan: keadaan yang sama dengan Drive
     return ev;
@@ -5149,14 +5150,14 @@ const Cloud = {
     const st = this.stateOf(e); if (st !== "stale") return;
     try { if (await this.cekRingan(e)) return; if (await this.refresh(id)) toast("Kegiatan diperbarui dari Google Drive."); } catch (_) { }
   },
-  async cekRingan(e) {
+  async cekRingan(e) { // (verDj: versi data.json milik web = webSavedAt bila server sudah menggabung isian APK, selain itu savedAt)
     const id = e.id, loc = EV.find(x => x.id === id);
     if (!loc || !loc.cloud || (id === S.id && this.dirty(S))) return false;
     const old = id === S.id ? S : await idbGet("event:" + id); if (!old || !old.sync) return false;
     const r = await this.api("getEvent", { id }), d = r && r.event; if (!d) return false;
-    const sa = String(d.savedAt || "");
-    let sama = !!sa && old.sync.sa === sa;
-    if (!sama) { try { const { savedAt, ...isi } = d; sama = JSON.stringify(this.payload(id === S.id ? S : normalize(JSON.parse(JSON.stringify(old))))) === JSON.stringify(isi); } catch (_) { sama = false; } }
+    const sa = verDj(d);
+    let sama = !!sa && old.sync.sa === sa; // isian APK yang digabung server (savedBy "pic") tidak mengubah versi web -> tidak diunduh ulang (isian APK masuk lewat Firebase)
+    if (!sama) { try { const { savedAt, webSavedAt, savedBy, picAt, ...isi } = d; sama = JSON.stringify(this.payload(id === S.id ? S : normalize(JSON.parse(JSON.stringify(old))))) === JSON.stringify(isi); } catch (_) { sama = false; } }
     if (!sama) return false;
     const ru = Number(e.updated) || 0;
     if (id === S.id) { S.sync = { ...S.sync, ru, sa }; await idbPut("event:" + id, JSON.parse(JSON.stringify(S))).catch(() => { }); }
@@ -6013,16 +6014,17 @@ const Pic = {
       if (ulang) await idbPut("pic-hash", this.hash).catch(() => { });
       const ids = Object.keys(all).filter(id => !EV.some(e => e.id === id));
       if (ids.length) {
-        let ada = null;
-        if (Cloud.ready()) { try { const r = await Cloud.api("listEvents"); if (r && Array.isArray(r.events) && r.events.length) ada = new Set(r.events.map(e => e.id)); } catch (_) { } }
+        let U = {}; try { U = (await this.d.get(this.r("dh_upd"))).val() || {}; } catch (_) { } // sinyal hapus semua kegiatan (sekali baca)
         for (const id of ids) {
-          const x = all[id] || {}, tua = force || Date.now() - (x.upd || 0) > 30 * 60e3; // dicek manual (tombol PIC) = langsung; otomatis = tunggu 30 menit
-          if (!(TOMBS.has(id) || (ada && !ada.has(id) && tua && !this.dirty.has(id)))) continue;
-          await Promise.all(["dh_kegiatan", "dh_hasil", "dh_media"].map(k => this.d.remove(this.r(`${k}/${id}`))));
-          await this.hapusSelfieSemua(id);
+          // Dulu: kegiatan yang tidak ada di perangkat ini & belum ada di Drive > 30 menit DIHAPUS PERMANEN dari Firebase (termasuk isian APK) -> kegiatan
+          // yang dibuat di perangkat admin LAIN dan belum sempat tersimpan ke Drive ikut hilang dari APK. Kini hanya kegiatan yang memang dihapus
+          // (dihapus di perangkat ini / sinyal hapus dh_upd), dan itu pun lewat Sampah 30 hari. Kegiatan lain dibiarkan (Apps Script menyimpannya ke Drive).
+          const sinyal = U[id];
+          if (!(TOMBS.has(id) || (sinyal && sinyal.del)) || this.dirty.has(id)) continue;
+          if (!this.drops.includes(id)) this.drops.push(id);
           delete this.hash[id]; n++;
         }
-        if (n) await idbPut("pic-hash", this.hash).catch(() => { });
+        if (n) { await idbPut("pic-hash", this.hash).catch(() => { }); await idbPut("pic-del", this.drops).catch(() => { }); setTimeout(() => this.flush(), 500); } // dibuang lewat Sampah (flush)
       }
     } catch (_) { }
     finally { this.cleaning = false; }
