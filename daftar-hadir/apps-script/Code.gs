@@ -20,7 +20,7 @@
  */
 
 const ROOT_NAME = 'Daftar Hadir & Dokumentasi - LPMI';
-const API_VER = 12; // dibaca aplikasi lewat aksi 'ping' untuk memastikan Code.gs sudah versi terbaru
+const API_VER = 13; // dibaca aplikasi lewat aksi 'ping' untuk memastikan Code.gs sudah versi terbaru
 const PARENT_NAME = 'Ruangk3.com'; // folder induk di Google Drive (dicari lewat nama, ID tidak disimpan di repo)
 const SHEET_NAME = 'Database Induk - Daftar Hadir LPMI';
 const MAX_DAYS = 7;
@@ -885,6 +885,7 @@ function picOtomatisJalan() {
     });
     res.error = errs.join(' | ');
     try { picKegiatanBaru_(t0, res); } catch (e) { res.error = (res.error ? res.error + ' | ' : '') + 'kegiatan baru: ' + String((e && e.message) || e); }
+    try { if (typeof WordGS !== 'undefined') wordJalan_(t0, res, hasil); else res.word = 'WordServer.gs belum dipasang'; } catch (e) { res.error = (res.error ? res.error + ' | ' : '') + 'word: ' + String((e && e.message) || e); }
   } catch (e) { res.error = String((e && e.message) || e); }
   res.detik = Math.round((Date.now() - t0) / 100) / 10;
   props.setProperty('PIC_LAST', JSON.stringify(res));
@@ -1017,6 +1018,7 @@ function picKid_(kid, k, nodes, t0) {
       });
       if (ubah) { writeMap_(folder, map); picSheet_(kid, folder, map, hari, peserta); }
     });
+    if (nFile > 0) wordTandai_(kid); // foto/TTD baru dari APK: berkas Word ikut disusun ulang
     picDataJson_(kid, k, nodes, folder, mkeys); // isian APK (status, nilai, kelulusan, materi, narasumber, penandatangan) ikut masuk data.json
   }
   return { file: nFile, selesai: selesai };
@@ -1111,8 +1113,95 @@ function picDataJson_(kid, k, nodes, folder, mkeys) {
     ev.savedAt = now; ev.savedBy = 'pic'; ev.picAt = now;
     writeText_(folder, 'data.json', JSON.stringify(ev, null, 1));
     tulisSheet_(ev, folder, readMap_(folder));
+    wordTandai_(kid); // berkas Word ikut disusun ulang (tahap 3)
   });
 }
+
+/* ======================= TAHAP 3: berkas Word disusun SERVER (tanpa web dibuka) =======================
+   Penyusun Word = WordServer.gs (dibuat otomatis dari kode website oleh pic/tools/build-gs-word.js, isi & tata letak sama).
+   Kegiatan yang isiannya berubah ditandai Script Property WORD:<kid> = waktu perubahan. Disusun bila isian sudah tenang
+   WORD_TUNDA_MS (atau kegiatan Selesai), satu kegiatan per putaran, dilewati bila web sudah menyimpan versi yang lebih baru
+   (web menyusun Word sendiri saat sinkron). Foto TIDAK dikecilkan (server tanpa kanvas) -> berkas Dokumentasi lebih besar. */
+const WORD_TUNDA_MS = 20 * 60 * 1000, WORD_SISA_MS = 150000;
+const WORD_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+function wordTandai_(kid) { try { PropertiesService.getScriptProperties().setProperty('WORD:' + kid, String(Date.now())); } catch (e) { } }
+function wordEvent_(folder, map) {
+  const t = readText_(folder, 'data.json'); if (!t) return null;
+  const d = JSON.parse(t), lp = d.lap || {};
+  const nol = function (r) { const o = {}; Object.keys(r || {}).forEach(function (k) { o[k] = r[k]; }); o.ttd = ''; return o; };
+  const per = function (D, f) { const o = {}; Object.keys(D || {}).forEach(function (k) { o[k] = f(D[k], k); }); return o; };
+  const ev = WordGS.normalize({
+    id: d.id, created: d.created, wm: d.wm, acara: Object.assign({}, d.acara, { ttd: '' }),
+    lap: Object.assign({}, lp, { s1: nol(lp.s1), s2: nol(lp.s2),
+      hari: per(lp.hari, function (h) { const o = { materi: (h && h.materi) || '', fotos: [] }; if (h && h.mk) o.mk = h.mk; return o; }),
+      nr: per(lp.nr, nol), nrk: per(lp.nrk, function (D) { return per(D, nol); }) }),
+    peserta: (d.peserta || []).map(function (p) { return { id: p.id, nama: p.nama, instansi: p.instansi, kelas: p.kelas || '', foto: '', foto2: '', foto3: '', foto4: '', foto5: '', ttd: {}, sf: {}, batal: !!p.batal, remedial: !!p.remedial, ut: p.ut, up: p.up, sm: p.sm, nl: p.nl, et: p.et, hasil: p.hasil }; })
+  });
+  Object.keys(map).forEach(function (k) { // pasang foto/TTD dari Drive (sama dengan Cloud.place di web)
+    if (k.indexOf('doc:') === 0) return;
+    let url; try { const b = DriveApp.getFileById(map[k].id).getBlob(); url = 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()); } catch (e) { return; }
+    const sp = k.split(':'), kind = sp[0], pid = sp[1], day = sp[2], ses = sp[3], p = ev.peserta.filter(function (x) { return x.id === pid; })[0];
+    if (WordGS.FOTO_KEYS.indexOf(kind) >= 0 && p) p[kind] = url;
+    else if (kind === 'ttd' && p) p.ttd[day] = url;
+    else if (kind === 'sf' && p && (ses === 'p' || ses === 's')) { (p.sf[day] = p.sf[day] || {})[ses] = url; }
+    else if (kind === 'ttd-org') ev.acara.ttd = url;
+    else if (kind === 'ttd-s1') ev.lap.s1.ttd = url;
+    else if (kind === 'ttd-s2') ev.lap.s2.ttd = url;
+    else if (kind === 'nr') { const r = day ? ((ev.lap.nrk || {})[pid] || {})[day] : ev.lap.nr[pid]; if (r) r.ttd = url; }
+    else if (kind === 'hari') { const h = (ev.lap.hari[pid] = ev.lap.hari[pid] || { materi: '', fotos: [] }); h.fotos[+day] = url; }
+  });
+  Object.keys(ev.lap.hari || {}).forEach(function (h) { ev.lap.hari[h].fotos = (ev.lap.hari[h].fotos || []).filter(Boolean); });
+  return { ev: ev, d: d };
+}
+function wordCtx_(ev) {
+  const days = WordGS.hariList(ev.acara);
+  return { days: days, pendek: WordGS.hariPendek, tglTtd: WordGS.fmtTglPendek(ev.acara.tglTtd), hariTanggal: WordGS.hariTanggal(ev.acara, days), waktu: WordGS.waktu(ev.acara), kopHead: WordGS.KOP_HEAD, kopFoot: WordGS.KOP_FOOT, lap: WordGS.lapTexts(ev), qr: WordGS.LAP_QR };
+}
+/** Susun semua berkas Word satu kegiatan (per alat/program untuk PAPA/B3, sama seperti Cloud.sync di web) dan simpan ke Drive. */
+function wordBuat_(kid) {
+  const folder = findEventFolder_(kid); if (!folder) return 0;
+  const x = wordEvent_(folder, readMap_(folder)); if (!x) return 0;
+  const ev = x.ev, docs = [], gs = WordGS.kelasGroups(ev);
+  if (gs.length === 1 && !gs[0].kelas) WordGS.Word.berkas(ev, wordCtx_(ev)).forEach(function (dc) { docs.push(dc); });
+  else gs.forEach(function (g) { WordGS.Word.berkas(g.ev, wordCtx_(g.ev)).forEach(function (dc) { dc.key += ':' + (g.kelas || '-'); dc.path = [WordGS.kelasFolder(g.kelas)]; docs.push(dc); }); });
+  let n = 0;
+  picLock_(function () {
+    const map = readMap_(folder), subs = {};
+    docs.forEach(function (dc) {
+      const pk = (dc.path || []).join('/'), en = map[dc.key];
+      if (en && en.h === dc.hash && en.name === dc.name && (en.p || '') === pk) return; // isi sama
+      if (en) { try { DriveApp.getFileById(en.id).setTrashed(true); } catch (e) { } }
+      const dir = pk ? (subs[pk] || (subs[pk] = sub_(folder, dc.path))) : folder;
+      const bytes = Utilities.base64Decode(dc.data.slice(dc.data.indexOf(',') + 1));
+      const f = dir.createFile(Utilities.newBlob(bytes, WORD_MIME, dc.name)); f.setDescription('lpmi-key=' + dc.key);
+      map[dc.key] = { id: f.getId(), name: dc.name, h: dc.hash, p: pk, sz: bytes.length }; n++;
+    });
+    writeMap_(folder, map);
+  });
+  return n;
+}
+function wordJalan_(t0, res, hasil) {
+  const props = PropertiesService.getScriptProperties(), all = props.getProperties();
+  const antre = Object.keys(all).filter(function (k) { return k.indexOf('WORD:') === 0; }).map(function (k) { return { kid: k.slice(5), t: +all[k] || 0 }; }).sort(function (a, b) { return a.t - b.t; });
+  if (!antre.length) return;
+  const selesai = function (kid) { let best = null; Object.keys((hasil || {})[kid] || {}).forEach(function (u) { const h = hasil[kid][u]; if (h && typeof h === 'object' && h.selT && (!best || h.selT > best.t)) best = { t: h.selT, v: !!h.selesai }; }); return !!(best && best.v); };
+  for (let i = 0; i < antre.length; i++) {
+    const c = antre[i];
+    if (Date.now() - t0 > PIC_ANGGARAN_MS + 30000 - WORD_SISA_MS) { res.wordSisa = antre.length - i; return; } // sisa waktu tidak cukup: putaran berikutnya
+    if (Date.now() - c.t < WORD_TUNDA_MS && !selesai(c.kid)) continue; // isian masih berubah: tunggu tenang
+    try {
+      const folder = findEventFolder_(c.kid);
+      const dj = folder ? readText_(folder, 'data.json') : null, d = dj ? JSON.parse(dj) : null;
+      if (!d || (d.savedBy !== 'pic' && Date.parse(d.webSavedAt || d.savedAt || '') > c.t)) { props.deleteProperty('WORD:' + c.kid); continue; } // web sudah menyusun Word versi terbaru
+      res.word = (res.word || 0) + wordBuat_(c.kid);
+      if (props.getProperty('WORD:' + c.kid) === String(c.t)) props.deleteProperty('WORD:' + c.kid);
+    } catch (e) { res.error = (res.error ? res.error + ' | ' : '') + 'word ' + c.kid.slice(0, 6) + ': ' + String((e && e.message) || e); props.setProperty('WORD:' + c.kid, String(Date.now())); }
+    return; // satu kegiatan per putaran (menyusun Word cukup berat)
+  }
+}
+
+/** Jalankan manual dari editor untuk mencoba: susun Word satu kegiatan sekarang (isi ID kegiatan). */
+function wordCoba(kid) { const n = wordBuat_(kid || ''); Logger.log('Berkas Word ditulis: ' + n); return n; }
 
 /** Kegiatan yang sudah dikirim admin ke APK (dh_kegiatan) tetapi belum pernah tersimpan di Google Drive (mis. browser admin hilang datanya
  *  sebelum sempat sinkron) dibuatkan folder + data.json otomatis. Tidak untuk kegiatan yang dihapus (sinyal dh_upd.del / Sampah). */
