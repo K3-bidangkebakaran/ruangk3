@@ -8,14 +8,14 @@
  *   Backup-2026-12-01/            <- satu folder per hari
  *     _ringkasan.txt              <- daftar node yang OK / GAGAL / belum selesai
  *     kegiatan.json, ...          <- node kecil: satu file per node
- *     dh_hasil/<kegiatan>.json    <- node besar: satu file per anak (per kegiatan / per peserta / per item)
+ *     dh_hasil/bagian-0001.json   <- node besar: per bagian (±300 anak per berkas)
  *   media/                        <- semua PDF & gambar besar, satu file per isi (tidak diunggah ulang bila sama)
  * Di dalam file .json, PDF/gambar besar diganti rujukan "@media/nama-file.ext".
  *
  * Perbaikan versi 2 (dulu dh_kegiatan, dh_hasil, peserta, dll. SELALU terlewat karena kehabisan waktu, dan
  * dh_media / riwayat_ujian gagal karena lebih dari 50 MB):
  *   - Urutan PRIORITAS: data absensi & ujian lebih dulu, gambar berat terakhir.
- *   - Node besar diambil PER ANAK (otomatis dipecah lebih dalam bila satu anak pun > batas ukuran).
+ *   - Node besar diambil PER BAGIAN (±300 anak per permintaan; mengecil sendiri bila terlalu besar; satu anak > batas dipecah per cucu).
  *   - Kehabisan waktu -> dilanjutkan otomatis 1 menit kemudian (pemicu sekali jalan), sampai semua selesai.
  *     Yang sudah tersimpan hari itu tidak diulang.
  *   - Daftar media yang sudah ada dibaca sekali per putaran (dulu dicek satu per satu, lambat).
@@ -70,7 +70,7 @@ function jalan_(lanjutan) {
     var mediaFolder = getOrCreateFolder_(root, 'media');
     var tanggal = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
     if (lanjutan && props.getProperty('BK_TANGGAL')) tanggal = props.getProperty('BK_TANGGAL'); // lanjutan dini hari tetap ke folder hari mulai
-    if (!lanjutan) { props.setProperty('BK_TANGGAL', tanggal); props.setProperty('BK_PUTARAN', '0'); }
+    if (!lanjutan) { props.setProperty('BK_TANGGAL', tanggal); props.setProperty('BK_PUTARAN', '0'); bersihPosisi_(); }
     var putaran = +(props.getProperty('BK_PUTARAN') || 0) + 1; props.setProperty('BK_PUTARAN', String(putaran));
     var hariIni = getOrCreateFolder_(root, 'Backup-' + tanggal);
     var ada = namaBerkas_(hariIni), mediaAda = namaBerkas_(mediaFolder);
@@ -128,32 +128,53 @@ function jalan_(lanjutan) {
   } finally { lock.releaseLock(); }
 }
 
-/** Simpan satu node per anak ke subfolder <key>/<anak>.json. Anak yang terlalu besar dipecah lagi satu tingkat (<anak>/<cucu>.json). */
+/** Simpan satu node besar PER BAGIAN: banyak anak sekaligus per permintaan (orderBy="$key" + limitToFirst + startAt),
+ *  satu berkas per bagian (<node>/bagian-0001.json ...). Ukuran bagian mengecil sendiri bila terlalu besar; satu anak yang
+ *  terlalu besar dipecah per cucu (<node>/<anak>/<cucu>.json). Posisi terakhir disimpan (Script Property BKP:/BKC:/BKN:)
+ *  sehingga putaran lanjutan meneruskan, bukan mengulang. */
 function simpanPerAnak_(hariIni, key, path, token, simpanMedia, mulai) {
-  var dir = getOrCreateFolder_(hariIni, key), ada = namaBerkas_(dir), res = { n: 0, selesai: true, gagal: [] };
-  var anak = Object.keys(fbGet_(path, token, true) || {});
-  for (var j = 0; j < anak.length; j++) {
-    var a = anak[j], nm = aman_(a) + '.json';
-    if (ada[nm] || ada[aman_(a) + ' (selesai)']) { res.n++; continue; }
-    if (Date.now() - mulai > CONFIG.BATAS_WAKTU_MS) { res.selesai = false; return res; }
-    try {
-      var v = fbGet_(path + '/' + encodeURIComponent(a), token, false);
-      tulisJson_(dir, nm, ekstrakMedia_(v, key + '-' + a, simpanMedia)); res.n++;
-    } catch (e) {
-      try { // anak > batas ukuran: per cucu
-        var sub = getOrCreateFolder_(dir, aman_(a)), adaSub = namaBerkas_(sub), cucu = Object.keys(fbGet_(path + '/' + encodeURIComponent(a), token, true) || {});
-        for (var c = 0; c < cucu.length; c++) {
-          var nc = aman_(cucu[c]) + '.json'; if (adaSub[nc]) continue;
-          if (Date.now() - mulai > CONFIG.BATAS_WAKTU_MS) { res.selesai = false; return res; }
-          try { tulisJson_(sub, nc, ekstrakMedia_(fbGet_(path + '/' + encodeURIComponent(a) + '/' + encodeURIComponent(cucu[c]), token, false), key + '-' + a + '-' + cucu[c], simpanMedia)); }
-          catch (e3) { res.gagal.push(a + '/' + cucu[c] + ': ' + e3.message); }
-        }
-        tulisTeks_(dir, aman_(a) + ' (selesai)', cucu.length + ' item'); res.n++;
-      } catch (e2) { res.gagal.push(a + ': ' + e2.message); }
+  var props = PropertiesService.getScriptProperties(), dir = getOrCreateFolder_(hariIni, key), res = { n: 0, selesai: true, gagal: [] };
+  var pos = props.getProperty('BKP:' + key), bag = +(props.getProperty('BKC:' + key) || 0), n = +(props.getProperty('BKN:' + key) || 0);
+  var ukuran = +(props.getProperty('BKS:' + key) || 300);
+  while (true) {
+    if (Date.now() - mulai > CONFIG.BATAS_WAKTU_MS) { res.n = n; res.selesai = false; return res; }
+    var q = 'orderBy=' + encodeURIComponent('"$key"') + '&limitToFirst=' + (ukuran + (pos ? 1 : 0)) + (pos ? '&startAt=' + encodeURIComponent(JSON.stringify(pos)) : '');
+    var data;
+    try { data = fbGetQ_(path, token, q); }
+    catch (e) {
+      if (ukuran > 1) { ukuran = Math.max(1, Math.floor(ukuran / 4)); props.setProperty('BKS:' + key, String(ukuran)); continue; }
+      // satu anak pun terlalu besar: ambil kuncinya saja lalu simpan per cucu
+      var k1 = urutKunci_(Object.keys(fbGetQ_(path, token, 'shallow=true&orderBy=' + encodeURIComponent('"$key"') + '&limitToFirst=2' + (pos ? '&startAt=' + encodeURIComponent(JSON.stringify(pos)) : '')) || {})).filter(function (k) { return k !== pos; })[0];
+      if (k1 === undefined) break;
+      simpanPerCucu_(dir, key, path + '/' + encodeURIComponent(k1), k1, token, simpanMedia, mulai, res);
+      pos = k1; n++; props.setProperty('BKP:' + key, pos); props.setProperty('BKN:' + key, String(n)); ukuran = 300; props.setProperty('BKS:' + key, '300');
+      continue;
     }
+    var keys = urutKunci_(Object.keys(data || {})).filter(function (k) { return k !== pos; });
+    if (!keys.length) break;
+    var isi = {}; keys.forEach(function (k) { isi[k] = data[k]; });
+    bag++; tulisJson_(dir, 'bagian-' + ('000' + bag).slice(-4) + '.json', ekstrakMedia_(isi, key, simpanMedia));
+    n += keys.length; pos = keys[keys.length - 1];
+    props.setProperty('BKP:' + key, pos); props.setProperty('BKC:' + key, String(bag)); props.setProperty('BKN:' + key, String(n));
+    if (keys.length < ukuran) break; // bagian terakhir
+    if (ukuran < 300) { ukuran = Math.min(300, ukuran * 2); props.setProperty('BKS:' + key, String(ukuran)); }
   }
-  return res;
+  res.n = n; return res;
 }
+function simpanPerCucu_(dir, key, path, a, token, simpanMedia, mulai, res) {
+  var sub = getOrCreateFolder_(dir, aman_(a)), adaSub = namaBerkas_(sub), cucu = Object.keys(fbGet_(path, token, true) || {});
+  for (var c = 0; c < cucu.length; c++) {
+    var nc = aman_(cucu[c]) + '.json'; if (adaSub[nc]) continue;
+    try { tulisJson_(sub, nc, ekstrakMedia_(fbGet_(path + '/' + encodeURIComponent(cucu[c]), token, false), key + '-' + a + '-' + cucu[c], simpanMedia)); }
+    catch (e3) { res.gagal.push(a + '/' + cucu[c] + ': ' + e3.message); }
+  }
+}
+/** Urutan kunci seperti Firebase: kunci bilangan bulat (32-bit) dulu secara angka, lalu teks secara leksikografis. */
+function urutKunci_(ks) {
+  var angka = function (k) { return /^-?\d{1,10}$/.test(k) && +k >= -2147483648 && +k <= 2147483647; };
+  return ks.slice().sort(function (a, b) { var x = angka(a), y = angka(b); if (x && y) return (+a) - (+b); if (x) return -1; if (y) return 1; return a < b ? -1 : a > b ? 1 : 0; });
+}
+function bersihPosisi_() { var p = PropertiesService.getScriptProperties(), all = p.getProperties(); Object.keys(all).forEach(function (k) { if (/^BK[PCNS]:/.test(k)) p.deleteProperty(k); }); }
 
 function aman_(s) { return String(s).replace(/[\\/:*?"<>|#%]+/g, '-').slice(0, 120); }
 function namaBerkas_(folder) { var o = {}, it = folder.getFiles(); while (it.hasNext()) o[it.next().getName()] = 1; return o; }
@@ -206,6 +227,15 @@ function fbGet_(path, token, shallow) {
   if (r.getResponseCode() !== 200) throw new Error('HTTP ' + r.getResponseCode() + ' pada ' + path);
   var t = r.getContentText();
   if (t.length > 45 * 1024 * 1024) throw new Error('terlalu besar (' + Math.round(t.length / 1048576) + ' MB)');
+  return JSON.parse(t);
+}
+
+function fbGetQ_(path, token, query) {
+  var url = CONFIG.DB_URL + '/' + path + '.json?auth=' + encodeURIComponent(token) + '&' + query;
+  var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { Referer: 'https://ruangk3.com/' } });
+  if (r.getResponseCode() !== 200) throw new Error('HTTP ' + r.getResponseCode() + ' pada ' + path);
+  var t = r.getContentText();
+  if (t.length > 45 * 1024 * 1024) throw new Error('terlalu besar');
   return JSON.parse(t);
 }
 
