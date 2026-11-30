@@ -20,7 +20,7 @@
  */
 
 const ROOT_NAME = 'Daftar Hadir & Dokumentasi - LPMI';
-const API_VER = 11; // dibaca aplikasi lewat aksi 'ping' untuk memastikan Code.gs sudah versi terbaru
+const API_VER = 12; // dibaca aplikasi lewat aksi 'ping' untuk memastikan Code.gs sudah versi terbaru
 const PARENT_NAME = 'Ruangk3.com'; // folder induk di Google Drive (dicari lewat nama, ID tidak disimpan di repo)
 const SHEET_NAME = 'Database Induk - Daftar Hadir LPMI';
 const MAX_DAYS = 7;
@@ -602,8 +602,14 @@ function saveEvent_(req) {
   writeMap_(folder, map);
 
   ev.savedAt = new Date().toISOString();
+  ev.webSavedAt = ev.savedAt; delete ev.savedBy; delete ev.picAt; // versi data milik web (isian APK yang digabung server tidak mengubah versi ini)
   writeText_(folder, 'data.json', JSON.stringify(ev, null, 1));
+  const now = tulisSheet_(ev, folder, map);
+  return { ok: true, folderUrl: folder.getUrl(), updated: now.getTime(), savedAt: ev.savedAt };
+}
 
+/** Tulis baris kegiatan (sheet Kegiatan) + baris peserta (sheet Peserta) dari data.json. Dipakai saveEvent_ dan penggabungan isian APK otomatis. */
+function tulisSheet_(ev, folder, map) {
   const ss = getSheet_(), a = ev.acara || {}, days = (ev.days && ev.days.length) ? ev.days : [a.tanggal || ''];
   const pes = (ev.peserta || []).filter(function (p) { return String(p.nama || '').trim(); });
   const fotoN = pes.filter(function (p) { return map['foto:' + p.id]; }).length;
@@ -633,8 +639,7 @@ function saveEvent_(req) {
   });
   if (last > 1) ps.getRange(2, 1, last - 1, PES_HEAD.length).clearContent();
   if (rows.length) ps.getRange(2, 1, rows.length, PES_HEAD.length).setValues(rows);
-
-  return { ok: true, folderUrl: folder.getUrl(), updated: now.getTime() };
+  return now;
 }
 
 function fmtDate_(v) {
@@ -879,6 +884,7 @@ function picOtomatisJalan() {
       } catch (e) { res.sisa++; if (errs.length < 3) errs.push(c.kid.slice(0, 6) + ': ' + String((e && e.message) || e)); }
     });
     res.error = errs.join(' | ');
+    try { picKegiatanBaru_(t0, res); } catch (e) { res.error = (res.error ? res.error + ' | ' : '') + 'kegiatan baru: ' + String((e && e.message) || e); }
   } catch (e) { res.error = String((e && e.message) || e); }
   res.detik = Math.round((Date.now() - t0) / 100) / 10;
   props.setProperty('PIC_LAST', JSON.stringify(res));
@@ -1011,8 +1017,124 @@ function picKid_(kid, k, nodes, t0) {
       });
       if (ubah) { writeMap_(folder, map); picSheet_(kid, folder, map, hari, peserta); }
     });
+    picDataJson_(kid, k, nodes, folder, mkeys); // isian APK (status, nilai, kelulusan, materi, narasumber, penandatangan) ikut masuk data.json
   }
   return { file: nFile, selesai: selesai };
+}
+
+/* ======================= TAHAP 2: isian APK masuk data.json TANPA web dibuka =======================
+   Aturan penggabungan SAMA dengan Pic.merge di web (daftar-hadir/index.html): hasil semua akun PIC diurutkan menurut upd,
+   isian PIC menimpa isian web bila ada; Cancel/Remedial saling meniadakan; nilai dari link narasumber (dh_nilai_in) dipakai bila lebih baru.
+   data.json mendapat savedBy:'pic' + picAt; versi data milik web tetap di webSavedAt (web tidak perlu mengunduh ulang).
+   Bila kegiatan belum punya data.json (web belum pernah menyimpannya ke Drive), data.json dibuat dari dh_kegiatan (dariApk:true). */
+function arr_(x) { return Array.isArray(x) ? x : Object.keys(x || {}).map(function (i) { return x[i]; }); }
+function picKK_(kk) { const o = kelasKey_('Petugas Penyelamat Ruang Terbatas'), n = kelasKey_('PETUGAS PENYELAMAT (RESCUE) RUANG TERBATAS'); return kk === o ? n : kk; }
+function kegDariNode_(kid, k) {
+  const hari = arr_(k.tgl).filter(String).sort(), kls = arr_(k.kelas).filter(String), L = k.lap || {};
+  const a = { kegiatan: k.kegiatan || k.nama || '', jenis: k.jenis || '', hari: hari, tanggal: hari[0] || '', tanggal2: hari[hari.length - 1] || '', tempat: k.tempat || '', kota: k.kota || '',
+    zona: k.zona || 'WITA', jamMulai: k.jamMulai || '', jamSelesai: k.jamSelesai || '', papa: !!k.papa, damkar: !!k.damkar, kelas: kls, alat: [], kelasDamkar: '',
+    tglTtd: k.tglTtd || hari[hari.length - 1] || '', jabatanTtd: k.jabTtd || 'PIC', namaTtd: k.namaTtd || '', barisKosong: +k.bk || 0, ttd: '', narasumber: '' };
+  if (a.jenis === 'angkat') a.alat = kls.map(function (l, i) { const m = /^(.*?)(?:\s+Kelas\s+(\d))?$/.exec(l); return { id: 'apk' + i, k: m[1], kls: m[2] || '' }; });
+  if (a.jenis === 'damkar') { const m = /KELAS\s+([A-D])\)/i.exec(a.kegiatan); a.kelasDamkar = m ? m[1].toUpperCase() : ''; }
+  const nrRow = function (r) { r = r || {}; return { kid: r.kid || '', nama: r.nama || '', nip: r.nip || '', inst: r.inst || '', mid: r.mid || '', mtxt: r.mtxt || '', ttd: '' }; };
+  const lap = { nilai: !!L.nilai, hasil: !!L.hasil, harian: !!L.harian, nara: !!L.nara, selfie: !!L.selfie, rundown: L.rundown == null ? null : !!L.rundown, batch: L.batch || '', nKota: L.nKota || '', nTgl: L.nTgl || '',
+    s1: { jab: L.s1jab || '', nama: L.s1nama || '', nip: L.s1nip || '', ttd: '' }, s2: { jab: L.s2jab || '', nama: L.s2nama || '', ttd: '' }, hari: {}, nr: {}, nrk: {} };
+  Object.keys(L.materi || {}).forEach(function (d) { lap.hari[d] = { materi: String(L.materi[d] || ''), n: 0 }; });
+  Object.keys(L.nr || {}).forEach(function (d) { lap.nr[d] = nrRow(L.nr[d]); });
+  Object.keys(L.nrk || {}).forEach(function (kk) { lap.nrk[kk] = {}; Object.keys(L.nrk[kk] || {}).forEach(function (d) { lap.nrk[kk][d] = nrRow(L.nrk[kk][d]); }); });
+  const peserta = arr_(k.peserta).filter(function (p) { return p && String(p.nama || '').trim(); }).map(function (p) {
+    return { id: p.id, nama: p.nama, instansi: p.instansi || '', kelas: p.kelas || '', foto: !!p.wf, foto2: !!p.wf2, foto3: !!p.wf3, foto4: !!p.wf4, foto5: !!p.wf5, batal: !!p.batal, remedial: !!p.remedial && !p.batal,
+      ut: p.ut || '', up: p.up || '', sm: p.sm || '', et: p.et || '', hasil: p.hasil || '', ttd: Object.keys(p.wt || {}) };
+  });
+  return { id: kid, created: k.dibuat || Date.now(), acara: a, wm: { alamat: '', auto: true, lat: null, lng: null }, days: hari, lap: lap, peserta: peserta, dariApk: true };
+}
+function picGabung_(ev, nodes, mkeys, nilaiIn) {
+  const a = ev.acara = ev.acara || {}, hari = ((ev.days && ev.days.length) ? ev.days : arr_(a.hari)).filter(String);
+  const by = {}; (ev.peserta || []).forEach(function (p) { by[p.id] = p; });
+  const LP = ev.lap = ev.lap || {}; LP.s1 = LP.s1 || {}; LP.s2 = LP.s2 || {}; LP.hari = LP.hari || {}; LP.nr = LP.nr || {}; LP.nrk = LP.nrk || {};
+  const kkAda = {}; arr_(a.kelas).forEach(function (l) { kkAda[kelasKey_(l)] = 1; });
+  const NRK = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, nrIso = function (d) { const m = NRK.exec(d); return m ? m[1] : ''; };
+  const nrSet = function (D, d, rr) {
+    if (!NRK.test(d) || hari.indexOf(nrIso(d)) < 0 || !rr || typeof rr !== 'object') return;
+    const t = D[d] = D[d] || { kid: '', nama: '', nip: '', inst: '', mid: '', mtxt: '', ttd: '' };
+    ['kid', 'nama', 'nip', 'inst', 'mid', 'mtxt'].forEach(function (k) { if (k in rr) t[k] = String(rr[k] == null ? '' : rr[k]); });
+    if (!t.kid && (t.nama || t.nip || t.inst || t.mid || t.mtxt)) { ['kid', 'nama', 'nip', 'inst', 'mid', 'mtxt'].forEach(function (k) { t[k] = ''; }); }
+  };
+  const nilaiPic = {}; // pid|k -> {v, t}
+  let last = null;
+  nodes.slice().sort(function (x, y) { return (x.upd || 0) - (y.upd || 0); }).forEach(function (h) {
+    const hb = h.batal || {}, hr = h.remedial || {}, ids = {};
+    Object.keys(hb).concat(Object.keys(hr)).forEach(function (pid) { ids[pid] = 1; });
+    Object.keys(ids).forEach(function (pid) { const p = by[pid]; if (!p) return; const b = pid in hb ? !!hb[pid] : !!p.batal, r = pid in hr ? !!hr[pid] : !!p.remedial; p.batal = b; p.remedial = !b && r; });
+    Object.keys(h.nilai || {}).forEach(function (pid) { const p = by[pid], x = h.nilai[pid]; if (!p || !x) return;
+      ['ut', 'up', 'sm', 'et'].forEach(function (k) { if (!(k in x)) return; const pt = (h.nlT && h.nlT[pid] && h.nlT[pid][k]) || 0; p[k] = String(x[k] == null ? '' : x[k]); nilaiPic[pid + '|' + k] = pt; }); });
+    Object.keys(h.kel || {}).forEach(function (pid) { const p = by[pid]; if (!p) return; const x = h.kel[pid]; p.hasil = x === 'lulus' || x === 'tidak' ? x : ''; });
+    const x = h.lap || {};
+    if (x.nKota != null) LP.nKota = String(x.nKota);
+    ['s1', 's2'].forEach(function (w) { const y = x[w] || {}; ['nama', 'nip'].forEach(function (k) { if (k in y && (w === 's1' || k === 'nama')) LP[w][k] = String(y[k] == null ? '' : y[k]); }); });
+    Object.keys(x.hari || {}).forEach(function (d) { const hh = x.hari[d]; if (hari.indexOf(d) >= 0 && hh && hh.materi != null) { LP.hari[d] = LP.hari[d] || { materi: '', n: 0 }; LP.hari[d].materi = String(hh.materi); } });
+    Object.keys(x.nr || {}).forEach(function (d) { nrSet(LP.nr, d, x.nr[d]); });
+    Object.keys(x.nrk || {}).forEach(function (kk0) { const kk = picKK_(kk0); if (!kkAda[kk]) return; LP.nrk[kk] = LP.nrk[kk] || {}; Object.keys(x.nrk[kk0] || {}).forEach(function (d) { nrSet(LP.nrk[kk], d, x.nrk[kk0][d]); }); });
+    Object.keys(h.hadir || {}).forEach(function (pid) { const p = by[pid]; if (!p) return; const t = arr_(p.ttd); Object.keys(h.hadir[pid] || {}).forEach(function (d) { if (hari.indexOf(d) >= 0 && t.indexOf(d) < 0) t.push(d); }); p.ttd = t.sort(); });
+    [['foto', 'foto'], ['foto2', 'foto2'], ['foto3', 'foto3'], ['foto4', 'foto4'], ['foto5', 'foto5']].forEach(function (f) { Object.keys(h[f[0]] || {}).forEach(function (pid) { if (by[pid]) by[pid][f[1]] = true; }); });
+    if (h.ttdPic) last = h;
+  });
+  Object.keys(nilaiIn || {}).forEach(function (key) { // nilai dari link narasumber (pid~up|sm): dipakai bila lebih baru dari yang diisi PIC
+    const m = /^(.+)~(up|sm)$/.exec(key), v = nilaiIn[key]; if (!m || !v || typeof v !== 'object') return;
+    const p = by[m[1]]; if (!p) return; const pt = nilaiPic[m[1] + '|' + m[2]];
+    if (pt === undefined || (+v.t || 0) > pt) p[m[2]] = String(v.v == null ? '' : v.v);
+  });
+  const ada = {}; (mkeys || []).forEach(function (k) { ada[k] = 1; });
+  if (ada.n1) LP.s1.ttd = '(file)';
+  if (ada.n2) LP.s2.ttd = '(file)';
+  Object.keys(ada).forEach(function (k) {
+    const m = /^nr_(?:(k[0-9a-z]+)~)?(.+)$/.exec(k); if (!m || !NRK.test(m[2]) || hari.indexOf(nrIso(m[2])) < 0) return;
+    let D = LP.nr; if (m[1]) { const kk = picKK_(m[1]); if (!kkAda[kk]) return; D = LP.nrk[kk] = LP.nrk[kk] || {}; }
+    D[m[2]] = D[m[2]] || { kid: '', nama: '', nip: '', inst: '', mid: '', mtxt: '', ttd: '' }; D[m[2]].ttd = '(file)';
+  });
+  hari.forEach(function (d) { const n = Object.keys(ada).filter(function (k) { return k.indexOf('d_' + d + '_') === 0; }).length; if (n) { LP.hari[d] = LP.hari[d] || { materi: '', n: 0 }; LP.hari[d].n = Math.max(+LP.hari[d].n || 0, n); } });
+  if (last && ada.pic) { a.ttd = '(file)'; a.namaTtd = last.ttdPicNama || last.picNama || a.namaTtd || ''; a.jabatanTtd = 'PIC Kegiatan'; if (hari.length) a.tglTtd = hari[hari.length - 1]; }
+}
+function picDataJson_(kid, k, nodes, folder, mkeys) {
+  let nilaiIn = {}; try { nilaiIn = fbGet_('dh_nilai_in/' + kid) || {}; } catch (e) { }
+  picLock_(function () {
+    const t = readText_(folder, 'data.json');
+    let ev = null; try { ev = t ? JSON.parse(t) : null; } catch (e) { ev = null; }
+    const baru = !ev; if (baru) ev = kegDariNode_(kid, k);
+    const strip = function (o) { const c = JSON.parse(JSON.stringify(o)); delete c.savedAt; delete c.savedBy; delete c.picAt; delete c.webSavedAt; return JSON.stringify(c); };
+    const sebelum = baru ? '' : strip(ev);
+    picGabung_(ev, nodes, mkeys, nilaiIn);
+    if (!baru && strip(ev) === sebelum) return; // tidak ada isian baru
+    const now = new Date().toISOString();
+    if (!ev.webSavedAt && ev.savedAt && ev.savedBy !== 'pic') ev.webSavedAt = ev.savedAt; // data.json lama (sebelum tahap 2): versi web = savedAt
+    if (baru) ev.webSavedAt = now; // dibuat server dari APK: versi dasar tetap; penggabungan berikutnya tidak membuat web mengunduh ulang
+    ev.savedAt = now; ev.savedBy = 'pic'; ev.picAt = now;
+    writeText_(folder, 'data.json', JSON.stringify(ev, null, 1));
+    tulisSheet_(ev, folder, readMap_(folder));
+  });
+}
+
+/** Kegiatan yang sudah dikirim admin ke APK (dh_kegiatan) tetapi belum pernah tersimpan di Google Drive (mis. browser admin hilang datanya
+ *  sebelum sempat sinkron) dibuatkan folder + data.json otomatis. Tidak untuk kegiatan yang dihapus (sinyal dh_upd.del / Sampah). */
+function picKegiatanBaru_(t0, res) {
+  const keg = fbGet_('dh_kegiatan', 'shallow=true') || {}, ids = Object.keys(keg);
+  if (!ids.length) return;
+  const sh = getSheet_().getSheetByName('Kegiatan'), last = sh.getLastRow();
+  const ada = {}; if (last > 1) sh.getRange(2, 1, last - 1, 1).getValues().forEach(function (r) { if (r[0]) ada[String(r[0])] = 1; });
+  const baru = ids.filter(function (id) { return !ada[id]; });
+  if (!baru.length) return;
+  const upd = fbGet_('dh_upd') || {}, sampah = fbGet_('dh_sampah', 'shallow=true') || {};
+  baru.forEach(function (id) {
+    if (Date.now() - t0 > PIC_ANGGARAN_MS) return;
+    if ((upd[id] && upd[id].del) || sampah[id]) return;
+    try {
+      const k = fbGet_('dh_kegiatan/' + id); if (!k || !k.nama) return;
+      const ev = kegDariNode_(id, k);
+      const folder = picLock_(function () { return findEventFolder_(id) || eventFolder_(id, { acara: { tanggal: ev.acara.tanggal, kegiatan: ev.acara.kegiatan, folderNama: k.nama } }); });
+      picDataJson_(id, k, [], folder, Object.keys(fbGet_('dh_media/' + id, 'shallow=true') || {}));
+      res.dibuat = (res.dibuat || 0) + 1;
+    } catch (e) { res.error = (res.error ? res.error + ' | ' : '') + id.slice(0, 6) + ': ' + String((e && e.message) || e); }
+  });
 }
 
 /** Perbarui hitungan di spreadsheet (kolom Foto/TTD terisi + tautan foto) tanpa menyentuh data.json. */
