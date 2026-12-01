@@ -20,7 +20,7 @@
  */
 
 const ROOT_NAME = 'Daftar Hadir & Dokumentasi - LPMI';
-const API_VER = 13; // dibaca aplikasi lewat aksi 'ping' untuk memastikan Code.gs sudah versi terbaru
+const API_VER = 14; // dibaca aplikasi lewat aksi 'ping' untuk memastikan Code.gs sudah versi terbaru
 const PARENT_NAME = 'Ruangk3.com'; // folder induk di Google Drive (dicari lewat nama, ID tidak disimpan di repo)
 const SHEET_NAME = 'Database Induk - Daftar Hadir LPMI';
 const MAX_DAYS = 7;
@@ -898,7 +898,7 @@ function picKid_(kid, k, nodes, t0) {
   const peserta = (k.peserta || []).filter(function (p) { return p && String(p.nama || '').trim(); });
   const lp0 = k.lap || {};
   const batal = {}; peserta.forEach(function (p) { batal[p.id] = !!p.batal; });
-  const foto = {}, foto2 = {}, fotoX = { foto3: {}, foto4: {}, foto5: {} }, hadir = {}, nrNama = {};
+  const foto = {}, foto2 = {}, fotoX = { foto3: {}, foto4: {}, foto5: {}, foto6: {} }, hadir = {}, nrNama = {};
   const papa = !!k.papa, kls = (k.kelas ? (Array.isArray(k.kelas) ? k.kelas : Object.keys(k.kelas).map(function (x) { return k.kelas[x]; })) : []).filter(String);
   // pengecualian: K3 LKBB Teknisi Ruang Terbatas 29 Okt - 2 Nov, Teknisi K3 Deteksi Gas 24-26 Okt, Petugas K3 Kimia 27 Okt - 1 Nov 2026 hanya 1 foto per peserta (sama dengan website & APK)
   const tgS = (Array.isArray(k.tgl) ? k.tgl : Object.keys(k.tgl || {}).map(function (x) { return k.tgl[x]; })).filter(String).sort(), fotoSatu = !!k.b3 && tgS.length > 0 && [['teknisi ruang terbatas', '2026-10-29', '2026-11-02'], ['deteksi gas', '2026-10-24', '2026-10-26'], ['petugas k3 kimia', '2026-10-27', '2026-11-01']].some(function (r) { return tgS[0] >= r[1] && tgS[tgS.length - 1] <= r[2] && kls.some(function (x) { return String(x).replace(/\s+/g, ' ').trim().toLowerCase().indexOf(r[0]) >= 0; }); });
@@ -913,7 +913,7 @@ function picKid_(kid, k, nodes, t0) {
     Object.keys(h.hadir || {}).forEach(function (pid) { Object.keys(h.hadir[pid] || {}).forEach(function (d) { hadir[pid + '|' + d] = 1; }); });
     Object.keys(h.foto || {}).forEach(function (pid) { foto[pid] = 1; });
     Object.keys(h.foto2 || {}).forEach(function (pid) { foto2[pid] = 1; });
-    ['foto3', 'foto4', 'foto5'].forEach(function (fk) { Object.keys(h[fk] || {}).forEach(function (pid) { fotoX[fk][pid] = 1; }); });
+    ['foto3', 'foto4', 'foto5', 'foto6'].forEach(function (fk) { Object.keys(h[fk] || {}).forEach(function (pid) { fotoX[fk][pid] = 1; }); });
     const lp = h.lap || {};
     if (lp.s1 && 'nama' in lp.s1) s1n = lp.s1.nama || '';
     if (lp.s2 && 'nama' in lp.s2) s2n = lp.s2.nama || '';
@@ -927,10 +927,12 @@ function picKid_(kid, k, nodes, t0) {
   peserta.forEach(function (p) {
     if (batal[p.id]) return;
     const tag = ' [' + String(p.id).slice(0, 5) + ']', nm = safeName_(p.nama), kf = kfOf(p.kelas);
-    const klp = String(p.kelas || '').replace(/\s+/g, ' ').trim() || (kls.length === 1 ? kls[0] : ''), nf = fotoSatu ? 1 : (k.b3 && klp.toLowerCase() === 'ahli k3 muda lingkungan kerja') ? 5 : ((k.damkar || k.b3) ? 2 : 1);
-    if (foto[p.id]) want.push({ key: 'foto:' + p.id, mk: 'f_' + p.id, path: kf.concat(['Foto Dokumentasi']), kf: papa, name: nm + tag + (nf > 1 ? ' (1)' : '') + '.jpg' });
-    if (foto2[p.id] && nf >= 2) want.push({ key: 'foto2:' + p.id, mk: 'f2_' + p.id, path: kf.concat(['Foto Dokumentasi']), kf: papa, name: nm + tag + ' (2).jpg' });
-    [3, 4, 5].forEach(function (n) { if (nf >= n && fotoX['foto' + n][p.id]) want.push({ key: 'foto' + n + ':' + p.id, mk: 'f' + n + '_' + p.id, path: kf.concat(['Foto Dokumentasi']), kf: papa, name: nm + tag + ' (' + n + ').jpg' }); });
+    const klp = String(p.kelas || '').replace(/\s+/g, ' ').trim() || (kls.length === 1 ? kls[0] : ''), nf = fotoSatu ? 1 : (k.b3 && klp.toLowerCase() === 'ahli k3 muda lingkungan kerja') ? 5 : (k.b3 && klp.toLowerCase() === 'ahli k3 pesawat tenaga dan produksi') ? 6 : ((k.damkar || k.b3) ? 2 : 1);
+    // akhiran nama berkas (sama dengan fotoTagNama di website): PTP Ahli 6 foto = Hari 1/2/3 x 2 foto
+    const tg = function (n) { return nf === 6 ? ' (Hari ' + Math.ceil(n / 2) + ' - ' + (2 - n % 2) + ')' : nf > 1 ? ' (' + n + ')' : ''; };
+    if (foto[p.id]) want.push({ key: 'foto:' + p.id, mk: 'f_' + p.id, path: kf.concat(['Foto Dokumentasi']), kf: papa, name: nm + tag + tg(1) + '.jpg' });
+    if (foto2[p.id] && nf >= 2) want.push({ key: 'foto2:' + p.id, mk: 'f2_' + p.id, path: kf.concat(['Foto Dokumentasi']), kf: papa, name: nm + tag + tg(2) + '.jpg' });
+    [3, 4, 5, 6].forEach(function (n) { if (nf >= n && fotoX['foto' + n][p.id]) want.push({ key: 'foto' + n + ':' + p.id, mk: 'f' + n + '_' + p.id, path: kf.concat(['Foto Dokumentasi']), kf: papa, name: nm + tag + tg(n) + '.jpg' }); });
     hari.forEach(function (d) {
       if (hadir[p.id + '|' + d]) want.push({ key: 'ttd:' + p.id + ':' + d, mk: 's_' + p.id + '_' + d, path: kf.concat(['Tanda Tangan Peserta', d + ' (' + hariNama_(d) + ')']), kf: papa, name: nm + tag + '.png' });
     });
@@ -1010,7 +1012,7 @@ function picKid_(kid, k, nodes, t0) {
       peserta.forEach(function (p) { // peserta yang kemudian ditandai batal: file-nya dibuang, sama seperti di web
         if (!batal[p.id]) return;
         Object.keys(map).forEach(function (key) {
-          if (key === 'foto:' + p.id || key === 'foto2:' + p.id || key === 'foto3:' + p.id || key === 'foto4:' + p.id || key === 'foto5:' + p.id || key.indexOf('ttd:' + p.id + ':') === 0) {
+          if (key === 'foto:' + p.id || key === 'foto2:' + p.id || key === 'foto3:' + p.id || key === 'foto4:' + p.id || key === 'foto5:' + p.id || key === 'foto6:' + p.id || key.indexOf('ttd:' + p.id + ':') === 0) {
             try { DriveApp.getFileById(map[key].id).setTrashed(true); } catch (e) { }
             delete map[key]; ubah = true;
           }
@@ -1045,7 +1047,7 @@ function kegDariNode_(kid, k) {
   Object.keys(L.nr || {}).forEach(function (d) { lap.nr[d] = nrRow(L.nr[d]); });
   Object.keys(L.nrk || {}).forEach(function (kk) { lap.nrk[kk] = {}; Object.keys(L.nrk[kk] || {}).forEach(function (d) { lap.nrk[kk][d] = nrRow(L.nrk[kk][d]); }); });
   const peserta = arr_(k.peserta).filter(function (p) { return p && String(p.nama || '').trim(); }).map(function (p) {
-    return { id: p.id, nama: p.nama, instansi: p.instansi || '', kelas: p.kelas || '', foto: !!p.wf, foto2: !!p.wf2, foto3: !!p.wf3, foto4: !!p.wf4, foto5: !!p.wf5, batal: !!p.batal, remedial: !!p.remedial && !p.batal,
+    return { id: p.id, nama: p.nama, instansi: p.instansi || '', kelas: p.kelas || '', foto: !!p.wf, foto2: !!p.wf2, foto3: !!p.wf3, foto4: !!p.wf4, foto5: !!p.wf5, foto6: !!p.wf6, batal: !!p.batal, remedial: !!p.remedial && !p.batal,
       ut: p.ut || '', up: p.up || '', sm: p.sm || '', et: p.et || '', hasil: p.hasil || '', ttd: Object.keys(p.wt || {}) };
   });
   return { id: kid, created: k.dibuat || Date.now(), acara: a, wm: { alamat: '', auto: true, lat: null, lng: null }, days: hari, lap: lap, peserta: peserta, dariApk: true };
@@ -1078,7 +1080,7 @@ function picGabung_(ev, nodes, mkeys, nilaiIn) {
     Object.keys(x.nr || {}).forEach(function (d) { nrSet(LP.nr, d, x.nr[d]); });
     Object.keys(x.nrk || {}).forEach(function (kk0) { const kk = picKK_(kk0); if (!kkAda[kk]) return; LP.nrk[kk] = LP.nrk[kk] || {}; Object.keys(x.nrk[kk0] || {}).forEach(function (d) { nrSet(LP.nrk[kk], d, x.nrk[kk0][d]); }); });
     Object.keys(h.hadir || {}).forEach(function (pid) { const p = by[pid]; if (!p) return; const t = arr_(p.ttd); Object.keys(h.hadir[pid] || {}).forEach(function (d) { if (hari.indexOf(d) >= 0 && t.indexOf(d) < 0) t.push(d); }); p.ttd = t.sort(); });
-    [['foto', 'foto'], ['foto2', 'foto2'], ['foto3', 'foto3'], ['foto4', 'foto4'], ['foto5', 'foto5']].forEach(function (f) { Object.keys(h[f[0]] || {}).forEach(function (pid) { if (by[pid]) by[pid][f[1]] = true; }); });
+    [['foto', 'foto'], ['foto2', 'foto2'], ['foto3', 'foto3'], ['foto4', 'foto4'], ['foto5', 'foto5'], ['foto6', 'foto6']].forEach(function (f) { Object.keys(h[f[0]] || {}).forEach(function (pid) { if (by[pid]) by[pid][f[1]] = true; }); });
     if (h.ttdPic) last = h;
   });
   Object.keys(nilaiIn || {}).forEach(function (key) { // nilai dari link narasumber (pid~up|sm): dipakai bila lebih baru dari yang diisi PIC
@@ -1135,7 +1137,7 @@ function wordEvent_(folder, map) {
     lap: Object.assign({}, lp, { s1: nol(lp.s1), s2: nol(lp.s2),
       hari: per(lp.hari, function (h) { const o = { materi: (h && h.materi) || '', fotos: [] }; if (h && h.mk) o.mk = h.mk; return o; }),
       nr: per(lp.nr, nol), nrk: per(lp.nrk, function (D) { return per(D, nol); }) }),
-    peserta: (d.peserta || []).map(function (p) { return { id: p.id, nama: p.nama, instansi: p.instansi, kelas: p.kelas || '', foto: '', foto2: '', foto3: '', foto4: '', foto5: '', ttd: {}, sf: {}, batal: !!p.batal, remedial: !!p.remedial, ut: p.ut, up: p.up, sm: p.sm, nl: p.nl, et: p.et, hasil: p.hasil }; })
+    peserta: (d.peserta || []).map(function (p) { return { id: p.id, nama: p.nama, instansi: p.instansi, kelas: p.kelas || '', foto: '', foto2: '', foto3: '', foto4: '', foto5: '', foto6: '', ttd: {}, sf: {}, batal: !!p.batal, remedial: !!p.remedial, ut: p.ut, up: p.up, sm: p.sm, nl: p.nl, et: p.et, hasil: p.hasil }; })
   });
   Object.keys(map).forEach(function (k) { // pasang foto/TTD dari Drive (sama dengan Cloud.place di web)
     if (k.indexOf('doc:') === 0) return;

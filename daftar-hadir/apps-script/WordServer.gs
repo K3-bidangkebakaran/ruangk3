@@ -193,11 +193,11 @@ const fotoSatu = a => {
   return FOTO_SATU.some(r => h[0] >= r.awal && h[h.length - 1] <= r.akhir && ks.some(k => k.includes(r.kelas)));
 };
 const fotoDua = a => !!a && !fotoSatu(a) && (!!a.damkar || isB3(a));
-const FOTO_KEYS = ["foto", "foto2", "foto3", "foto4", "foto5"], KELAS_FOTO5 = "ahli k3 muda lingkungan kerja";
+const FOTO_KEYS = ["foto", "foto2", "foto3", "foto4", "foto5", "foto6"], KELAS_FOTO5 = "ahli k3 muda lingkungan kerja", KELAS_FOTO6 = "ahli k3 pesawat tenaga dan produksi";
 const fotoN = (a, p) => {
   if (!a) return 1;
   if (fotoSatu(a)) return 1;
-  if (isB3(a)) { const ks = kelasList(a), kl = String((p && p.kelas) || "").trim() || (ks.length === 1 ? ks[0] : ""); if (kl.replace(/\s+/g, " ").toLowerCase() === KELAS_FOTO5) return 5; }
+  if (isB3(a)) { const ks = kelasList(a), kl = String((p && p.kelas) || "").trim() || (ks.length === 1 ? ks[0] : ""); const kn = kl.replace(/\s+/g, " ").toLowerCase(); if (kn === KELAS_FOTO5) return 5; if (kn === KELAS_FOTO6) return 6; }
   return fotoDua(a) ? 2 : 1;
 };
 const adaFoto = p => FOTO_KEYS.some(k => !!p[k]);
@@ -266,7 +266,7 @@ function migTtd(d) {
   return (d.peserta || []).map(p => {
     const t = {}, src = p.ttd && typeof p.ttd === "object" ? p.ttd : {};
     Object.keys(src).forEach(k => { const m = /^h(\d+)$/.exec(k); const key = m ? old[+m[1] - 1] : k; if (key && src[k]) t[key] = src[k]; });
-    return { id: p.id || uid(), nama: p.nama || "", instansi: p.instansi || "", foto: p.foto || "", foto2: p.foto2 || "", foto3: p.foto3 || "", foto4: p.foto4 || "", foto5: p.foto5 || "", ttd: t, sf: sfNorm(p.sf), kelas: String(p.kelas || "").trim(), batal: !!p.batal, remedial: !!p.remedial && !p.batal, ut: String(p.ut || ""), up: String(p.up || ""), sm: String(p.sm || ""), nl: nlNorm(p.nl), et: String(p.et || ""), hasil: p.hasil === "lulus" || p.hasil === "tidak" ? p.hasil : "" };
+    return { id: p.id || uid(), nama: p.nama || "", instansi: p.instansi || "", foto: p.foto || "", foto2: p.foto2 || "", foto3: p.foto3 || "", foto4: p.foto4 || "", foto5: p.foto5 || "", foto6: p.foto6 || "", ttd: t, sf: sfNorm(p.sf), kelas: String(p.kelas || "").trim(), batal: !!p.batal, remedial: !!p.remedial && !p.batal, ut: String(p.ut || ""), up: String(p.up || ""), sm: String(p.sm || ""), nl: nlNorm(p.nl), et: String(p.et || ""), hasil: p.hasil === "lulus" || p.hasil === "tidak" ? p.hasil : "" };
   });
 }
 function judulRigger(ev) { // judul tersimpan lama "(OPERATOR RIGGER)" -> "(JURU IKAT RIGGER)"
@@ -603,7 +603,16 @@ const Word = (() => {
     return D.build(xml, ctx.kopHead, ctx.kopFoot);
   }
   function dokumentasi(ev, ctx) {
-    const D = Doc(), a = ev.acara, list = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi || adaFoto(p)), lima = list.some(p => fotoN(a, p) === 5), PER = lima ? 3 : 4, dkOn = fotoDua(a);
+    const D = Doc(), a = ev.acara, list0 = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi || adaFoto(p)), enam = list0.some(p => fotoN(a, p) === 6);
+    if (enam) { // PTP Ahli: satu bagian per hari foto (Hari 1/2/3), tiap bagian 2 kolom foto; ganti halaman antar bagian
+      let xml6 = "";
+      [0, 1, 2].forEach(hd => { xml6 += (hd ? `<w:p><w:r><w:br w:type="page"/></w:r></w:p>` : "") + dokXml(D, a, list0.map(p => ({ ...p, foto: p[FOTO_KEYS[hd * 2]], foto2: p[FOTO_KEYS[hd * 2 + 1]] })), true, false, "DOKUMENTASI PESERTA HARI " + (hd + 1)); });
+      return D.build(xml6, ctx.kopHead, ctx.kopFoot);
+    }
+    return D.build(dokXml(D, a, list0, fotoDua(a), list0.some(p => fotoN(a, p) === 5), "DOKUMENTASI PESERTA"), ctx.kopHead, ctx.kopFoot);
+  }
+  function dokXml(D, a, list, dkOn, lima, JUDUL) {
+    const PER = lima ? 3 : 4;
     const fk = dkOn ? ["foto", "foto2"] : ["foto"];
     const wmm = dkOn ? [9, 32, 32, ...fk.map(() => (CONT_W - 73) / 2)] : [10, 45, 44, CONT_W - 99], widths = wmm.map(tw);
     const RED = "FF6B6B", YEL = "FFF200", pw = dkOn ? 46 : 60, ph = dkOn ? 30.7 : 40; // warna sama dengan daftar hadir
@@ -622,9 +631,9 @@ const Word = (() => {
           return D.row(idc + fc(p, "foto", 1, top) + fc(p, "foto2", 1, top) + fc(p, "foto3", 1, top), { h: tw(31) }) + D.row(idv + fc(p, "foto4") + fc(p, "foto5") + kos, { h: tw(31) });
         }).join("") || D.row(D.cell(wId + 3 * wF, D.par(D.run("Belum ada peserta", { color: "999999" }), { jc: "center" }), { span: 4 }), { h: tw(12.5) });
         if (pi) xml += `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
-        xml += title(D, "DOKUMENTASI PESERTA", pi) + infoTable(D, [["Nama Kegiatan", a.kegiatan]]) + gap(D) + D.table([wId, wF, wF, wF], rows5);
+        xml += title(D, JUDUL, pi) + infoTable(D, [["Nama Kegiatan", a.kegiatan]]) + gap(D) + D.table([wId, wF, wF, wF], rows5);
       }
-      return D.build(xml, ctx.kopHead, ctx.kopFoot);
+      return xml;
     }
     for (let j = 0, pi = 0; j < Math.max(list.length, 1); j += PER, pi++) {
       const c = list.slice(j, j + PER);
@@ -636,10 +645,10 @@ const Word = (() => {
       }).join("")
         || D.row(D.cell(widths.reduce((s, w) => s + w, 0), D.par(D.run("Belum ada peserta", { color: "999999" }), { jc: "center" }), { span: widths.length }), { h: tw(12.5) });
       if (pi) xml += `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
-      xml += title(D, "DOKUMENTASI PESERTA", pi) + infoTable(D, [["Nama Kegiatan", a.kegiatan]]) + gap(D)
+      xml += title(D, JUDUL, pi) + infoTable(D, [["Nama Kegiatan", a.kegiatan]]) + gap(D)
         + D.table(widths, D.row(th(widths[0], "No") + th(widths[1], "Nama Peserta") + th(widths[2], "Instansi / Perusahaan") + (dkOn ? th(widths[3], "Foto 1") + th(widths[4], "Foto 2") : th(widths[3], "Foto")), { head: 1 }) + rows);
     }
-    return D.build(xml, ctx.kopHead, ctx.kopFoot);
+    return xml;
   }
 
 

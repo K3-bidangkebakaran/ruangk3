@@ -527,3 +527,9 @@ Catatan: seperti selfie/foto, narasumber (anonim) dan PIC (akun) sama-sama login
 ## v89: nilai praktek ke evaluator + aktivitas APK
 - `dh_hasil/{kid}/{uid}` mendapat isian baru `nk` (bool), `nkT` (ms) dan `log` (array ringkas `{k,d,n,t}`). Tidak perlu mengubah aturan Firebase (dh_hasil tidak membatasi nama isian).
 - Tombol Selesai di APK aktif hanya bila Pratinjau Laporan 100% **dan** "Nilai praktek sudah dikirim ke evaluator" dicentang.
+
+## v98 — Dokumentasi Peserta: 6 foto (Hari 1/2/3) untuk kelas Ahli K3 Pesawat Tenaga dan Produksi
+- Hanya kelas "Ahli K3 Pesawat Tenaga dan Produksi" (bidang K3 PTP) yang memakai 6 foto per peserta = **Foto Dokumentasi Hari 1, Hari 2, Hari 3**, masing-masing 2 foto. Tanpa pilihan tanggal; hari foto hanya label. Kelas lain tidak berubah.
+- Model data: `foto+foto2` = Hari 1, `foto3+foto4` = Hari 2, `foto5+foto6` = Hari 3 (media `f6_`, flag `wf6`, jenis Drive `foto6:`). Foto 2 slot lama kegiatan PTP otomatis menjadi Hari 1. Berkas Drive "Nama [id] (Hari 1 - 1).jpg" dst. (`fotoTagNama` di website = `tg()` di Code.gs).
+- APK: layar Dokumentasi Peserta menampilkan judul "Foto Dokumentasi Hari N" di atas tiap pasang foto. Website: tab Foto sama. Pratinjau/Word Dokumentasi Peserta dipecah 3 bagian "DOKUMENTASI PESERTA HARI 1/2/3" (tabel No/Nama/Instansi/Foto 1/Foto 2, sama seperti Damkar).
+- Code.gs API_VER 14 (tempel ulang Code.gs + WordServer.gs, Deploy versi baru). Tidak ada node/aturan Firebase baru.
