@@ -134,11 +134,11 @@ const fotoSatu = a => {
   return FOTO_SATU.some(r => h[0] >= r.awal && h[h.length - 1] <= r.akhir && ks.some(k => k.includes(r.kelas)));
 };
 const fotoDua = a => !!a && !fotoSatu(a) && (!!a.damkar || isB3(a));
-const FOTO_KEYS = ["foto", "foto2", "foto3", "foto4", "foto5"], KELAS_FOTO5 = "ahli k3 muda lingkungan kerja";
+const FOTO_KEYS = ["foto", "foto2", "foto3", "foto4", "foto5", "foto6"], KELAS_FOTO5 = "ahli k3 muda lingkungan kerja", KELAS_FOTO6 = "ahli k3 pesawat tenaga dan produksi";
 const fotoN = (a, p) => {
   if (!a) return 1;
   if (fotoSatu(a)) return 1;
-  if (isB3(a)) { const ks = kelasList(a), kl = String((p && p.kelas) || "").trim() || (ks.length === 1 ? ks[0] : ""); if (kl.replace(/\s+/g, " ").toLowerCase() === KELAS_FOTO5) return 5; }
+  if (isB3(a)) { const ks = kelasList(a), kl = String((p && p.kelas) || "").trim() || (ks.length === 1 ? ks[0] : ""); const kn = kl.replace(/\s+/g, " ").toLowerCase(); if (kn === KELAS_FOTO5) return 5; if (kn === KELAS_FOTO6) return 6; }
   return fotoDua(a) ? 2 : 1;
 };
 const fotoKeysP = (a, p) => FOTO_KEYS.slice(0, fotoN(a, p));
@@ -376,10 +376,15 @@ function renderSet(S) { // S = kegiatan (atau kegiatan turunan satu kelas); menu
 
 
   // --- dokumentasi chunks (baris Cancel merah & Remedial kuning mengikuti daftar hadir; mode Damkar = 2 kolom foto; program 5 foto = 3 peserta per halaman, tiap peserta 2 baris: foto 1-3 lalu foto 4-5 + identitas)
-  const dk = list, dkOn = fotoDua(a), lima = dk.some(p => fotoN(a, p) === 5), perDk = lima ? 3 : DK_PER;
+  const enam = list.some(p => fotoN(a, p) === 6); // PTP Ahli: Dokumentasi Peserta dipecah per hari foto (Hari 1/2/3), tiap hari 2 foto
+  const dk = list; let nkDk = 0;
+  (enam ? [0, 1, 2] : [-1]).forEach(hd => {
+  const dkH = hd < 0 ? list : list.map(p => ({ ...p, foto: p[FOTO_KEYS[hd * 2]], foto2: p[FOTO_KEYS[hd * 2 + 1]] })), dkOn = enam || fotoDua(a), lima = !enam && dkH.some(p => fotoN(a, p) === 5), perDk = lima ? 3 : DK_PER;
+  const judulDk = "DOKUMENTASI PESERTA" + (hd < 0 ? "" : " HARI " + (hd + 1));
   const dch = [];
-  for (let j = 0; j < dk.length; j += perDk) dch.push(dk.slice(j, j + perDk));
+  for (let j = 0; j < dkH.length; j += perDk) dch.push(dkH.slice(j, j + perDk));
   if (!dch.length) dch.push([]);
+  nkDk += dch.length;
   const fk = dkOn ? ["foto", "foto2"] : ["foto"], nFoto = fk.length;
   dch.forEach((c, pi) => {
     if (lima) {
@@ -389,7 +394,7 @@ function renderSet(S) { // S = kegiatan (atau kegiatan turunan satu kelas); menu
         const c1 = bt ? ' class="batal' + (k ? " pst" : "") + '"' : rem ? ' class="remedial' + (k ? " pst" : "") + '"' : k ? ' class="pst"' : "";
         return `<tr${c1}><td class="nama5" rowspan="2"><b>${n}. ${v(p.nama)}</b><div>${v(p.instansi)}</div></td>${fcell(p, "foto")}${fcell(p, "foto2")}${fcell(p, "foto3")}</tr><tr${cl}>${fcell(p, "foto4")}${fcell(p, "foto5")}<td class="foto kosong"></td></tr>`;
       }).join("") || `<tr><td colspan="4" style="text-align:center;color:#999">Belum ada peserta</td></tr>`;
-      html += page(`<h1>DOKUMENTASI PESERTA${pi ? " <small>(lanjutan)</small>" : ""}</h1>
+      html += page(`<h1>${judulDk}${pi ? " <small>(lanjutan)</small>" : ""}</h1>
       <table class="info"><tr><td class="k">Nama Kegiatan</td><td class="c">:</td><td>${v(a.kegiatan)}</td></tr></table>
       <table class="grid doku d5"><colgroup><col style="width:44mm"><col style="width:43.3mm"><col style="width:43.3mm"><col style="width:43.4mm"></colgroup><tbody>${tr5}</tbody></table>`, "pg-dk");
       return;
@@ -400,9 +405,10 @@ function renderSet(S) { // S = kegiatan (atau kegiatan turunan satu kelas); menu
       return `<tr${bt ? ' class="batal"' : rem ? ' class="remedial"' : ""}><td class="no">${n}</td><td class="nama">${v(p.nama)}</td><td class="inst">${v(p.instansi)}</td>${fotos}</tr>`;
     }).join("") || `<tr><td colspan="${3 + nFoto}" style="text-align:center;color:#999">Belum ada peserta</td></tr>`;
     const wd = dkOn ? [9, 32, 32] : [10, 45, 44];
-    html += page(`<h1>DOKUMENTASI PESERTA${pi ? " <small>(lanjutan)</small>" : ""}</h1>
+    html += page(`<h1>${judulDk}${pi ? " <small>(lanjutan)</small>" : ""}</h1>
       <table class="info"><tr><td class="k">Nama Kegiatan</td><td class="c">:</td><td>${v(a.kegiatan)}</td></tr></table>
       <table class="grid doku${dkOn ? " dk" : ""}"><thead><tr><th style="width:${wd[0]}mm">No</th><th style="width:${wd[1]}mm">Nama Peserta</th><th style="width:${wd[2]}mm">Instansi / Perusahaan</th>${dkOn ? "<th>Foto 1</th><th>Foto 2</th>" : "<th>Foto</th>"}</tr></thead><tbody>${tr}</tbody></table>`, "pg-dk");
+  });
   });
 
 
@@ -506,7 +512,7 @@ function renderSet(S) { // S = kegiatan (atau kegiatan turunan satu kelas); menu
   sec.rd = html; html = "";
   html = (sec.rd || "") + (sec.dh || "") + (sec.sf || "") + (sec.nl || "") + (sec.nr || "") + (sec.dy || "") + (sec.dk || "") + (sec.ln || ""); // urutan laporan: Daftar Hadir, Daftar Nilai, Absensi Narasumber, Dok. Harian, Dok. Peserta, Lulus/Tidak Lulus
   meas.innerHTML = "";
-  return { html, nd: nDh, nk: dch.length, noFoto: dk.filter(p => !p.batal && !fotoOk(p, a)).length, nPes: dk.length, nNl, nLn, nDy, nNr, nRd, nSf };
+  return { html, nd: nDh, nk: nkDk, noFoto: dk.filter(p => !p.batal && !fotoOk(p, a)).length, nPes: dk.length, nNl, nLn, nDy, nNr, nRd, nSf };
 }
 const fotoOk = (p, a) => (!!p.remedial && !p.batal) || fotoKeysP(a, p).every(k => !!p[k]);
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
@@ -701,7 +707,16 @@ const Word = (() => {
     return D.build(xml, ctx.kopHead, ctx.kopFoot);
   }
   function dokumentasi(ev, ctx) {
-    const D = Doc(), a = ev.acara, list = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi || adaFoto(p)), lima = list.some(p => fotoN(a, p) === 5), PER = lima ? 3 : 4, dkOn = fotoDua(a);
+    const D = Doc(), a = ev.acara, list0 = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi || adaFoto(p)), enam = list0.some(p => fotoN(a, p) === 6);
+    if (enam) { // PTP Ahli: satu bagian per hari foto (Hari 1/2/3), tiap bagian 2 kolom foto; ganti halaman antar bagian
+      let xml6 = "";
+      [0, 1, 2].forEach(hd => { xml6 += (hd ? `<w:p><w:r><w:br w:type="page"/></w:r></w:p>` : "") + dokXml(D, a, list0.map(p => ({ ...p, foto: p[FOTO_KEYS[hd * 2]], foto2: p[FOTO_KEYS[hd * 2 + 1]] })), true, false, "DOKUMENTASI PESERTA HARI " + (hd + 1)); });
+      return D.build(xml6, ctx.kopHead, ctx.kopFoot);
+    }
+    return D.build(dokXml(D, a, list0, fotoDua(a), list0.some(p => fotoN(a, p) === 5), "DOKUMENTASI PESERTA"), ctx.kopHead, ctx.kopFoot);
+  }
+  function dokXml(D, a, list, dkOn, lima, JUDUL) {
+    const PER = lima ? 3 : 4;
     const fk = dkOn ? ["foto", "foto2"] : ["foto"];
     const wmm = dkOn ? [9, 32, 32, ...fk.map(() => (CONT_W - 73) / 2)] : [10, 45, 44, CONT_W - 99], widths = wmm.map(tw);
     const RED = "FF6B6B", YEL = "FFF200", pw = dkOn ? 46 : 60, ph = dkOn ? 30.7 : 40; // warna sama dengan daftar hadir
@@ -720,9 +735,9 @@ const Word = (() => {
           return D.row(idc + fc(p, "foto", 1, top) + fc(p, "foto2", 1, top) + fc(p, "foto3", 1, top), { h: tw(31) }) + D.row(idv + fc(p, "foto4") + fc(p, "foto5") + kos, { h: tw(31) });
         }).join("") || D.row(D.cell(wId + 3 * wF, D.par(D.run("Belum ada peserta", { color: "999999" }), { jc: "center" }), { span: 4 }), { h: tw(12.5) });
         if (pi) xml += `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
-        xml += title(D, "DOKUMENTASI PESERTA", pi) + infoTable(D, [["Nama Kegiatan", a.kegiatan]]) + gap(D) + D.table([wId, wF, wF, wF], rows5);
+        xml += title(D, JUDUL, pi) + infoTable(D, [["Nama Kegiatan", a.kegiatan]]) + gap(D) + D.table([wId, wF, wF, wF], rows5);
       }
-      return D.build(xml, ctx.kopHead, ctx.kopFoot);
+      return xml;
     }
     for (let j = 0, pi = 0; j < Math.max(list.length, 1); j += PER, pi++) {
       const c = list.slice(j, j + PER);
@@ -734,10 +749,10 @@ const Word = (() => {
       }).join("")
         || D.row(D.cell(widths.reduce((s, w) => s + w, 0), D.par(D.run("Belum ada peserta", { color: "999999" }), { jc: "center" }), { span: widths.length }), { h: tw(12.5) });
       if (pi) xml += `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
-      xml += title(D, "DOKUMENTASI PESERTA", pi) + infoTable(D, [["Nama Kegiatan", a.kegiatan]]) + gap(D)
+      xml += title(D, JUDUL, pi) + infoTable(D, [["Nama Kegiatan", a.kegiatan]]) + gap(D)
         + D.table(widths, D.row(th(widths[0], "No") + th(widths[1], "Nama Peserta") + th(widths[2], "Instansi / Perusahaan") + (dkOn ? th(widths[3], "Foto 1") + th(widths[4], "Foto 2") : th(widths[3], "Foto")), { head: 1 }) + rows);
     }
-    return D.build(xml, ctx.kopHead, ctx.kopFoot);
+    return xml;
   }
 
 
