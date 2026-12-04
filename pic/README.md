@@ -533,3 +533,7 @@ Catatan: seperti selfie/foto, narasumber (anonim) dan PIC (akun) sama-sama login
 - Model data: `foto+foto2` = Hari 1, `foto3+foto4` = Hari 2, `foto5+foto6` = Hari 3 (media `f6_`, flag `wf6`, jenis Drive `foto6:`). Foto 2 slot lama kegiatan PTP otomatis menjadi Hari 1. Berkas Drive "Nama [id] (Hari 1 - 1).jpg" dst. (`fotoTagNama` di website = `tg()` di Code.gs).
 - APK: layar Dokumentasi Peserta menampilkan judul "Foto Dokumentasi Hari N" di atas tiap pasang foto. Website: tab Foto sama. Pratinjau/Word Dokumentasi Peserta dipecah 3 bagian "DOKUMENTASI PESERTA HARI 1/2/3" (tabel No/Nama/Instansi/Foto 1/Foto 2, sama seperti Damkar).
 - Code.gs API_VER 14 (tempel ulang Code.gs + WordServer.gs, Deploy versi baru). Tidak ada node/aturan Firebase baru.
+
+## v99 — Tanggal & jam di watermark foto bisa dimatikan PIC
+- Kotak centang "Tanggal & jam di watermark foto" di layar Dokumentasi Peserta, Dokumentasi Harian, dan Link Foto Dokumentasi (per kegiatan, berlaku untuk semua akun PIC; tanda paling baru menang). Field `tsOff`, `tsT` di `dh_hasil/{kid}/{uid}`; info link foto `dh_foto/{kid}.noJam`. Tanpa aturan Firebase baru. Selfie tetap memakai tanggal & jam.
+- Jabatan TTD Ahli di Daftar Nilai kini otomatis sesuai bidang kegiatan (dikirim website lewat `lap.s2jab`).

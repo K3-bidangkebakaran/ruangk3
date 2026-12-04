@@ -205,6 +205,11 @@ const judulB3Kelas = k => `${J_B3} (${String(k).toUpperCase()})`;
 const ALAT_KELAS = ["Crawler Crane", "Cargo Hoist Crane", "Hoist Crane", "Mobile Crane", "Portal Crane", "Truck Crane", "Gantry Crane", "Overhead Traveling Crane", "Overhead Crane"];
 const ALAT_NON = ["Conveyor", "Rigger"];
 const ALAT_SEMUA = ALAT_KELAS.concat(ALAT_NON);
+const JAB_AHLI_LAMA = "AHLI PENANGGULANGAN KEBAKARAN";
+const JAB_AHLI = { damkar: "AHLI K3 KEBAKARAN", angkat: "AHLI K3 PESAWAT ANGKAT DAN PESAWAT ANGKUT", b3: "AHLI K3 LINGKUNGAN KERJA", ptp: "AHLI K3 PESAWAT TENAGA DAN PRODUKSI" };
+const jabAhliAuto = a => (a && (JAB_AHLI[a.jenis] || (a.damkar ? JAB_AHLI.damkar : ""))) || JAB_AHLI_LAMA;
+const jabAhliManual = j => { const t = String(j || "").trim(); return t && t !== JAB_AHLI_LAMA ? t : ""; };
+const jabAhli = ev => jabAhliManual(ev && ev.lap && ev.lap.s2 && ev.lap.s2.jab) || jabAhliAuto(ev && ev.acara);
 const jenisOf = a => a.jenis != null && a.jenis !== "" ? a.jenis : ((a.kegiatan || "").trim() || a.damkar || a.papa ? "lain" : "");
 const angkatLabel = ks => {
   const u = ks.map(x => String(x).toUpperCase().replace(/\s+/g, " ").trim()).filter(Boolean), rig = u.filter(x => /RIGGER/.test(x)), lain = u.filter(x => !/RIGGER/.test(x)), o = [];
@@ -675,7 +680,7 @@ const Word = (() => {
         + D.par(s.nama ? lr(D, s.nama, { b: 1, u: 1 }) : "", { jc: "center" })
         + (s.nip ? D.par(lr(D, "NIP. " + s.nip, { sz: 21 }), { jc: "center" }) : "");
     };
-    const sign = D.table([tw(87), tw(87)], D.row(D.cell(tw(87), blk(L.s1 || {})) + D.cell(tw(87), blk(L.s2 || {}))), { border: false });
+    const sign = D.table([tw(87), tw(87)], D.row(D.cell(tw(87), blk(L.s1 || {})) + D.cell(tw(87), blk({ ...(L.s2 || {}), jab: jabAhli(ev) }))), { border: false });
     const xml = lapTitle(D, "DAFTAR NILAI PESERTA") + lapTitle(D, T.keg) + lapTitle(D, "TANGGAL : " + T.tgl1, { sz: 26, after: 3 })
       + lapTable(D, Wm, lapHead(D, Wm, ["NO", "NAMA", "INSTANSI", "NILAI UJIAN TEORI", "NILAI UJIAN PRAKTEK", ...(eT ? ["NILAI SEMINAR"] : [])], "FFD84A") + body)
       + D.par(lr(D, T.ttd), { jc: "center", ind: tw(87), before: tw(4), keep: 1 }) + sign;
