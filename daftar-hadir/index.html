@@ -1388,6 +1388,12 @@ const ALAT_KELAS = ["Crawler Crane", "Cargo Hoist Crane", "Hoist Crane", "Mobile
 const ALAT_NON = ["Conveyor", "Rigger"]; // tanpa kelas
 const ALAT_SEMUA = ALAT_KELAS.concat(ALAT_NON);
 const alatLabel = x => x.kls ? `${x.k} Kelas ${x.kls}` : x.k;
+/* Jabatan penandatangan kanan (Ahli K3) Daftar Nilai: otomatis sesuai bidang kegiatan. Isian kosong / bawaan lama = otomatis; isian lain = manual (dipakai apa adanya). */
+const JAB_AHLI_LAMA = "AHLI PENANGGULANGAN KEBAKARAN";
+const JAB_AHLI = { damkar: "AHLI K3 KEBAKARAN", angkat: "AHLI K3 PESAWAT ANGKAT DAN PESAWAT ANGKUT", b3: "AHLI K3 LINGKUNGAN KERJA", ptp: "AHLI K3 PESAWAT TENAGA DAN PRODUKSI" };
+const jabAhliAuto = a => (a && (JAB_AHLI[a.jenis] || (a.damkar ? JAB_AHLI.damkar : ""))) || JAB_AHLI_LAMA;
+const jabAhliManual = j => { const t = String(j || "").trim(); return t && t !== JAB_AHLI_LAMA ? t : ""; };
+const jabAhli = ev => jabAhliManual(ev && ev.lap && ev.lap.s2 && ev.lap.s2.jab) || jabAhliAuto(ev && ev.acara);
 const jenisOf = a => a.jenis != null && a.jenis !== "" ? a.jenis : ((a.kegiatan || "").trim() || a.damkar || a.papa ? "lain" : "");
 /* Rigger bukan "operator": judulnya JURU IKAT RIGGER; alat lain tetap OPERATOR <alat/kelas>. */
 const angkatLabel = ks => {
@@ -1874,7 +1880,7 @@ function renderSet(S) { // S = kegiatan (atau kegiatan turunan satu kelas); menu
     const sg = s => `<div class="lp-sg"><div class="jab">${esc(s.jab || "").replace(/\n/g, "<br>")}</div><div class="sp">${s.ttd ? `<img src="${s.ttd}" alt="">` : ""}</div><div class="nm">${esc(s.nama || "") || "&nbsp;"}</div>${s.nip ? `<div class="nip">NIP. ${esc(s.nip)}</div>` : ""}</div>`;
     const head = pi => pi ? `<div class="lp-h">DAFTAR NILAI PESERTA <small>(lanjutan)</small></div><div class="lp-gap"></div>`
       : `<div class="lp-h">DAFTAR NILAI PESERTA</div><div class="lp-h">${esc(LT.keg) || "&nbsp;"}</div><div class="lp-h s3">TANGGAL : ${esc(LT.tgl1)}</div><div class="lp-gap"></div>`;
-    const bodyN = (c, pi, st, tail) => head(pi) + tbl(c, st) + (tail ? `<div class="lp-dt">${esc(LT.ttd) || "&nbsp;"}</div><div class="lp-sgs">${sg(L.s1)}${sg(L.s2)}</div>` : "");
+    const bodyN = (c, pi, st, tail) => head(pi) + tbl(c, st) + (tail ? `<div class="lp-dt">${esc(LT.ttd) || "&nbsp;"}</div><div class="lp-sgs">${sg(L.s1)}${sg({ ...L.s2, jab: jabAhli(S) })}</div>` : "");
     const chs = lapChunk(rows, bodyN); let n0 = 0;
     chs.forEach((c, pi) => { html += page(bodyN(c, pi, n0, pi === chs.length - 1), "pg-lap pg-nl"); n0 += c.length; });
     nNl = chs.length;
@@ -3327,6 +3333,7 @@ const lpGet = path => path.split(".").reduce((o, k) => (o || {})[k], S.lap);
 const lpSet = (path, val) => { const k = path.split("."); let o = S.lap; while (k.length > 1) o = o[k.shift()]; o[k[0]] = val; };
 function fillLap() {
   document.querySelectorAll("#lapBox [data-lp]").forEach(el => { el.value = lpGet(el.dataset.lp) || ""; });
+  { const j2 = $("#lpJ2"); if (j2) { j2.value = jabAhliManual(S.lap.s2 && S.lap.s2.jab); j2.placeholder = jabAhliAuto(S.acara) + " (otomatis sesuai kegiatan)"; } } // kosong = otomatis
   document.querySelectorAll("#lapBox [data-lpc]").forEach(el => { el.checked = el.dataset.lpc === "rundown" ? rdOn(S) : el.dataset.lpc === "sem" ? semOn(S) : !!S.lap[el.dataset.lpc]; });
   renderLap();
 }
@@ -4287,7 +4294,7 @@ const Word = (() => {
         + D.par(s.nama ? lr(D, s.nama, { b: 1, u: 1 }) : "", { jc: "center" })
         + (s.nip ? D.par(lr(D, "NIP. " + s.nip, { sz: 21 }), { jc: "center" }) : "");
     };
-    const sign = D.table([tw(87), tw(87)], D.row(D.cell(tw(87), blk(L.s1 || {})) + D.cell(tw(87), blk(L.s2 || {}))), { border: false });
+    const sign = D.table([tw(87), tw(87)], D.row(D.cell(tw(87), blk(L.s1 || {})) + D.cell(tw(87), blk({ ...(L.s2 || {}), jab: jabAhli(ev) }))), { border: false });
     const xml = lapTitle(D, "DAFTAR NILAI PESERTA") + lapTitle(D, T.keg) + lapTitle(D, "TANGGAL : " + T.tgl1, { sz: 26, after: 3 })
       + lapTable(D, Wm, lapHead(D, Wm, ["NO", "NAMA", "INSTANSI", "NILAI UJIAN TEORI", "NILAI UJIAN PRAKTEK", ...(eT ? ["NILAI SEMINAR"] : [])], "FFD84A") + body)
       + D.par(lr(D, T.ttd), { jc: "center", ind: tw(87), before: tw(4), keep: 1 }) + sign;
@@ -5539,7 +5546,7 @@ const Pic = {
         const o = { id: p.id, nama: p.nama.trim(), instansi: p.instansi || "", kelas: a.papa ? (kt || p.kelas || "") : "", batal: !!p.batal, remedial: !!p.remedial && !p.batal, ut: p.ut || "", up: p.up || "", sm: p.sm || "", nl: p.nl || {}, et: p.et || "", hasil: p.hasil || "" };
         const wt = {}; Object.keys(p.ttd || {}).forEach(d => { if (p.ttd[d] && hari.includes(d)) wt[d] = 1; }); if (Object.keys(wt).length) o.wt = wt;
         FOTO_KEYS.forEach(fk => { if (p[fk]) o["wf" + (fk === "foto" ? "" : fk.slice(4))] = 1; }); return o; }), dibuat: ev.created,
-      lap: { rundown: ev.lap.rundown == null ? null : !!ev.lap.rundown, hn: Object.fromEntries(Object.entries(ev.lap.hari || {}).map(([d, h]) => [d, ((h && h.fotos) || []).length]).filter(([, n]) => n > 0)), selfie: !!ev.lap.selfie, nilai: !!ev.lap.nilai, evalT: false, sem: semOn(ev), hasil: !!ev.lap.hasil, harian: !!ev.lap.harian, nara: !!ev.lap.nara, nr: nrPic(ev.lap.nr), nrOff: b3Off(ev), nrk: isB3(a) ? Object.fromEntries(Object.entries(ev.lap.nrk || {}).map(([kk, D]) => [kk, nrPic(D)])) : {}, batch: ev.lap.batch || "", nKota: ev.lap.nKota || "", nTgl: ev.lap.nTgl || "", s1jab: ev.lap.s1.jab || "", s1nama: ev.lap.s1.nama || "", s1nip: ev.lap.s1.nip || "", s2jab: ev.lap.s2.jab || "", s2nama: ev.lap.s2.nama || "", s1ttd: ev.lap.s1.ttd ? 1 : 0, s2ttd: ev.lap.s2.ttd ? 1 : 0, materi: Object.fromEntries(Object.entries(ev.lap.hari || {}).filter(([, h]) => h.materi).map(([d, h]) => [d, h.materi])) }
+      lap: { rundown: ev.lap.rundown == null ? null : !!ev.lap.rundown, hn: Object.fromEntries(Object.entries(ev.lap.hari || {}).map(([d, h]) => [d, ((h && h.fotos) || []).length]).filter(([, n]) => n > 0)), selfie: !!ev.lap.selfie, nilai: !!ev.lap.nilai, evalT: false, sem: semOn(ev), hasil: !!ev.lap.hasil, harian: !!ev.lap.harian, nara: !!ev.lap.nara, nr: nrPic(ev.lap.nr), nrOff: b3Off(ev), nrk: isB3(a) ? Object.fromEntries(Object.entries(ev.lap.nrk || {}).map(([kk, D]) => [kk, nrPic(D)])) : {}, batch: ev.lap.batch || "", nKota: ev.lap.nKota || "", nTgl: ev.lap.nTgl || "", s1jab: ev.lap.s1.jab || "", s1nama: ev.lap.s1.nama || "", s1nip: ev.lap.s1.nip || "", s2jab: jabAhli(ev), s2nama: ev.lap.s2.nama || "", s1ttd: ev.lap.s1.ttd ? 1 : 0, s2ttd: ev.lap.s2.ttd ? 1 : 0, materi: Object.fromEntries(Object.entries(ev.lap.hari || {}).filter(([, h]) => h.materi).map(([d, h]) => [d, h.materi])) }
     };
   },
   async flush() {

@@ -157,7 +157,7 @@ function menu() {
   show(head(c) + notice() + `<h2>Pilih jenis foto</h2><div class="menu">`
     + (harian ? `<button class="btn" id="mH"><b>📷 Dokumentasi Harian</b><small>Foto kegiatan hari ini (Hari ke-${c.idx + 1}), bukan foto per peserta</small></button>` : "")
     + `<button class="btn" id="mP"><b>🧑‍🤝‍🧑 Dokumentasi Peserta</b><small>Foto tiap peserta · ${jmlP} peserta</small></button></div>`
-    + `<p class="center" style="color:var(--muted);font-size:13px;margin:0">Foto diambil langsung dari kamera lewat halaman ini dan otomatis diberi tanggal, jam, dan tempat.</p>`, "menu");
+    + `<p class="center" style="color:var(--muted);font-size:13px;margin:0">Foto diambil langsung dari kamera lewat halaman ini dan otomatis diberi ${INFO.noJam ? "nama kegiatan dan tempat" : "tanggal, jam, dan tempat"}.</p>`, "menu");
   if (harian) $("#mH").onclick = () => { MODE = "h"; bukaKamera(); };
   $("#mP").onclick = () => plist("");
 }
@@ -231,7 +231,7 @@ async function ambil(src, sw, sh) {
   const s = Math.min(1, 1280 / Math.max(cw, ch)), w = Math.round(cw * s), h = Math.round(ch * s);
   const cv = document.createElement("canvas"); cv.width = w; cv.height = h; const g = cv.getContext("2d");
   g.drawImage(src, cx, cy, cw, ch, 0, 0, w, h);
-  const lines = [MODE === "p" ? CHOSEN.nama : "", INFO.nama, lk ? `Tempat: ${lk}` : "", `${tglPanjang(z.iso)} · ${p2(z.h)}.${p2(z.m)}.${p2(z.s)} ${z.zn}`].filter(Boolean);
+  const lines = [MODE === "p" ? CHOSEN.nama : "", INFO.nama, lk ? `Tempat: ${lk}` : "", INFO.noJam ? "" : `${tglPanjang(z.iso)} · ${p2(z.h)}.${p2(z.m)}.${p2(z.s)} ${z.zn}`].filter(Boolean); // noJam: PIC mematikan tanggal & jam di watermark
   stamp(g, w, h, lines);
   await stopCam();
   SHOT = { url: cv.toDataURL("image/jpeg", 0.72), iso: z.iso, mode: MODE, pid: MODE === "p" ? CHOSEN.id : "" };

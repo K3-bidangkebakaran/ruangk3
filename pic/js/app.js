@@ -93,6 +93,13 @@ function nkEff(kid) {
   const m = OH[kid]; if (m && ME) Object.entries(m).forEach(([u, x]) => { if (u !== ME.uid && x && typeof x === 'object' && x.nkT && (!best || +x.nkT > best.t)) best = { v: !!x.nk, t: +x.nkT }; });
   return best ? best.v : false;
 }
+/* Tanggal & jam di watermark foto (opsional, diatur PIC per kegiatan): h.tsOff = true -> baris tanggal-jam tidak dicetak. Tanda paling baru (h.tsT / x.tsT) antar akun PIC menang. Bawaan: tampil. */
+function tsEff(kid) {
+  const h = H[kid]; let best = h && h.tsT ? { v: !h.tsOff, t: +h.tsT } : null;
+  const m = OH[kid]; if (m && ME) Object.entries(m).forEach(([u, x]) => { if (u !== ME.uid && x && typeof x === 'object' && x.tsT && (!best || +x.tsT > best.t)) best = { v: !x.tsOff, t: +x.tsT }; });
+  return best ? best.v : true;
+}
+const tsCard = kid => { const on = tsEff(kid); return `<label class="nkcek${on ? ' on' : ''}" style="margin:0 0 4px"><input type="checkbox" data-act="tscek"${on ? ' checked' : ''}><span><b>Tanggal &amp; jam di watermark foto</b><small>${on ? 'Foto baru diberi tanggal &amp; jam.' : 'Mati: foto baru tanpa tanggal &amp; jam (nama, kegiatan, tempat tetap).'} Berlaku untuk semua akun PIC &amp; link foto kegiatan ini.</small></span></label>`; };
 /* Catatan aktivitas APK (dibaca panel "Aktivitas dari aplikasi PIC" di website). Ringkas: isian sejenis berturut-turut dalam 30 menit digabung (n bertambah). Maks. 40 entri per akun per kegiatan. */
 function logA(kid, k, d) {
   const h = hOf(kid), t = nowS(), L = Array.isArray(h.log) ? h.log : (h.log = []), last = L[L.length - 1];
@@ -309,7 +316,7 @@ const nrOf = (h, k, d, raw) => { const o = { kid: '', nama: '', nip: '', inst: '
 const kelasArr = k => Array.isArray(k && k.kelas) ? k.kelas : Object.values((k && k.kelas) || {});
 const urutKelas = (k, list) => { if (!k || !k.papa) return list; const ks = kelasArr(k), ki = p => { const i = ks.indexOf(p.kelas); return i < 0 ? 999 : i; }; return list.slice().sort((a, b) => ki(a) - ki(b)); };
 const instKel = p => esc(p.instansi || '') + (p.kelas ? (p.instansi ? ' · ' : '') + '<b class="kls">' + esc(p.kelas) + '</b>' : '');
-const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v98';
+const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v99';
 /* Bidang PAPA (pesawat angkat): semua isian peserta + narasumber dipisah PER ALAT. Dokumentasi Harian, TTD PIC & penandatangan nilai tetap satu untuk semua alat.
    Kunci narasumber per alat = '<kunciAlat>~<hari>' (kunciAlat = kelasKey(label), rumus sama dengan web Daftar Hadir & Apps Script). */
 const kelasKey = l => 'k' + fnv(String(l)).split(':')[0];
@@ -525,7 +532,7 @@ const fotoLink = kid => `${location.origin}/foto/?k=${encodeURIComponent(kid)}`;
 function fotoInfo(kid) { // isi yang dibaca halaman foto: hanya peserta yang ikut (bukan cancel / remedial) beserta jumlah foto & yang sudah terisi
   const k = KEGS[kid], h = hOf(kid), ln = LAPK(k);
   const peserta = (k.peserta || []).filter(p => (p.nama || '').trim() && !isBatal(h, p) && !isRem(h, p)).map(p => { const ks = fotoKeysP(k, p); return { id: p.id, nama: p.nama.trim(), instansi: p.instansi || '', kelas: p.kelas ? String(p.kelas) : '', n: ks.length, t: ks.filter(f => fotoAda(h, p, f)).length }; });
-  return { nama: k.nama || '', tgl: (k.tgl || []).filter(Boolean), tempat: k.tempat || '', kota: k.kota || '', zona: k.zona || 'WIB', harian: !!ln.harian, peserta };
+  return { nama: k.nama || '', tgl: (k.tgl || []).filter(Boolean), tempat: k.tempat || '', kota: k.kota || '', zona: k.zona || 'WIB', harian: !!ln.harian, noJam: !tsEff(kid), peserta };
 }
 const FPUB = {}, FSKIP = new Set(), FTMSG = {}; let FOTOST = {}, fotoBusy = false, fotoOff = null, fotoUid = null, fotoWarn = false;
 async function fotoPublish(kid, force) { // terbitkan / perbarui info di server; lempar error bila gagal
@@ -703,7 +710,7 @@ const flags = h => {
   const nr = {}, nrk = {}; new Set([...Object.keys(h.nr || {}), ...Object.keys(h.nrs || {})]).forEach(d => { const o = { ...((h.nr || {})[d] || {}) }; if ((h.nrs || {})[d]) o.ttd = 1; const m = NRK_RE.exec(d); if (m[1]) (nrk[m[1]] = nrk[m[1]] || {})[m[2]] = o; else nr[d] = o; });
   const lap = { s1: h.lapN.s1 || {}, s2: h.lapN.s2 || {}, hari, nr, nrk }; if ('nKota' in (h.lapN || {})) lap.nKota = String(h.lapN.nKota || '');
   const mh = {}; mediaList(h).forEach(([k]) => { if (h.sent[k]) mh[k] = h.sent[k]; }); // sidik gambar yang sudah terkirim: website hanya mengunduh gambar yang berubah
-  return { dev: DEV, mh, nilai: h.nilai || {}, nlT: h.nlT || {}, kel: h.kel || {}, lap, ttdN1: !!h.n1, ttdN2: !!h.n2, batal: h.batal, remedial: h.remedial || {}, hadir, foto, ...fx, ttdPic: !!h.ttdPic, ttdPicNama: h.ttdPicNama || '', selesai: !!h.selesai, selT: +h.selT || 0, nk: !!h.nk, nkT: +h.nkT || 0, log: Array.isArray(h.log) ? h.log.slice(-40) : [], admT: h.admT || 0, picNama: (ME && ME.nama) || '', upd: h.upd, rev: h.rev };
+  return { dev: DEV, mh, nilai: h.nilai || {}, nlT: h.nlT || {}, kel: h.kel || {}, lap, ttdN1: !!h.n1, ttdN2: !!h.n2, batal: h.batal, remedial: h.remedial || {}, hadir, foto, ...fx, ttdPic: !!h.ttdPic, ttdPicNama: h.ttdPicNama || '', selesai: !!h.selesai, selT: +h.selT || 0, nk: !!h.nk, nkT: +h.nkT || 0, tsOff: !!h.tsOff, tsT: +h.tsT || 0, log: Array.isArray(h.log) ? h.log.slice(-40) : [], admT: h.admT || 0, picNama: (ME && ME.nama) || '', upd: h.upd, rev: h.rev };
 };
 
 /* ---------- toast ---------- */
@@ -817,7 +824,7 @@ async function restore(kid, old) { // HP baru / data lokal hilang: ambil kembali
     if (old && (H[kid] !== old || old.dirty || (sv.upd || 0) <= (old.upd || 0))) return;
     const upd0 = old && old.upd;
     const media = await window.PicFB.media(kid);
-    const h = newH(); h.svSig = sv.dev ? sv.dev + ':' + (sv.upd || 0) + ':' + (sv.rev || 0) : ''; h.batal = sv.batal || {}; h.remedial = sv.remedial || {}; h.ttdPicNama = sv.ttdPicNama || ''; h.upd = sv.upd || 0; h.rev = sv.rev || 0; h.selesai = !!sv.selesai; h.selT = +sv.selT || 0; h.nk = !!sv.nk; h.nkT = +sv.nkT || 0; h.log = Array.isArray(sv.log) ? sv.log : (sv.log ? Object.values(sv.log) : []); h.admT = sv.admT || 0;
+    const h = newH(); h.svSig = sv.dev ? sv.dev + ':' + (sv.upd || 0) + ':' + (sv.rev || 0) : ''; h.batal = sv.batal || {}; h.remedial = sv.remedial || {}; h.ttdPicNama = sv.ttdPicNama || ''; h.upd = sv.upd || 0; h.rev = sv.rev || 0; h.selesai = !!sv.selesai; h.selT = +sv.selT || 0; h.nk = !!sv.nk; h.nkT = +sv.nkT || 0; h.tsOff = !!sv.tsOff; h.tsT = +sv.tsT || 0; h.log = Array.isArray(sv.log) ? sv.log : (sv.log ? Object.values(sv.log) : []); h.admT = sv.admT || 0;
     h.nilai = sv.nilai || {}; h.kel = sv.kel || {}; { const l = sv.lap || {}; h.lapN = { s1: l.s1 || {}, s2: l.s2 || {} }; if (l.nKota != null) h.lapN.nKota = l.nKota; Object.keys(l.hari || {}).forEach(d => { if (l.hari[d].materi != null) h.materi[d] = l.hari[d].materi; }); }
     Object.keys((sv.lap || {}).nr || {}).forEach(d => { const { ttd, ...r } = sv.lap.nr[d] || {}; if (Object.keys(r).length) h.nr[d] = r; });
     Object.keys((sv.lap || {}).nrk || {}).forEach(kk => Object.keys(sv.lap.nrk[kk] || {}).forEach(d => { const { ttd, ...r } = sv.lap.nrk[kk][d] || {}; if (Object.keys(r).length) h.nr[kk + '~' + d] = r; }));
@@ -1419,7 +1426,7 @@ function render() {
       <p class="hint">Tanda tangan dan nama PIC tercetak di bagian bawah daftar hadir.</p></div>`;
   } else if (P.screen === 'dok') {
     const s = stat(kid, curKl(k)), hh = hOf(kid);
-    h = appbar('Dokumentasi Peserta', subK(k), true) + `<div class="screen"><div class="row" style="align-items:center"><span class="pill ${s.foto === s.aktif && s.aktif ? 'ok' : ''}">${s.foto}/${s.aktif} foto</span></div>
+    h = appbar('Dokumentasi Peserta', subK(k), true) + `<div class="screen">${tsCard(kid)}<div class="row" style="align-items:center"><span class="pill ${s.foto === s.aktif && s.aktif ? 'ok' : ''}">${s.foto}/${s.aktif} foto</span></div>
       <div class="photos${fotoDua(k) ? ' dk' : ''}">${urutKelas(k, pesKl(k)).map(p => {
         const cx = isBatal(hh, p), rm = isRem(hh, p), keys = fotoKeysP(k, p);
         const slot = (key, i) => { const f0 = hh[key] && hh[key][p.id], xk = fMk(key) + p.id, wo = !f0 && !xmGet(kid, xk) && wmGet(kid, xk), xo = !f0 && (xmGet(kid, xk) || wo), f = f0 || xo, xi = xo ? xmPlan(kid).find(x => x.key === xk) : null, wf = !f && (webF(p, key) || xF(hh, p.id, key)), lb = keys.length === 6 ? 'Foto ' + (2 - fotoNo(key) % 2) + ' hari ' + fotoHr(key) : keys.length > 1 ? 'Foto ' + (i + 1) : 'Foto'; return `${keys.length === 6 && fotoNo(key) % 2 ? `<div class="hrlb">Foto Dokumentasi Hari ${fotoHr(key)}</div>` : ''}<div class="slot"><div class="img">${f ? `<img src="${f}" alt="${lb} ${esc(p.nama)}" data-act="pv" data-pv="p|${esc(p.id)}|${key}" title="Ketuk untuk memperbesar">${xi ? `<span class="by">Oleh: ${esc(xi.nama)}</span>` : wo ? '<span class="by">Dari website</span>' : f0 && ME && ME.nama ? `<span class="by">Oleh: Anda (${esc(ME.nama)})</span>` : ''}` : (cx ? 'Batal ikut' : wf ? `<span data-act="pv" data-pv="p|${esc(p.id)}|${key}" style="cursor:pointer">${webF(p, key) ? '✔ Sudah ada (website)' : xF(hh, p.id, key) ? (online() ? '✔ Sudah ada (PIC lain)<br><small>Memuat foto…</small>' : '✔ Sudah ada (PIC lain)<br><small>Butuh sinyal untuk melihat</small>') : '✔ Sudah ada'}<br><small>Ketuk untuk lihat</small></span>` : 'Belum ada foto')}</div>${cx ? '' : `<div class="slbtns"><button type="button" class="btn sm" data-act="foto" data-pid="${esc(p.id)}" data-slot="${key}" aria-label="${f || wf ? 'Ganti' : 'Ambil'} ${lb.toLowerCase()} ${esc(p.nama)}">${f || wf ? 'Ganti ' : 'Ambil '}${lb.toLowerCase()}</button><label class="btn sm filebtn" data-up-l>⬆ Unggah<input type="file" accept="image/*" data-up="1" data-pid="${esc(p.id)}" data-slot="${key}" aria-label="Unggah ${lb.toLowerCase()} ${esc(p.nama)} dari galeri"></label></div>`}</div>`; };
@@ -1501,7 +1508,7 @@ function render() {
     const link = fotoLink(kid), hh = hOf(kid), nW = fotoMenunggu(kid);
     h = appbar('Link Foto Dokumentasi', k.nama, true) + `<div class="screen">
       <div class="hint">Bagikan link ini ke pihak lain (mis. lewat WhatsApp) untuk mengambil foto <b>Dokumentasi Harian</b> dan <b>Dokumentasi Peserta</b>. Fotonya diambil langsung dari kamera lewat halaman link, otomatis diberi watermark tanggal, jam, dan tempat.</div>
-      <div class="card2"><b>Aturan link</b><div class="hint">Link hanya bisa dipakai pada <b>tanggal kegiatan</b> (${esc(rentang(k.tgl))}). Sebelum tanggal itu, halaman link menolak dan menampilkan jadwalnya. Yang membuka link melihat pesan: <i>"Upload foto sesuai dengan tanggal kegiatan, tidak perlu mengupload foto dari timestamp atau aplikasi lain."</i></div></div>
+      ${tsCard(kid)}<div class="card2"><b>Aturan link</b><div class="hint">Link hanya bisa dipakai pada <b>tanggal kegiatan</b> (${esc(rentang(k.tgl))}). Sebelum tanggal itu, halaman link menolak dan menampilkan jadwalnya. Yang membuka link melihat pesan: <i>"Upload foto sesuai dengan tanggal kegiatan, tidak perlu mengupload foto dari timestamp atau aplikasi lain."</i></div></div>
       <div class="field"><label for="ftLink">Link foto dokumentasi</label><input id="ftLink" readonly value="${esc(link)}" onfocus="this.select()"></div>
       <button type="button" class="btn pri" data-act="ftcopy">Salin link</button>
       <button type="button" class="btn" data-act="ftshare">Bagikan (WhatsApp, dll.)</button>
@@ -1511,7 +1518,7 @@ function render() {
       <p class="hint">Foto dari link otomatis masuk saat HP ini terbuka dan ada sinyal: foto harian ditambahkan ke <b>Dokumentasi Harian</b> pada tanggal fotonya, foto peserta mengisi <b>slot foto yang masih kosong</b> (maksimal sesuai jumlah foto peserta itu). Bila ada foto yang salah, hapus seperti biasa di Dokumentasi Harian / Dokumentasi Peserta. Layar ini harus dibuka sekali di HP PIC agar link aktif.</p></div>`;
   } else if (P.screen === 'dhr') {
     const hh = hOf(kid), days = k.tgl || [];
-    h = appbar('Dokumentasi Harian', k.nama, true) + `<div class="screen">${days.map((d, i) => `<div class="card2" data-day="${esc(d)}"><b>Day ${i + 1} · ${esc(hariNama(d))}, ${esc(tglPanjang(d))}</b>
+    h = appbar('Dokumentasi Harian', k.nama, true) + `<div class="screen">${tsCard(kid)}${days.map((d, i) => `<div class="card2" data-day="${esc(d)}"><b>Day ${i + 1} · ${esc(hariNama(d))}, ${esc(tglPanjang(d))}</b>
       <div class="field"><label for="in_mp${i}">Deskripsi dokumentasi</label><select id="in_mp${i}" data-mpilih="${esc(d)}">${materiPilihan(hh, k, d).map(o => `<option value="${esc(o)}"${o === materiOf(hh, k, d) ? ' selected' : ''}>${esc(o || '— Pilih deskripsi (mis. Evaluasi Teori) —')}</option>`).join('')}</select></div>
       <div class="field"><label for="in_m${i}">Materi (tertulis di laporan)</label><input id="in_m${i}" data-materi="${esc(d)}" value="${esc(materiOf(hh, k, d))}" autocomplete="off" placeholder="Pilih di atas atau ketik sendiri"></div>
       <div class="hfotos">${(hh.hfoto[d] || []).map(f => `<div class="hf"><img src="${f.u}" alt="Foto dokumentasi" data-act="pv" data-pv="d|${esc(d)}|${esc(f.i)}" title="Ketuk untuk memperbesar"><button type="button" data-act="hdel" data-i="${esc(f.i)}" aria-label="Hapus foto">✕</button><span class="by">Oleh: Anda${ME && ME.nama ? ' (' + esc(ME.nama) + ')' : ''}</span></div>`).join('')}${wmDay(kid, d).map(x => `<div class="hf"><img src="${wmGet(kid, x)}" alt="Foto dokumentasi dari website" data-act="pv" data-pv="x|${esc(x)}" title="Ketuk untuk memperbesar"><span class="by">Dari website</span></div>`).join('')}${xmPlan(kid).filter(x => x.key.startsWith('d_' + d + '_')).sort((a, b) => a.key < b.key ? -1 : 1).map(x => { const u = xmGet(kid, x.key); return u ? `<div class="hf"><img src="${u}" alt="Foto dokumentasi dari ${esc(x.nama)}" data-act="pv" data-pv="x|${esc(x.key)}" title="Ketuk untuk memperbesar"><span class="by">Oleh: ${esc(x.nama)}</span></div>` : `<div class="hf ph0">${online() ? 'Memuat foto…' : 'Foto belum termuat<br><small>butuh sinyal</small>'}<span class="by">Oleh: ${esc(x.nama)}</span></div>`; }).join('')}</div>
@@ -1594,7 +1601,7 @@ function wmLines(k, nama, pos, d, up) {
   const jam = pad2(d.getHours()) + '.' + pad2(d.getMinutes()) + '.' + pad2(d.getSeconds());
   const lok = up ? 'Foto diunggah dari galeri HP' : pos ? `Lokasi (Maps): ${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}${pos.acc ? ' (±' + Math.round(pos.acc) + ' m)' : ''}` : 'Lokasi (Maps): tidak tersedia';
   const tmp = [k.tempat, k.kota].map(x => String(x || '').trim()).filter((x, i, a) => x && a.indexOf(x) === i).join(', '); // nama tempat dari Input Kegiatan
-  return [nama, k.nama, tmp ? `Tempat: ${tmp}` : '', lok, `${tgl} · ${jam} ${zonaOf(k)}`].filter(Boolean);
+  return [nama, k.nama, tmp ? `Tempat: ${tmp}` : '', lok, !k.id || tsEff(k.id) ? `${tgl} · ${jam} ${zonaOf(k)}` : ''].filter(Boolean); // tanggal & jam opsional per kegiatan (tsEff)
 }
 function stamp(x, w, h, lines) {
   const f = Math.max(14, Math.round(w / 40)), pad = Math.round(f * .55), gap = Math.round(f * .25), maxW = w - pad * 2;
@@ -1836,6 +1843,7 @@ document.addEventListener('click', e => { if (e.target.closest && e.target.close
 window.addEventListener('focus', () => setTimeout(() => { if (UPL) UPL = Math.min(UPL, Date.now() + 4000); }, 0)); // pemilih tertutup (dipilih / dibatalkan): sisakan beberapa detik untuk menerima berkas
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act, kid = P.kid, k = kid && KEGS[kid];
+  if (a === 'tscek' && k) { const h = hOf(kid); h.tsOff = !b.checked; h.tsT = nowS(); touch(kid); if (h.fshared) fotoPublish(kid).catch(() => { }); render(); return; }
   if (a === 'nkcek' && k) { const h = hOf(kid), v = !!b.checked; h.nk = v; h.nkT = nowS(); logA(kid, v ? 'nk1' : 'nk0'); touch(kid); render(); return; }
   if (a === 'selesai' && k) { const c = lapCek(kid); if (!c.all) { toast('Belum bisa: Pratinjau Laporan baru ' + c.pct + '%. Tombol Selesai aktif setelah 100%.'); return; } if (!nkEff(kid)) { toast('Centang dulu "Nilai praktek sudah dikirim ke evaluator" di bawah tombol Selesai.'); return; } if (!confirm('Pratinjau Laporan sudah 100%.\n\nTandai kegiatan ini SELESAI dan sembunyikan dari daftar? (bisa dibuka lagi)\n\nSetelah itu WhatsApp akan terbuka untuk mengirim pemberitahuan selesai.')) return; setSelesai(kid, true); render(); toast('Kegiatan ditandai selesai. Laporan lengkap — tombol Download Laporan sudah aktif di bawah.'); waSelesai(kid); setTimeout(() => { const e = $('.dlbox'); if (e && e.scrollIntoView) e.scrollIntoView({ block: 'center' }); }, 150); return; }
   if (a === 'bukalagi') { const id = b.dataset.id; setSelesai(id, false); render(); toast('Kegiatan dibuka lagi.'); return; }
