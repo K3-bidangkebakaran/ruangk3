@@ -323,7 +323,7 @@ const nrOf = (h, k, d, raw) => { const o = { kid: '', nama: '', nip: '', inst: '
 const kelasArr = k => Array.isArray(k && k.kelas) ? k.kelas : Object.values((k && k.kelas) || {});
 const urutKelas = (k, list) => { if (!k || !k.papa) return list; const ks = kelasArr(k), ki = p => { const i = ks.indexOf(p.kelas); return i < 0 ? 999 : i; }; return list.slice().sort((a, b) => ki(a) - ki(b)); };
 const instKel = p => esc(p.instansi || '') + (p.kelas ? (p.instansi ? ' · ' : '') + '<b class="kls">' + esc(p.kelas) + '</b>' : '');
-const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v100';
+const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v101';
 /* Bidang PAPA (pesawat angkat): semua isian peserta + narasumber dipisah PER ALAT. Dokumentasi Harian, TTD PIC & penandatangan nilai tetap satu untuk semua alat.
    Kunci narasumber per alat = '<kunciAlat>~<hari>' (kunciAlat = kelasKey(label), rumus sama dengan web Daftar Hadir & Apps Script). */
 const kelasKey = l => 'k' + fnv(String(l)).split(':')[0];
@@ -739,6 +739,12 @@ async function svMerge(kid, h) {
   const sv = await window.PicFB.hasil(kid); if (!sv || typeof sv !== 'object' || !sv.dev || sv.dev === DEV) return;
   const sig = sv.dev + ':' + (sv.upd || 0) + ':' + (sv.rev || 0); if (h.svSig === sig) return;
   const add = (t, s) => { Object.keys(s || {}).forEach(k => { if (!(k in t)) t[k] = s[k]; }); };
+  /* tanda bercap waktu (Selesai, nilai praktek ke evaluator, tanggal-jam watermark, tindakan admin): yang lebih baru menang.
+     Dulu tidak digabung, sehingga HP lain dengan akun yang sama menimpa tanda Selesai dengan "belum selesai" -> kegiatan Selesai kembali ke Berjalan. */
+  [['selesai', 'selT'], ['nk', 'nkT'], ['tsOff', 'tsT']].forEach(([v, t]) => { if ((+sv[t] || 0) > (+h[t] || 0)) { h[v] = !!sv[v]; h[t] = +sv[t]; } });
+  if ((+sv.admT || 0) > (+h.admT || 0)) h.admT = +sv.admT;
+  { const L = Array.isArray(h.log) ? h.log : (h.log = []), S2 = Array.isArray(sv.log) ? sv.log : Object.values(sv.log || {}), ada = new Set(L.map(x => x && x.k + '|' + (x.d || '') + '|' + x.t));
+    S2.forEach(x => { if (x && x.k && x.t && !ada.has(x.k + '|' + (x.d || '') + '|' + x.t)) L.push(x); }); L.sort((a, b) => a.t - b.t); if (L.length > 40) L.splice(0, L.length - 40); }
   h.remedial = h.remedial || {}; add(h.batal, sv.batal); add(h.remedial, sv.remedial); add(h.kel, sv.kel);
   Object.entries(sv.nilai || {}).forEach(([pid, y]) => { if (y && typeof y === 'object') add(h.nilai[pid] = h.nilai[pid] || {}, y); });
   const l = sv.lap || {}; h.lapN = h.lapN || {};
@@ -908,7 +914,8 @@ function admGot(obj) { ADM_LAST = obj; // tiap tindakan admin (waktu t lebih bar
   Object.keys(KEGS).forEach(kid => {
     const a = obj[kid]; if (!a || typeof a !== 'object') return;
     const h = hOf(kid), t = Number(a.t) || 0; if (t <= (h.admT || 0)) return;
-    h.admT = t; const f = !!a.fin; if (!!h.selesai !== f || (+h.selT || 0) < t) { h.selesai = f; h.selT = Math.max(+h.selT || 0, t); if (P.kid === kid && f) { P.screen = 'home'; P.kid = null; P.kl = null; } } touch(kid); ch = true;
+    h.admT = t; const f = !!a.fin; // tindakan admin hanya berlaku bila LEBIH BARU dari tanda Selesai akun ini (dulu tindakan lama "kembalikan" bisa membuka lagi kegiatan yang sudah diselesaikan PIC sesudahnya)
+    if (t > (+h.selT || 0)) { h.selesai = f; h.selT = t; if (P.kid === kid && f) { P.screen = 'home'; P.kid = null; P.kl = null; } } touch(kid); ch = true;
   });
   if (ch) { renderSoft(); }
 }
