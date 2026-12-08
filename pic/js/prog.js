@@ -79,6 +79,13 @@ const MATERI_KAT = [
   { id: 'reg', judul: 'Regulasi Kebakaran (Kelas D)', grp: 'wasnaker', isi: ['Dasar-dasar dan kebijakan K3', 'K3 Penanggulangan Kebakaran', 'UU No 1 Tahun 1970', 'Kepmenaker No 186 Tahun 1999', 'Dasar-dasar pengaman kebakaran', 'Teori Api dan Anatomi Kebakaran'] },
   { id: 'teori', judul: 'Teori Kebakaran (Kelas D)', grp: 'ahli', isi: ['Prinsip-prinsip pencegahan', 'Teknik Pemadaman Kebakaran', 'Sistem Proteksi Pasif (Komprehensif dll)', 'Sistem Proteksi Aktif (Apar dan Hydrant)'] },
   // Pesawat Angkat & Angkut (isi = poin di Absensi Narasumber; jadwal rundown disusun di website dari materi yang sama)
+  /* K3 Penanggulangan Kebakaran Kelas C (sama dengan katalog website) */
+  { id: 'dmc1', judul: "Damkar Kelas C Hari 1 – Regulasi", grp: 'dinas', isi: ["Kebijakan K3", "Undang-undang No. 1 Tahun 1970", "Kepmenaker RI No. 186/MEN/1999", "Permenaker RI No. 04/MEN/1980", "Instruksi Menaker No. 11 Tahun 1997", "Permenaker No. 02 Tahun 1983"] },
+  { id: 'dmc2', judul: "Damkar Kelas C Hari 2 – Sistem Proteksi Kebakaran", grp: 'ahli', isi: ["Sistem Deteksi & Alarm Kebakaran", "Alat Pemadam Api Ringan (APAR)", "Hidrant & Sprinkler", "Sistem Pemadam Kimia", "Sistem Manajemen K3 (SMK3)", "Sarana Evakuasi dan Jalan Keluar"] },
+  { id: 'dmc3', judul: "Damkar Kelas C Hari 3 – Pengendalian & Fire Emergency Respon", grp: 'ahli', isi: ["Metode Pengendalian Proses Pekerjaan / Penggunaan Peralatan, Instalasi dan Energi Panas Lainnya", "Fire Emergency Respon (FEP)", "Pemeliharaan, Pemeriksaan, Pengujian Proteksi Kebakaran"] },
+  { id: 'dmc4', judul: "Damkar Kelas C Hari 4 – Pertolongan Pertama", grp: 'ahli', isi: ["Prinsip Dasar Pertolongan Pertama", "Penilaian, Cedera, Luka Bakar, dan Kedaruratan Medis", "Bantuan Hidup Dasar (CPR) Teori + Praktek", "Pembalutan & Pembidaian", "Pengangkutan Orang Luka (POL)", "Simulasi First Aid di Tempat Kerja"] },
+  { id: 'dmc5', judul: "Damkar Kelas C Hari 5 – Praktek", grp: 'ahli', isi: ["Praktek Rescue dengan SCBA", "Praktek Pemadaman Kebakaran dengan Alat Tradisional", "Praktek Pemadaman Kebakaran dengan APAR", "Praktek Pemadaman Kebakaran dengan Regu Hidrant"] },
+  { id: 'dmc6', judul: "Damkar Kelas C Hari 6 – Evaluasi", grp: 'kemnaker', isi: ["Evaluasi Teman K3", "Remedial", "Pengumuman Hasil Evaluasi Kelas C"] },
   { id: 'ang1', judul: 'Regulasi Pesawat Angkat', grp: 'wasnaker', isi: ['Kebijakan dan Dasar-dasar K3', 'Undang-Undang No.1 Tahun 1970', 'Permenaker No.8 Tahun 2020'] },
   { id: 'prakw', judul: 'Praktek', grp: 'wasnaker', isi: ['Praktek'] },
   { id: 'crane2', judul: 'Crane Teknis 1', grp: 'praktisi', isi: ['Pengetahuan Dasar Crane', 'Pengetahuan Dasar Kelistrikan', 'Pengetahuan Job Safety Analysis', 'Sebab-Sebab Kecelakaan', 'Pengetahuan Tenaga Penggerak & Hidrolik Penggerak', 'Perangkat Keselamatan Kerja (Safety Devices)'] },
@@ -152,7 +159,7 @@ const nrAdmin = (k, key) => { const m = NRK_RE.exec(key); return m[1] ? (((LAPK(
 const nrOf = (h, k, d, raw) => { const o = { kid: '', nama: '', nip: '', inst: '', mid: '', mtxt: '' }, own = (d in h.nr) ? h.nr[d] : null, ov = ovOf(h), xr = ov && ov.nr[d], base = nrAdmin(k, d); Object.keys(o).forEach(f => { const x = xr && xr[f]; let v; if (own && (f in own) && ownWins(h, x)) v = own[f]; else if (x) v = x.v; else v = own ? own[f] : base[f]; o[f] = String(v == null ? '' : v); }); const m = raw ? null : MATERI_KAT.find(x => x.id === o.mid); if (m) o.mtxt = m.isi.join('\n'); return o; };
 const kelasArr = k => Array.isArray(k && k.kelas) ? k.kelas : Object.values((k && k.kelas) || {});
 const urutKelas = (k, list) => { if (!k || !k.papa) return list; const ks = kelasArr(k), ki = p => { const i = ks.indexOf(p.kelas); return i < 0 ? 999 : i; }; return list.slice().sort((a, b) => ki(a) - ki(b)); };
-const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v99';
+const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v100';
 const kelasKey = l => 'k' + fnv(String(l)).split(':')[0];
 const B3_REN = [['Petugas Penyelamat Ruang Terbatas', 'PETUGAS PENYELAMAT (RESCUE) RUANG TERBATAS']];
 function b3Ren(h) {
