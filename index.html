@@ -8349,6 +8349,9 @@
             const hariBerikut = d => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10).replace(/-/g, ''); };
             const cap = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
             const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//RuangK3//Kalender Kegiatan//ID', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:RuangK3 Kegiatan', 'X-WR-TIMEZONE:Asia/Makassar', 'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'];
+            /* Pengingat iPhone/Mac (notifikasi Kalender) hanya di HARI PERTAMA tiap kegiatan: H-1 pukul 08.00 dan hari-H pukul 06.30 (acara sehari penuh, waktu setempat).
+               Kalender langganan baru membunyikannya bila "Hapus: Peringatan" TIDAK dicentang di pengaturan langganan Mac (lihat petunjuk di kotak langganan). */
+            const PENGINGAT = j => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc('Besok: ' + j), 'TRIGGER:-PT16H', 'END:VALARM', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc('Hari ini: ' + j), 'TRIGGER:PT6H30M', 'END:VALARM'];
             let n = 0;
             daftar.forEach(k => {
                 const tgl = [...new Set(String(k.tanggal || '').match(/\d{4}-\d{2}-\d{2}/g) || [])].sort();
@@ -8356,7 +8359,7 @@
                     const lunas = (k.statusBayarDates && k.statusBayarDates[d] === true) || k.statusBayar === true;
                     const judul = (k.pjk3 || 'Kegiatan') + (k.namaKegiatan ? ' – ' + k.namaKegiatan : '');
                     const desk = [k.namaKegiatan ? 'Kegiatan: ' + k.namaKegiatan : '', lihatTim && k.namaTim ? 'Tim: ' + k.namaTim : '', 'Status bayar: ' + (lunas ? 'Lunas' : 'Belum lunas'), tgl.length > 1 ? 'Hari ke-' + (tgl.indexOf(d) + 1) + ' dari ' + tgl.length : ''].filter(Boolean).join('\n');
-                    ['BEGIN:VEVENT', 'UID:' + k.id + '-' + d + '@ruangk3.com', 'DTSTAMP:' + cap, 'DTSTART;VALUE=DATE:' + ymd(d), 'DTEND;VALUE=DATE:' + hariBerikut(d), 'SUMMARY:' + esc(judul), 'DESCRIPTION:' + esc(desk), 'TRANSP:TRANSPARENT', 'END:VEVENT'].forEach(b => L.push(b));
+                    ['BEGIN:VEVENT', 'UID:' + k.id + '-' + d + '@ruangk3.com', 'DTSTAMP:' + cap, 'DTSTART;VALUE=DATE:' + ymd(d), 'DTEND;VALUE=DATE:' + hariBerikut(d), 'SUMMARY:' + esc(judul), 'DESCRIPTION:' + esc(desk), 'TRANSP:TRANSPARENT', ...(tgl.indexOf(d) === 0 ? PENGINGAT(judul) : []), 'END:VEVENT'].forEach(b => L.push(b));
                     n++;
                 });
             });
@@ -8410,6 +8413,7 @@
                     box.innerHTML = `<div class="font-bold text-emerald-800 text-sm">✅ ${j.n || 'Semua'} jadwal siap. Pasang langganan sekali saja:</div>
                       <ol class="list-decimal ml-5 space-y-1"><li>Di Mac, klik <a href="${e(web)}" class="font-bold text-emerald-700 underline">Buka di aplikasi Kalender</a> lalu pilih <b>Langganan</b>. Kalau tidak terbuka: aplikasi Kalender → menu <b>File → Langganan Kalender Baru…</b>, tempel alamat di bawah.</li>
                       <li>Pada <b>Lokasi</b> pilih <b>iCloud</b> (supaya ikut ke iPhone) dan <b>Segarkan Otomatis: Setiap jam</b>.</li>
+                      <li><b>Pengingat di iPhone:</b> pada jendela langganan, baris <b>Hapus</b>, <b>jangan centang "Peringatan"</b>. Sudah terlanjur berlangganan? Di Kalender Mac klik kanan kalender <b>RuangK3 Kegiatan → Dapatkan Info</b>, hilangkan centang <b>Peringatan</b>. iPhone akan memberi notifikasi H-1 pukul 08.00 dan hari-H pukul 06.30 untuk hari pertama tiap kegiatan.</li>
                       <li>Selesai. Jadwal baru / berubah / dihapus di RuangK3 ikut berubah sendiri di Kalender dan widget Mac. Jadwal dikirim ke Drive setiap Panel Admin dibuka.</li></ol>
                       <div class="flex gap-2 items-center"><input id="agenda-url" readonly value="${e(url)}" class="flex-1 min-w-0 px-2 py-1.5 border border-slate-300 rounded bg-white text-[11px]" onclick="this.select()"><button type="button" id="agenda-salin" class="px-3 py-1.5 bg-white border border-slate-300 rounded font-bold">Salin</button></div>
                       <div class="text-[11px] text-slate-500">Alamat ini rahasia (berisi nama PJK3, tim, dan status bayar). Jangan dibagikan.</div>`;
