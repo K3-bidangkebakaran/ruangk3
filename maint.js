@@ -73,6 +73,11 @@
     '#rk3m :focus-visible{outline:2px solid #F5B700;outline-offset:2px}' +
     '@media (prefers-reduced-motion:reduce){#rk3m .gr svg,#rk3m .bd i{animation:none}}' +
     '#rk3bar{position:fixed;left:0;right:0;top:0;z-index:2147482000;background:#F5B700;color:#1A1300;font:600 13.5px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:7px max(16px,env(safe-area-inset-right,0px)) 7px max(16px,env(safe-area-inset-left,0px));box-shadow:0 2px 8px rgba(0,0,0,.18)}' +
+    '#rk3info{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:2147481000;width:min(460px,calc(100% - 32px));background:#fff;color:#1F2328;border:1px solid #E3C766;border-left:5px solid #F5B700;border-radius:10px;box-shadow:0 10px 30px rgba(15,23,42,.22);padding:14px 16px 12px;font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}' +
+    '#rk3info b.t{display:block;font-size:15px;margin-bottom:2px}#rk3info .w{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:#FFF8E1;color:#5B4300;font-weight:600}#rk3info .w span{font-weight:800}' +
+    '#rk3info p{margin:6px 0 0}#rk3info .ps{color:#5E6672}#rk3info .a{display:flex;justify-content:flex-end;margin-top:10px}#rk3info button{min-height:38px;padding:0 18px;border-radius:8px;border:1px solid #1F4E8C;background:#1F4E8C;color:#fff;font-weight:600;font-size:14px;cursor:pointer}' +
+    '@media (min-width:900px){#rk3info{left:auto;right:24px;transform:none;bottom:24px}}' +
+    '@media (prefers-color-scheme:dark){#rk3info{background:#152033;color:#EEF2F7;border-color:#5C4A10}#rk3info .w{background:#2A2208;color:#F5D46B}#rk3info .ps{color:#C3CCD8}}' +
     '#rk3bar b{font-family:ui-monospace,Menlo,Consolas,monospace}#rk3bar button{margin-left:auto;border:1px solid #1A1300;background:transparent;color:#1A1300;border-radius:3px;padding:3px 12px;font-weight:700;cursor:pointer}';
   var GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
   function gaya() { if (document.getElementById('rk3m-css')) return; var st = document.createElement('style'); st.id = 'rk3m-css'; st.textContent = CSS; (document.head || document.documentElement).appendChild(st); }
@@ -184,6 +189,47 @@
   }
   function alertMsg(m) { if (typeof window.showToast === 'function') window.showToast(m, 'error'); else { try { console.warn(m); } catch (e) { } } }
 
+  // ---------- pemberitahuan pemeliharaan TERJADWAL untuk admin lain (website: admin yang login selain Admin Utama; APK PIC & Riksa Uji: semua pengguna) ----------
+  var INFO = 'rk3_maint_info', infoT = 0, SEBELUM = 30 * 60e3; // ditutup "Mengerti" per jadwal; muncul lagi 30 menit sebelum mulai
+  function terjadwal(c) {
+    if (!c || c.aktif !== true) return false;
+    var n = now(), mul = +c.mulai || 0, sel = +c.selesai || 0;
+    if (!mul || mul <= n || (sel && sel <= mul)) return false;
+    var tg = c.target; if (tg && typeof tg === 'object' && tg[PAGE] === false) return false;
+    return true;
+  }
+  function untukSaya() {
+    if (PAGE === 'pic' || PAGE === 'riksa') return true;
+    if (PAGE !== 'web') return false;
+    var r = window.__rk3AdminPeran; return !!r && r !== 'admin_utama' && r !== 'peserta';
+  }
+  function tahap(c) { return +c.mulai - now() <= SEBELUM ? 2 : 1; }
+  function lama(ms) { var t = Math.max(1, Math.ceil(ms / 6e4)), d = Math.floor(t / 1440), h = Math.floor(t % 1440 / 60), m = t % 60, o = []; if (d) o.push(d + ' hari'); if (h) o.push(h + ' jam'); if (!d && (m || !o.length)) o.push(m + ' menit'); return o.join(' '); }
+  function infoTutup() { var b = document.getElementById('rk3info'); if (b) b.remove(); clearInterval(infoT); }
+  function info() {
+    if (!cfg || !terjadwal(cfg) || !untukSaya() || window.RK3_MAINT_PREVIEW) { infoTutup(); return; }
+    var kk = kunci(cfg) + ':' + tahap(cfg);
+    if (ls(INFO) === kk) { infoTutup(); return; }
+    gaya();
+    var b = document.getElementById('rk3info'), apa = PAGE === 'pic' ? 'Portal PIC' : PAGE === 'riksa' ? 'Aplikasi Riksa Uji' : 'Website dan panel admin RuangK3';
+    var tg = cfg.target && typeof cfg.target === 'object' ? cfg.target : {}, nm = { web: 'website', pic: 'Portal PIC', riksa: 'Riksa Uji', link: 'halaman link peserta' };
+    var kena = ['web', 'pic', 'riksa', 'link'].filter(function (k) { return tg[k] !== false; }).map(function (k) { return nm[k]; }).join(', ');
+    if (!b || b.getAttribute('data-k') !== kk) {
+      if (b) b.remove();
+      b = document.createElement('div'); b.id = 'rk3info'; b.setAttribute('role', 'alert'); b.setAttribute('data-k', kk);
+      b.innerHTML = '<b class="t">⚙ Pemeliharaan sistem terjadwal</b>' +
+        '<div class="w">Dimulai dalam <span data-mulai></span></div>' +
+        '<p><b>Mulai:</b> ' + fmt(+cfg.mulai) + '<br><b>Perkiraan selesai:</b> ' + fmt(+cfg.selesai) + '</p>' +
+        '<p>' + esc(apa) + ' tidak dapat digunakan selama pemeliharaan' + (kena ? ' (berlaku untuk: ' + esc(kena) + ')' : '') + '. ' + (PAGE === 'web' ? 'Simpan pekerjaan Anda sebelum waktu mulai.' : 'Isian yang sudah ada di HP tetap tersimpan dan dikirim otomatis setelah selesai; kirim dulu yang belum terkirim bila sempat.') + '</p>' +
+        (cfg.pesan ? '<p class="ps">' + esc(String(cfg.pesan).slice(0, 300)) + '</p>' : '') +
+        '<div class="a"><button type="button">Mengerti</button></div>';
+      (document.body || document.documentElement).appendChild(b);
+      b.querySelector('button').onclick = function () { ls(INFO, kk); infoTutup(); };
+    }
+    var upd = function () { if (!cfg || !terjadwal(cfg)) { infoTutup(); return; } if (kunci(cfg) + ':' + tahap(cfg) !== kk) { info(); return; } var e = b.querySelector('[data-mulai]'); if (e) e.textContent = lama(+cfg.mulai - now()); };
+    clearInterval(infoT); upd(); infoT = setInterval(upd, 20000);
+  }
+
   // ---------- pemeriksaan berkala ----------
   function terapkan(c) {
     if (c === undefined) return; // gagal ambil: biarkan
@@ -192,10 +238,10 @@
     if (berlaku(cfg) && !lewat(cfg)) { if (!shown) tampil(); }
     else if (shown) { if (!berlaku(cfg)) selesai(); else tutup(); }
     else if (cfg && cfg.aktif === true && +cfg.mulai > now() && +cfg.mulai - now() < 864e5) startT = setTimeout(periksa, +cfg.mulai - now() + 500); // terjadwal: tampil tepat pada jam mulai
-    bilah();
+    bilah(); info();
   }
   function periksa() { return ambil().then(terapkan); }
-  window.RK3Maint = { periksa: periksa, cfg: function () { return cfg; }, page: PAGE };
+  window.RK3Maint = { periksa: periksa, cfg: function () { return cfg; }, page: PAGE, info: info };
   if (window.RK3_MAINT_PREVIEW) { // halaman pratinjau admin: tampilkan tanpa mengubah apa pun
     PAGE = window.RK3_MAINT_PREVIEW.page || PAGE;
     ambil().then(function (c) { var now = Date.now(); cfg = (c && c.aktif === true && +c.selesai > now) ? c : { aktif: true, mulai: now - 30 * 60e3, selesai: now + 2 * 3600e3, pesan: (c && c.pesan) || '' }; finishing = true; tampil(); });
