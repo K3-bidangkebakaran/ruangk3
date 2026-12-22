@@ -10159,10 +10159,11 @@
             const cols = cnt.map((c, i) => {
                 const segs = RK_KEYS.filter(k => c.per[k] > 0).map(k => `<i style="height:${c.per[k] * unit - 2}px;background:${RK_J[k].c}"></i>`).join('');
                 const totH = c.total ? c.total * unit - 2 : 0;
-                const pos = i <= 1 ? 'left:0' : (i >= nC - 2 ? 'right:0' : 'left:50%;transform:translateX(-50%)');
+                const tall = totH + 16 + 200 > PH; // batang tinggi: tooltip di samping batang (di dalam area grafik), bukan di atasnya -- area grafik memotong isi yang keluar (overflow-x)
+                const pos = tall ? (i >= nC / 2 ? 'top:0;right:calc(50% + 20px)' : 'top:0;left:calc(50% + 20px)') : `bottom:${totH + 16}px;` + (i <= 1 ? 'left:0' : (i >= nC - 2 ? 'right:0' : 'left:50%;transform:translateX(-50%)'));
                 const rows = RK_KEYS.filter(k => on(k) && c.per[k] > 0).map(k => `<div class="r"><i style="background:${RK_J[k].c}"></i><span>${RK_J[k].n}</span><b>${c.per[k]}</b></div>`).join('');
                 const fut = year > thisY || (year === thisY && c.m > thisM);
-                return `<button type="button" class="rk-col${c.m === selM ? ' sel' : ''}${fut ? ' fut' : ''}" data-m="${c.m}" aria-label="${RK_MONL[c.m]} ${year}: ${c.total} kelas, ${c.pes} peserta"><div class="rk-plot"><div class="rk-band"></div><div class="rk-stack">${segs}</div>${c.total ? `<span class="rk-tot" style="bottom:${totH + 6}px">${c.total}</span>` : ''}<div class="rk-tip" style="bottom:${totH + 16}px;${pos}"><div class="m">${RK_MONL[c.m]} ${year}</div><div class="t">${c.total} kelas</div>${rows}<div class="p">${c.pes} peserta</div></div></div><div class="rk-ml">${RK_MON[c.m]}</div></button>`;
+                return `<button type="button" class="rk-col${c.m === selM ? ' sel' : ''}${fut ? ' fut' : ''}" data-m="${c.m}" aria-label="${RK_MONL[c.m]} ${year}: ${c.total} kelas, ${c.pes} peserta"><div class="rk-plot"><div class="rk-band"></div><div class="rk-stack">${segs}</div>${c.total ? `<span class="rk-tot" style="bottom:${totH + 6}px">${c.total}</span>` : ''}<div class="rk-tip" style="${pos}"><div class="m">${RK_MONL[c.m]} ${year}</div><div class="t">${c.total} kelas</div>${rows}<div class="p">${c.pes} peserta</div></div></div><div class="rk-ml">${RK_MON[c.m]}</div></button>`;
             }).join('');
             const grid = tick.map(v => `<i class="${v === 0 ? 'z' : ''}" style="bottom:${v * unit}px"></i>`).join(''), yax = tick.map(v => `<span style="bottom:${v * unit - 8}px">${v}</span>`).join('');
             const legend = RK_KEYS.filter(k => on(k) && (k !== 'lain' || jk.includes('lain'))).map(k => `<span><i class="rk-dot" style="${rkDotS(RK_J[k].c)}"></i>${RK_J[k].n}</span>`).join('');
