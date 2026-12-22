@@ -3144,6 +3144,10 @@ function kpSet(on, simpan) {
     else if (landingOn) { applyState(); setTab("data"); }
   });
   window.addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.rk3 === "dh-panel") kpRender(); });
+  // menu Timeline Kegiatan di panel admin: buka kegiatan tertentu / kegiatan baru di Input Kegiatan
+  window.addEventListener("message", e => { if (e.origin !== location.origin || !e.data) return; const m = e.data;
+    if (m.rk3 === "dh-buka" && m.id) { if (m.id !== S.id) Ev.load(m.id); else if (landingOn) { applyState(); setTab("data"); } }
+    else if (m.rk3 === "dh-baru") { Ev.menuTutup(); Ev.baru(null); } });
   setInterval(() => { if (KPS && !KPS.el.hidden && !document.hidden) { kpPar("dhMuatHasil"); kpRender(); } }, 60000);
 }
 Ev.menuTutup = () => document.querySelectorAll(".qmenu").forEach(m => { m.hidden = true; const b = m.parentElement.querySelector(".qbtn"); if (b) b.setAttribute("aria-expanded", "false"); });
