@@ -197,7 +197,7 @@ function saveDatabase_(req) {
     try { DriveApp.getFileById(ss.getId()).moveTo(getRoot_()); } catch (e) { }
     props.setProperty('DB_PESERTA_ID', ss.getId());
   }
-  const n = {};
+  const n = {}, TD = tandaBaca_(ss);
   NAMA.forEach(function (nm, i) {
     const d = data[nm]; if (!d || !d.head || !d.head.length) return;
     let sh = ss.getSheetByName(nm);
@@ -205,8 +205,10 @@ function saveDatabase_(req) {
       const s0 = ss.getSheets()[0];
       sh = (i === 0 && ss.getSheets().length === 1 && s0.getLastRow() === 0 && NAMA.indexOf(s0.getName()) < 0) ? s0.setName(nm) : ss.insertSheet(nm);
     }
-    const w = d.head.length;
-    const rows = [d.head].concat((d.rows || []).map(function (r) { const x = []; for (let c = 0; c < w; c++) x.push(r[c] == null ? '' : String(r[c])); return x; }));
+    tandaAmbil_(sh, nm, TD); // warna yang ditandai pengguna dicatat dulu sebelum isi sheet ditulis ulang
+    const keys = d.keys || [], pakaiKunci = keys.length === (d.rows || []).length && keys.length > 0;
+    const head = pakaiKunci ? d.head.concat(TANDA_KUNCI) : d.head, w = head.length;
+    const rows = [head].concat((d.rows || []).map(function (r, ri) { const x = []; for (let c = 0; c < d.head.length; c++) x.push(r[c] == null ? '' : String(r[c])); if (pakaiKunci) x.push(String(keys[ri] || '')); return x; }));
     if (sh.getFilter()) sh.getFilter().remove();
     sh.clear();
     if (sh.getMaxColumns() < w) sh.insertColumnsAfter(sh.getMaxColumns(), w - sh.getMaxColumns());
@@ -214,15 +216,74 @@ function saveDatabase_(req) {
     const rg = sh.getRange(1, 1, rows.length, w);
     rg.setNumberFormat('@'); // teks apa adanya: tanggal & nilai tidak diubah Google Sheets
     rg.setValues(rows);
+    if (rows.length > 1) tandaPasang_(sh, nm, rows, TD);
     sh.getRange(1, 1, 1, w).setFontWeight('bold').setBackground(WARNA[nm]).setFontColor('#ffffff');
+    if (pakaiKunci) { try { sh.showColumns(1, w); } catch (e) { } sh.hideColumns(w); }
     sh.setFrozenRows(1);
     if (rows.length > 1) rg.createFilter();
     (d.lebar || []).forEach(function (px, c) { if (c < w && px) sh.setColumnWidth(c + 1, px); });
     n[nm] = rows.length - 1;
   });
   NAMA.forEach(function (nm, i) { const sh = ss.getSheetByName(nm); if (sh) { ss.setActiveSheet(sh); ss.moveActiveSheet(i + 1); } });
+  tandaSimpan_(ss, TD);
   const s1 = ss.getSheetByName('Lulus'); if (s1) ss.setActiveSheet(s1);
   return { ok: true, url: ss.getUrl(), n: n };
+}
+
+/* Tanda warna di Database Peserta (warna latar & warna huruf yang diberi pengguna di sel/baris) tidak hilang saat database diperbarui.
+   Tiap baris punya kunci tetap per peserta (kolom tersembunyi "_kunci" = id kegiatan|kelas|id peserta). Sebelum sheet ditulis ulang,
+   warna yang bukan bawaan dicatat per kunci + judul kolom ke sheet tersembunyi "_tanda" (kunci cadangan nama|kegiatan|tanggal mulai untuk
+   sheet lama tanpa kolom kunci), lalu dipasang lagi ke baris peserta yang sama. Peserta yang sementara tidak ikut (mis. kegiatan gagal
+   dibaca) tetap tersimpan tandanya; tanda yang dihapus pengguna (warna dikembalikan putih) ikut terhapus. */
+const TANDA_KUNCI = '_kunci', TANDA_SHEET = '_tanda';
+function tandaAlt_(nama, keg, mulai) { return ['~', String(nama || '').trim().toLowerCase(), String(keg || '').trim().toLowerCase(), String(mulai || '').trim()].join('|'); }
+function tandaBaca_(ss) {
+  const sh = ss.getSheetByName(TANDA_SHEET), m = {};
+  if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 5).getValues().forEach(function (r) {
+    const k = r[0] + '\u0001' + r[1]; if (!r[0] || !r[2]) return; (m[k] = m[k] || {})[r[2]] = { b: String(r[3] || ''), f: String(r[4] || '') };
+  });
+  return m;
+}
+function tandaAmbil_(sh, nm, TD) {
+  const lr = sh.getLastRow(), lc = sh.getLastColumn(); if (lr < 2 || lc < 1) return;
+  const hd = sh.getRange(1, 1, 1, lc).getValues()[0].map(String), kc = hd.indexOf(TANDA_KUNCI);
+  const iN = hd.indexOf('Nama Peserta'), iK = hd.indexOf('Nama Kegiatan Pelatihan'), iM = hd.indexOf('Tanggal Mulai');
+  const rg = sh.getRange(2, 1, lr - 1, lc), val = rg.getDisplayValues(), bg = rg.getBackgrounds(), fc = rg.getFontColors();
+  val.forEach(function (row, i) {
+    const k = kc >= 0 ? String(row[kc] || '') : '', alt = (iN >= 0 && iK >= 0) ? tandaAlt_(row[iN], row[iK], iM >= 0 ? row[iM] : '') : '';
+    const o = {};
+    hd.forEach(function (h, c) {
+      if (c === kc || !h) return;
+      const b = String(bg[i][c] || '').toLowerCase(), f = String(fc[i][c] || '').toLowerCase();
+      const bb = b && b !== '#ffffff' ? b : '', ff = f && f !== '#000000' ? f : '';
+      if (bb || ff) o[h] = { b: bb, f: ff };
+    });
+    [k, alt].forEach(function (kk) { if (kk) TD[nm + '\u0001' + kk] = o; }); // baris yang ada di sheet: tandanya diganti keadaan sekarang (warna yang dihapus ikut hilang)
+  });
+}
+function tandaPasang_(sh, nm, rows, TD) {
+  const hd = rows[0], kc = hd.indexOf(TANDA_KUNCI), iN = hd.indexOf('Nama Peserta'), iK = hd.indexOf('Nama Kegiatan Pelatihan'), iM = hd.indexOf('Tanggal Mulai');
+  const w = hd.length, bg = [], fc = []; let ada = false;
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i], k = kc >= 0 ? r[kc] : '', alt = iN >= 0 && iK >= 0 ? tandaAlt_(r[iN], r[iK], iM >= 0 ? r[iM] : '') : '';
+    const t = (k && TD[nm + '\u0001' + k]) || (alt && TD[nm + '\u0001' + alt]) || null;
+    const b = [], f = [];
+    for (let c = 0; c < w; c++) { const x = t && t[hd[c]]; b.push(x && x.b ? x.b : '#ffffff'); f.push(x && x.f ? x.f : '#000000'); if (x) ada = true; }
+    bg.push(b); fc.push(f);
+    if (t && k && alt) { TD[nm + '\u0001' + k] = t; TD[nm + '\u0001' + alt] = t; } // tanda lama (kunci cadangan) ikut tersimpan di kunci tetap
+  }
+  if (!ada) return;
+  const rg = sh.getRange(2, 1, rows.length - 1, w); rg.setBackgrounds(bg); rg.setFontColors(fc);
+}
+function tandaSimpan_(ss, TD) {
+  let sh = ss.getSheetByName(TANDA_SHEET);
+  const rows = [['Sheet', 'Kunci', 'Kolom', 'Warna latar', 'Warna huruf']];
+  Object.keys(TD).forEach(function (kk) { const p = kk.split('\u0001'), o = TD[kk] || {}; Object.keys(o).forEach(function (h) { rows.push([p[0], p[1], h, o[h].b || '', o[h].f || '']); }); });
+  if (!sh) { sh = ss.insertSheet(TANDA_SHEET); }
+  sh.clear();
+  if (sh.getMaxRows() < rows.length) sh.insertRowsAfter(sh.getMaxRows(), rows.length - sh.getMaxRows());
+  sh.getRange(1, 1, rows.length, 5).setNumberFormat('@').setValues(rows);
+  try { sh.hideSheet(); } catch (e) { }
 }
 
 /* =========================== DRIVE =========================== */

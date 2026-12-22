@@ -5370,12 +5370,12 @@ const Db = {
       const rows = [];
       evs.forEach(ev => {
         const a = ev.acara || {}, pj = String(a.penyelenggara || "").trim() || PJK3_DEF;
-        kelasGroups(ev).forEach(({ ev: e }) => {
+        kelasGroups(ev).forEach(({ ev: e, kelas: kl }) => {
           const ea = e.acara, days = hariList(ea).filter(Boolean);
           e.peserta.forEach(p => {
             const nama = String(p.nama || "").trim(); if (!nama) return;
             rows.push({ nama, instansi: String(p.instansi || "").trim(), kegiatan: String(ea.kegiatan || "").trim() || "(tanpa nama)", tgl: hariTanggal(ea, days), mulai: days[0] || "", selesai: days[days.length - 1] || "", tempat: String(ea.tempat || "").trim(), pj,
-              batal: !!p.batal, remedial: !p.batal && !!p.remedial, hasil: p.batal ? "" : (p.hasil || ""), ut: p.ut || "", up: p.up || "", ev: ev.id });
+              batal: !!p.batal, remedial: !p.batal && !!p.remedial, hasil: p.batal ? "" : (p.hasil || ""), ut: p.ut || "", up: p.up || "", ev: ev.id, k: ev.id + "|" + (kl || "") + "|" + (p.id || nama) });
           });
         });
       });
@@ -5399,7 +5399,7 @@ const Db = {
     const HEAD = ["No", "Nama Peserta", "Instansi / Perusahaan", "Nama Kegiatan Pelatihan", "Tanggal Kegiatan", "Tanggal Mulai", "Tanggal Selesai", "Tempat", "Penyelenggara"], LB = [5, 32, 32, 58, 30, 16, 16, 26, 22];
     const nilai = ["Nilai Ujian Teori", "Nilai Ujian Praktek"];
     const sheet = (list, h, f) => ({ head: HEAD.concat(h), lebar: LB.concat(h.map(() => 18)).map(w => Math.round(w * 7.5)), wch: LB.concat(h.map(() => 18)),
-      rows: list.map((r, i) => [i + 1, r.nama, r.instansi, r.kegiatan, r.tgl, tgl(r.mulai), tgl(r.selesai), r.tempat, r.pj].concat(f(r))) });
+      rows: list.map((r, i) => [i + 1, r.nama, r.instansi, r.kegiatan, r.tgl, tgl(r.mulai), tgl(r.selesai), r.tempat, r.pj].concat(f(r))), keys: list.map(r => r.k) }); // keys: kunci tetap per peserta agar warna tandaan di spreadsheet tidak hilang saat diperbarui
     return {
       Lulus: sheet(b.lulus, nilai.concat("Keterangan"), r => [r.ut, r.up, r.remedial ? "Lulus setelah remedial" : "Lulus"]),
       Cancel: sheet(b.cancel, ["Keterangan"], () => ["Cancel"]),
@@ -5411,7 +5411,7 @@ const Db = {
     if (!Cloud.ready()) throw new Error("Google Drive belum terhubung di perangkat ini.");
     const res = await this.kumpul(prog, 60000, hanya), T = this.tabel(res.rows);
     if (prog) prog("Menyimpan Database Peserta ke Google Drive…");
-    const sheets = {}; Object.keys(T).forEach(k => { sheets[k] = { head: T[k].head, rows: T[k].rows, lebar: T[k].lebar }; });
+    const sheets = {}; Object.keys(T).forEach(k => { sheets[k] = { head: T[k].head, rows: T[k].rows, lebar: T[k].lebar, keys: T[k].keys }; });
     let r;
     try { r = await this.api("saveDatabase", { sheets }); }
     catch (e) { if (/aksi tidak dikenal/i.test(e.message || "")) { const x = new Error("Apps Script Daftar Hadir belum diperbarui (perlu Code.gs versi " + API_VER + ")."); x.lama = true; throw x; } throw e; }
