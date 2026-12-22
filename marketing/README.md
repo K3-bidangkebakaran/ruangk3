@@ -1,26 +1,79 @@
-# Akun aplikasi Marketing
+# Aplikasi Marketing LPMI
 
-Menu panel admin **"Akun Marketing"** (di atas "Daftar Hadir & Dokumentasi") memuat `marketing/admin.html` lewat iframe, pola sama dengan Portal PIC (`pic/admin.html`).
-Halaman ini HANYA mengelola akun: **Marketing** dan **Koordinator marketing** (login Firebase Auth email/kata sandi; username tanpa @ menjadi `username@marketing.ruangk3.com`).
-Aplikasi marketingnya sendiri (jadwal, client, link pendaftaran peserta) masih berupa prototipe desain dan belum dipasang di repo.
+- **Aplikasi** (marketing & koordinator, login): `https://ruangk3.com/marketing/` (PWA, bisa dipasang di HP lewat Chrome → Instal aplikasi).
+- **Link client** (tanpa login): `https://ruangk3.com/marketing/isi/?k=<kode>`. Dibuat marketing per perusahaan, tertutup otomatis H-1 pukul 00.00 waktu kegiatan.
+- **Akun** dibuat di panel admin ruangk3.com → menu **Akun Marketing** (`marketing/admin.html`).
+- **Berkas peserta** (KTP, pas foto, ijazah, surat pernyataan, surat aktif bekerja, pakta integritas) disimpan di **Google Drive** lewat Apps Script khusus marketing (`marketing/apps-script/Code.gs`), folder "Berkas Peserta Marketing LPMI" / `<tgl> <kegiatan>` / `<PT>` / `<NAMA - NIK>`.
 
-## Data
+Alur (sesuai prototipe desain Adrian, artifact "Aplikasi marketing pendaftaran peserta"):
+1. Koordinator membuat jadwal di Matriks jadwal (nama, tanggal, tempat, zona, persyaratan berkas, format pakta integritas & surat pernyataan).
+2. Marketing memilih jadwal, menempel daftar perusahaan, membuat link client, mengirimnya lewat WhatsApp.
+3. Client membuka link: isi data peserta (NIK 16 angka, nama, TTL, alamat) lalu unggah berkas. Bisa kembali kapan saja sebelum batas.
+4. H-1 link tertutup; marketing menambah peserta / melengkapi berkas sendiri.
+5. Koordinator melihat semua peserta (dengan NIK) dan mengunduh Excel; marketing melihat NIK peserta client-nya sendiri saja.
+
+## Data Firebase (ROOT `artifacts/k3-kebakaran-app-v5/public/data`)
 
 | Node | Isi |
 |---|---|
 | `mk_akun/{uid}` | `{nama, user, hp, peran: "marketing" \| "koordinator", aktif, dibuat}` (uid = Firebase Auth) |
+| `mk_jadwal/{jid}` | `{nama, mulai, selesai, tempat, zona, syarat{ktp,foto,ijazah,sk,pakta}, tpl{pakta,surat:{id,name,url}}, t, by, dibuat}` |
+| `mk_link/{kode}` | `{jid, pt, alamat, mk (uid), mkNama, mkHp, jadwal (salinan), tutup (ms), rid, dibuat, dikirim, selesai, peserta/{pid}: {nik, nama, tempat, tgl, pt, alamat, ijazah: asli\|kopi, berkas/{jenis}: {id Drive, name, t}, t0, t, by}}` |
+| `mk_ringkas/{jid}/{rid}` | `{pt, mk, mkNama, n, peserta/{pid}: {nama, ok}}` TANPA NIK, untuk layar "Semua peserta" marketing lain |
+| `mk_pengaturan/drive` | `{url}` URL Web App Apps Script marketing (diisi koordinator di Pengaturan) |
+
+Kode link (10 karakter acak) = kunci akses data client. Daftar `mk_link` tidak bisa dibaca client; marketing hanya membaca link miliknya (query `mk`), koordinator semuanya.
+`rid` sengaja berbeda dari kode link supaya marketing lain (yang membaca `mk_ringkas`) tidak bisa membuka link berisi NIK.
 
 ## Aturan Firebase (WAJIB dipasang Adrian)
 
-Firebase Console → Realtime Database → Rules, di dalam node `artifacts/k3-kebakaran-app-v5/public/data` (sejajar `dh_pic`):
+Firebase Console → Realtime Database → Rules, di dalam node `artifacts/k3-kebakaran-app-v5/public/data` (sejajar `dh_pic`). Ganti blok `mk_akun` lama dengan seluruh blok ini:
 
 ```json
 "mk_akun": {
   ".read": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous'",
   ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous'",
   "$uid": { ".read": "auth != null && auth.uid == $uid" }
+},
+"mk_jadwal": {
+  ".read": "auth != null && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid).exists() && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/aktif').val() != false",
+  ".write": "auth != null && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/peran').val() == 'koordinator' && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/aktif').val() != false"
+},
+"mk_pengaturan": {
+  ".read": "auth != null",
+  ".write": "auth != null && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/peran').val() == 'koordinator' && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/aktif').val() != false"
+},
+"mk_link": {
+  ".read": "auth != null && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/aktif').val() != false && (root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/peran').val() == 'koordinator' || (root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid).exists() && query.orderByChild == 'mk' && query.equalTo == auth.uid))",
+  ".indexOn": ["mk", "jid"],
+  "$k": {
+    ".read": "auth != null",
+    ".write": "auth != null && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid).exists() && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/aktif').val() != false && (root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/peran').val() == 'koordinator' || (!data.exists() && newData.child('mk').val() == auth.uid) || (data.child('mk').val() == auth.uid && (!newData.exists() || newData.child('mk').val() == auth.uid)))",
+    "peserta": { ".write": "auth != null && now < data.parent().child('tutup').val()" },
+    "selesai": { ".write": "auth != null && now < data.parent().child('tutup').val()" }
+  }
+},
+"mk_ringkas": {
+  ".read": "auth != null && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid).exists() && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/aktif').val() != false",
+  "$jid": {
+    "$rid": {
+      ".write": "auth != null && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid).exists() && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/aktif').val() != false && (root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/peran').val() == 'koordinator' || (newData.exists() && newData.child('mk').val() == auth.uid && (!data.exists() || data.child('mk').val() == auth.uid)) || (!newData.exists() && data.child('mk').val() == auth.uid))"
+    }
+  }
 }
 ```
 
-Sama seperti `dh_pic`: panel admin (login anonim) membaca & menulis daftar akun; pemilik akun hanya bisa membaca profilnya sendiri (untuk tahu perannya saat aplikasi marketing dipasang nanti).
-Login **Email/Password** di Firebase Authentication sudah aktif (dipakai Portal PIC).
+Penjelasan singkat:
+- Client (login anonim) hanya bisa membaca/menulis `mk_link/<kode>` yang kodenya ia tahu, dan hanya bagian `peserta` & `selesai`, dan hanya sebelum `tutup` (jam server).
+- Marketing membuat & mengubah link miliknya sendiri (`mk` = uid-nya); koordinator semua link & jadwal.
+- `mk_akun` tetap seperti sebelumnya (dikelola panel admin).
+- Login **Email/Password** dan **Anonymous** di Firebase Authentication sudah aktif (dipakai Portal PIC).
+
+## Apps Script berkas (sekali pasang)
+
+1. script.google.com → **Proyek baru** (TERPISAH dari Apps Script Daftar Hadir & Riksa Uji) → tempel isi `marketing/apps-script/Code.gs`.
+2. Jalankan fungsi **`setup`** sekali (izinkan akses Drive & layanan luar). Folder "Berkas Peserta Marketing LPMI" dibuat di Drive Anda.
+3. **Deploy → New deployment → Web app**: Execute as **Me**, Who has access **Anyone** → salin URL Web App.
+4. Masuk aplikasi marketing dengan akun **Koordinator** → **Pengaturan** → tempel URL → Simpan.
+
+Apps Script tidak memakai kode akses bersama: setiap unggahan diperiksa ke Firebase (kode link + batas H-1 untuk client; akun aktif untuk marketing/koordinator lewat idToken). Melihat berkas hanya untuk marketing pemilik link dan koordinator. Format pakta integritas & surat pernyataan dibagikan "siapa pun dengan link" agar client bisa mengunduh.

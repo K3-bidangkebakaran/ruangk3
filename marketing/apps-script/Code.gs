@@ -1,0 +1,189 @@
+/**
+ * Apps Script KHUSUS aplikasi Marketing LPMI (berkas peserta ke Google Drive).
+ * TERPISAH dari Apps Script Daftar Hadir & Riksa Uji: proyek, URL, dan folder sendiri.
+ *
+ * Pasang (sekali):
+ *  1. script.google.com → Proyek baru → tempel seluruh berkas ini.
+ *  2. Jalankan fungsi `setup` sekali (izinkan akses Drive & layanan luar).
+ *  3. Deploy → New deployment → Web app: Execute as "Me", Who has access "Anyone" → salin URL Web App.
+ *  4. Di aplikasi marketing (akun Koordinator) → Pengaturan → tempel URL Web App.
+ *
+ * Keamanan: tidak memakai kode akses bersama. Setiap permintaan diperiksa ke Firebase:
+ *  - client (tanpa login) hanya bisa mengunggah ke link `mk_link/<kode>` miliknya dan hanya sebelum H-1 (`tutup`);
+ *  - marketing / koordinator mengirim idToken Firebase; akun harus terdaftar & aktif di `mk_akun`,
+ *    marketing hanya untuk link miliknya, koordinator untuk semua link.
+ */
+const API_VER = 1;
+const FB_API_KEY = 'AIzaSyA2ow2lR4Z3lX7zBcZC5Xg3eWlDm7KNAAg'; // kunci web Firebase (publik, sama dengan yang ada di aplikasi)
+const FB_DB = 'https://portal-k3-bidang-kebakaran-default-rtdb.asia-southeast1.firebasedatabase.app';
+const FB_ROOT = 'artifacts/k3-kebakaran-app-v5/public/data';
+const FB_HDR = { Referer: 'https://ruangk3.com/' };
+const ROOT_NAME = 'Berkas Peserta Marketing LPMI';
+const MAX_BYTES = 6 * 1024 * 1024;
+const JENIS = { ktp: 'KTP', foto: 'Pas Foto', ijazah: 'Ijazah', surat: 'Surat Pernyataan Tanggung Jawab Mutlak', sk: 'Surat Keterangan Aktif Bekerja', pakta: 'Pakta Integritas' };
+
+function setup() {
+  const root = root_();
+  Logger.log('Folder berkas: ' + root.getUrl());
+  Logger.log('Siap. Deploy sebagai Web app lalu tempel URL-nya di aplikasi marketing (akun Koordinator → Pengaturan).');
+}
+
+function doGet() { return out_({ ok: true, ver: API_VER, app: 'marketing-lpmi' }); }
+
+function doPost(e) {
+  let req;
+  try { req = JSON.parse(e.postData.contents); } catch (err) { return out_({ ok: false, error: 'Permintaan tidak valid' }); }
+  try {
+    switch (req.action) {
+      case 'ping': return out_({ ok: true, ver: API_VER });
+      case 'upload': return out_(withLock_(function () { return upload_(req); }));
+      case 'lihat': return out_(lihat_(req));
+      case 'template': return out_(withLock_(function () { return template_(req); }));
+      case 'folder': return out_(folder_(req));
+      default: return out_({ ok: false, error: 'Aksi tidak dikenal: ' + req.action });
+    }
+  } catch (err) {
+    return out_({ ok: false, error: String((err && err.message) || err) });
+  }
+}
+
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+function out_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
+
+/* ---------------- Firebase (REST, login anonim) ---------------- */
+function fbToken_(force) {
+  const cache = CacheService.getScriptCache(), props = PropertiesService.getScriptProperties();
+  if (!force) { const c = cache.get('FB_IDT'); if (c) return c; }
+  let r = null;
+  const rt = props.getProperty('FB_RT');
+  if (rt) {
+    const resp = UrlFetchApp.fetch('https://securetoken.googleapis.com/v1/token?key=' + FB_API_KEY, {
+      method: 'post', contentType: 'application/x-www-form-urlencoded', headers: FB_HDR, muteHttpExceptions: true,
+      payload: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(rt)
+    });
+    if (resp.getResponseCode() === 200) { const j = JSON.parse(resp.getContentText()); r = { idToken: j.id_token, refreshToken: j.refresh_token, expiresIn: j.expires_in }; }
+  }
+  if (!r) {
+    const resp = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + FB_API_KEY, {
+      method: 'post', contentType: 'application/json', headers: FB_HDR, muteHttpExceptions: true, payload: JSON.stringify({ returnSecureToken: true })
+    });
+    if (resp.getResponseCode() !== 200) throw new Error('Login anonim Firebase gagal (' + resp.getResponseCode() + ')');
+    const j = JSON.parse(resp.getContentText()); r = { idToken: j.idToken, refreshToken: j.refreshToken, expiresIn: j.expiresIn };
+  }
+  props.setProperty('FB_RT', r.refreshToken);
+  cache.put('FB_IDT', r.idToken, Math.max(60, Math.min(3000, (+r.expiresIn || 3600) - 300)));
+  return r.idToken;
+}
+function fbGet_(path) {
+  for (let i = 0; i < 2; i++) {
+    const r = UrlFetchApp.fetch(FB_DB + '/' + FB_ROOT + '/' + path + '.json?auth=' + encodeURIComponent(fbToken_(i > 0)), { muteHttpExceptions: true, headers: FB_HDR });
+    const c = r.getResponseCode();
+    if (c === 200) return JSON.parse(r.getContentText());
+    if (c === 401 && i === 0) continue;
+    if (c === 401) throw new Error('Firebase menolak akses (' + path.split('/')[0] + '). Periksa aturan di marketing/README.md');
+    throw new Error('Firebase ' + c);
+  }
+}
+/** uid akun marketing/koordinator dari idToken Firebase (null bila tidak ada / tidak sah). */
+function akun_(idToken) {
+  if (!idToken) return null;
+  const r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + FB_API_KEY, {
+    method: 'post', contentType: 'application/json', headers: FB_HDR, muteHttpExceptions: true, payload: JSON.stringify({ idToken: String(idToken) })
+  });
+  if (r.getResponseCode() !== 200) return null;
+  const u = (JSON.parse(r.getContentText()).users || [])[0];
+  if (!u || !u.localId) return null;
+  const p = fbGet_('mk_akun/' + u.localId);
+  if (!p || p.aktif === false) return null;
+  return { uid: u.localId, nama: p.nama || '', koor: p.peran === 'koordinator' };
+}
+function kodeOk_(k) { return /^[A-Za-z0-9]{8,40}$/.test(String(k || '')); }
+function link_(key) {
+  if (!kodeOk_(key)) throw new Error('Link tidak valid');
+  const l = fbGet_('mk_link/' + key);
+  if (!l || !l.jid) throw new Error('Link tidak ditemukan atau sudah diganti. Minta link terbaru ke marketing.');
+  return l;
+}
+/** Boleh menulis ke link ini? client: sebelum tutup; marketing pemilik / koordinator: kapan saja. */
+function bolehTulis_(l, req) {
+  const a = akun_(req.idToken);
+  if (a && (a.koor || a.uid === l.mk)) return a;
+  if (Date.now() < (+l.tutup || 0)) return { uid: '', client: true };
+  throw new Error('Pengisian lewat link sudah ditutup (H-1). Hubungi marketing Anda.');
+}
+
+/* ---------------- Drive ---------------- */
+function root_() {
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('ROOT_ID');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) { } }
+  const it = DriveApp.getFoldersByName(ROOT_NAME), f = it.hasNext() ? it.next() : DriveApp.createFolder(ROOT_NAME);
+  props.setProperty('ROOT_ID', f.getId());
+  return f;
+}
+function nama_(s) { return String(s || '').replace(/[\\/:*?"<>|#%]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || '-'; }
+function sub_(parent, name) { const it = parent.getFoldersByName(name); return it.hasNext() ? it.next() : parent.createFolder(name); }
+function folderPeserta_(l, p) {
+  const j = l.jadwal || {};
+  const fj = sub_(root_(), nama_((j.mulai || '') + ' ' + (j.nama || 'KEGIATAN')));
+  const fp = sub_(fj, nama_(l.pt));
+  return sub_(fp, nama_((p.nama || 'PESERTA') + (p.nik ? ' - ' + p.nik : '')));
+}
+function decode_(req) {
+  const m = /^data:([^;]+);base64,(.*)$/.exec(String(req.data || ''));
+  if (!m) throw new Error('Berkas tidak valid');
+  const mime = m[1];
+  if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mime)) throw new Error('Hanya foto (JPG/PNG) atau PDF');
+  const bytes = Utilities.base64Decode(m[2]);
+  if (bytes.length > MAX_BYTES) throw new Error('Berkas terlalu besar (maks. 5 MB)');
+  return { mime: mime, bytes: bytes, ext: mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg' };
+}
+
+/** upload {key, pid, jenis, data(dataUrl), name, idToken?} → {id, name} */
+function upload_(req) {
+  const l = link_(req.key), a = bolehTulis_(l, req), jenis = String(req.jenis || '');
+  if (!JENIS[jenis]) throw new Error('Jenis berkas tidak dikenal');
+  const p = (l.peserta || {})[String(req.pid || '')];
+  if (!p) throw new Error('Data peserta belum tersimpan. Isi data peserta dulu.');
+  const d = decode_(req), dir = folderPeserta_(l, p);
+  const lama = ((p.berkas || {})[jenis] || {}).id;
+  if (lama) { try { DriveApp.getFileById(lama).setTrashed(true); } catch (e) { } }
+  const nm = nama_(JENIS[jenis] + ' - ' + (p.nama || '')) + '.' + d.ext;
+  const f = dir.createFile(Utilities.newBlob(d.bytes, d.mime, nm));
+  f.setDescription('mk=' + req.key + ';pid=' + req.pid + ';jenis=' + jenis + ';oleh=' + (a.client ? 'client' : a.uid));
+  return { ok: true, id: f.getId(), name: nm, sz: d.bytes.length, mime: d.mime };
+}
+
+/** lihat {key, id, idToken} → {dataUrl, name}: hanya marketing pemilik link / koordinator. */
+function lihat_(req) {
+  const l = link_(req.key), a = akun_(req.idToken);
+  if (!a || !(a.koor || a.uid === l.mk)) throw new Error('Tidak berhak melihat berkas ini');
+  const id = String(req.id || ''), milik = Object.keys(l.peserta || {}).some(function (k) { const b = (l.peserta[k] || {}).berkas || {}; return Object.keys(b).some(function (j) { return b[j] && b[j].id === id; }); });
+  if (!milik) throw new Error('Berkas tidak termasuk link ini');
+  const f = DriveApp.getFileById(id), b = f.getBlob();
+  return { ok: true, name: f.getName(), dataUrl: 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()) };
+}
+
+/** template {data, name, jenis: pakta|surat, idToken} (koordinator) → {id, url}: format yang diunduh client (siapa pun dengan link bisa melihat). */
+function template_(req) {
+  const a = akun_(req.idToken);
+  if (!a || !a.koor) throw new Error('Hanya koordinator yang bisa mengunggah format');
+  const m = /^data:([^;]+);base64,(.*)$/.exec(String(req.data || ''));
+  if (!m) throw new Error('Berkas tidak valid');
+  const bytes = Utilities.base64Decode(m[2]);
+  if (bytes.length > MAX_BYTES) throw new Error('Berkas terlalu besar (maks. 5 MB)');
+  const dir = sub_(root_(), '_Format Dokumen');
+  const f = dir.createFile(Utilities.newBlob(bytes, m[1], nama_(req.name || ((req.jenis === 'surat' ? 'Surat Pernyataan' : 'Pakta Integritas') + '.pdf'))));
+  f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return { ok: true, id: f.getId(), name: f.getName(), url: 'https://drive.google.com/uc?export=download&id=' + f.getId() };
+}
+
+/** folder {idToken} (koordinator) → url folder berkas di Drive */
+function folder_(req) {
+  const a = akun_(req.idToken);
+  if (!a || !a.koor) throw new Error('Hanya koordinator');
+  return { ok: true, url: root_().getUrl() };
+}

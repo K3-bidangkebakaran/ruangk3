@@ -130,7 +130,7 @@ function view() {
     <td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-a="reset" data-u="${p.uid}">Reset kata sandi</button><button class="btn sm ${p.aktif === false ? '' : 'bad'}" data-a="toggle" data-u="${p.uid}">${p.aktif === false ? 'Aktifkan' : 'Nonaktifkan'}</button></div></td></tr>`).join('');
   const seg = [['', 'Semua', semua.length], ['koordinator', 'Koordinator', n('koordinator')], ['marketing', 'Marketing', n('marketing')]].map(([k, l, c]) => `<button type="button" data-f="${k}" aria-pressed="${ST.f === k}">${l} (${c})</button>`).join('');
   return `<div class="stack">
-    <div class="note">Akun di sini hanya untuk masuk ke <b>aplikasi marketing</b>. <b>Koordinator marketing</b> membuat jadwal dan melihat semua peserta (termasuk NIK); <b>Marketing</b> hanya melihat client dan peserta miliknya. Client tidak perlu akun: mereka mengisi lewat link dari marketing.</div>
+    <div class="note">Akun di sini hanya untuk masuk ke <b>aplikasi marketing</b>. <b>Koordinator marketing</b> membuat jadwal dan melihat semua peserta (termasuk NIK); <b>Marketing</b> hanya melihat client dan peserta miliknya. Client tidak perlu akun: mereka mengisi lewat link dari marketing.<br>Aplikasi: <a href="/marketing/" target="_blank" rel="noopener"><b>ruangk3.com/marketing</b></a> (bisa dipasang di HP lewat Chrome → Instal aplikasi). Penyimpanan berkas Google Drive diatur koordinator di menu Pengaturan aplikasi.</div>
     <div class="stats"><div><small>Koordinator</small><b>${n('koordinator')}</b></div><div><small>Marketing</small><b>${n('marketing')}</b></div><div><small>Aktif</small><b>${aktif}</b></div></div>
     ${ST.msg ? `<div class="note ok">${esc(ST.msg)}</div>` : ''}
     <form class="card stack" id="fAk"><h3>Tambah akun</h3>
