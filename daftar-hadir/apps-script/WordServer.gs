@@ -207,6 +207,7 @@ const fotoN = (a, p) => {
   if (isB3(a)) { const ks = kelasList(a), kl = String((p && p.kelas) || "").trim() || (ks.length === 1 ? ks[0] : ""); const kn = kl.replace(/\s+/g, " ").toLowerCase(); if (kn === KELAS_FOTO5) return 5; if (kn === KELAS_FOTO6) return 6; }
   return fotoDua(a) ? 2 : 1;
 };
+const fotoKeysP = (a, p) => FOTO_KEYS.slice(0, fotoN(a, p));
 const adaFoto = p => FOTO_KEYS.some(k => !!p[k]);
 const judulB3Kelas = k => `${J_B3} (${String(k).toUpperCase()})`;
 const ALAT_KELAS = ["Crawler Crane", "Cargo Hoist Crane", "Hoist Crane", "Mobile Crane", "Portal Crane", "Truck Crane", "Gantry Crane", "Overhead Traveling Crane", "Overhead Crane"];
@@ -301,6 +302,12 @@ const normalize0 = d => {
   kelasTunggal(ev);
   return ev;
 };
+const meta = x => {
+  const named = x.peserta.filter(p => (p.nama || "").trim() && !p.batal);
+  return { id: x.id, created: x.created, updated: Date.now(), kegiatan: x.acara.kegiatan, jenis: jenisOf(x.acara), kelas: x.acara.jenis === "damkar" ? (x.acara.kelasDamkar ? "Kelas " + x.acara.kelasDamkar : "") : kelasList(x.acara).join(", "), tanggal: x.acara.tanggal, tanggal2: x.acara.tanggal2, hari: hariList(x.acara).filter(Boolean),
+           tempat: x.acara.tempat, n: named.length, foto: named.filter(p => fotoOk(p, x.acara)).length, ttd: !!x.acara.ttd,
+           cloud: !!(x.sync && x.sync.at && (x.sync.sv || 0) >= (x.sync.v || 0)), ru: (x.sync && x.sync.ru) || 0 }; // ru = waktu 'Diperbarui' di Drive yang terakhir cocok dengan salinan ini
+};
 const fmtTglPendek = iso => {
   if (!iso) return "";
   const d = new Date(iso + "T00:00:00");
@@ -378,6 +385,59 @@ function lapTexts(ev) {
     days: days.map((iso, i) => { const x = toD(iso); return { iso, title: `DAY ${i + 1} (${x.getDate()} ${BLN_UP(x.getMonth())} ${x.getFullYear()})` }; })
   };
 }
+const FMT2 = ev => +((ev && ev.acara && ev.acara.fmt) || 0) >= 2;
+const SKP_BID = [
+  { k: "b3", n: "Lingkungan Kerja dan Bahan Berbahaya", bp: "Lingkungan Kerja Bahan Berbahaya Dan Beracun", no: "5/001228/AS.01.02.3370.6.14/VIII/2026", s: "29 Agustus 2028" },
+  { k: "damkar", n: "Penanggulangan Kebakaran", bp: "Penanggulangan Kebakaran", no: "5/000291/AS.01.02.642.6.9/III/2025", s: "5 Maret 2027" },
+  { k: "angkat", n: "Pesawat Angkat dan Pesawat Angkut", bp: "Pesawat Angkat Dan Pesawat Angkut", no: "5/000973/AS.01.02.1314.6.1/VIII/2025", s: "8 Agustus 2027" },
+  { k: "ptp", n: "Pesawat Tenaga dan Produksi", bp: "Pesawat Tenaga Dan Produksi", no: "", s: "" },
+  { k: "umum", n: "Keahlian K3 Umum", bp: "Keahlian K3 Umum", no: "5/000668/AS.01.02.343.6.15/V/2026", s: "20 Mei 2028" },
+  { k: "konstruksi", n: "Konstruksi dan Bangunan", bp: "Konstruksi Dan Bangunan", no: "5/001106/AS.01.02.499.6.10/VII/2026", s: "31 Juli 2028" },
+  { k: "listrik", n: "Listrik", bp: "Listrik", no: "5/000504/AS.01.02.565.6.6/IV/2026", s: "29 April 2028" },
+  { k: "ketinggian", n: "Bekerja Pada Ketinggian", bp: "Bekerja Pada Ketinggian", no: "5/000748/AS.01.02.1120.6.13/VI/2025", s: "18 Juni 2027" },
+  { k: "pubt", n: "Pesawat Uap, Bejana Tekanan dan Tangki Timbun", bp: "Pesawat Uap, Bejana Tekanan Dan Tangki Timbun", no: "5/000972/AS.01.02.1463.6.3/VIII/2025", s: "7 Agustus 2027" },
+  { k: "kesehatan", n: "Kesehatan Kerja", bp: "Kesehatan Kerja", no: "5/000918/AS.01.01.1513.6.11/VI/2026", s: "28 Juni 2028" }
+];
+const skpTebak = t => { t = String(t || "").toLowerCase(); return /kebakaran|damkar/.test(t) ? "damkar" : /pesawat\s*angkat|angkut|crane|rigger|forklift/.test(t) ? "angkat" : /pesawat\s*tenaga|produksi/.test(t) ? "ptp" : /b3|bahan\s*berbahaya|lingkungan\s*kerja|deteksi\s*gas|ruang\s*terbatas|kimia/.test(t) ? "b3" : /listrik/.test(t) ? "listrik" : /ketinggian|tkpk|tkbt|rope\s*access/.test(t) ? "ketinggian" : /konstruksi|bangunan|perancah|scaffold/.test(t) ? "konstruksi" : /uap|bejana|boiler|tangki/.test(t) ? "pubt" : /kesehatan|p3k|first\s*aid|paramedis|dokter/.test(t) ? "kesehatan" : /umum/.test(t) ? "umum" : ""; };
+const skpKey = a => { const j = a && a.jenis; if (j === "damkar" || j === "angkat" || j === "b3" || j === "ptp") return j; if (a && a.damkar) return "damkar"; return (a && a.bidangSkp) || skpTebak(a && a.kegiatan) || "umum"; };
+const skpBid = (a, meta) => { const k = skpKey(a), d = SKP_BID.find(x => x.k === k) || SKP_BID[4], m = ((meta || {})["skp-" + k] || {}).info || {}; return { ...d, no: m.no || d.no, s: m.s || d.s }; };
+const ANGKA = ["nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
+const terbilang = n => { n = Math.max(0, Math.floor(+n || 0)); if (n < 12) return ANGKA[n]; if (n < 20) return terbilang(n - 10) + " belas"; if (n < 100) return terbilang(Math.floor(n / 10)) + " puluh" + (n % 10 ? " " + terbilang(n % 10) : ""); if (n < 200) return "seratus" + (n % 100 ? " " + terbilang(n % 100) : ""); if (n < 1000) return terbilang(Math.floor(n / 100)) + " ratus" + (n % 100 ? " " + terbilang(n % 100) : ""); return String(n); };
+const kapital = t => String(t || "").replace(/(^|\s)\S/g, x => x.toUpperCase());
+const lpnUrut = ev => { // urutan & dokumen aktif format baru (kind, label, aktif)
+  const L = ev.lap || {};
+  return [["lp", "Laporan Penyelenggaraan", true], ["ln", "Daftar Nama Peserta", L.hasil], ["skp", "Lampiran SKP", true], ["ba", "Berita Acara", true], ["rd", "Rundown", rdOn(ev)], ["dh", "Daftar Hadir", true], ["sf", "Absen Selfie", L.selfie], ["nl", "Daftar Nilai", L.nilai], ["nr", "Absensi Narasumber", L.nara], ["dy", "Dok. Harian", L.harian], ["dk", "Dokumentasi Peserta", true]].filter(x => x[2]);
+};
+function lapPenye(ev, meta) { // data lembar Laporan Penyelenggaraan & Berita Acara (ev = kegiatan / kegiatan turunan satu kelas)
+  const a = ev.acara, L = ev.lap || {}, days = hariList(a).filter(Boolean), j = a.jenis, kl = String(ev.kelasNama || "").trim(), sk = skpBid(a, meta);
+  const ps = ev.peserta.filter(p => (p.nama || "").trim()), nC = ps.filter(p => p.batal).length, nT = ps.filter(p => !p.batal && p.hasil === "tidak").length, nL = ps.filter(p => !p.batal && p.hasil === "lulus").length;
+  let alat = "-", kelas = "Non Kelas";
+  if (j === "damkar" || a.damkar) kelas = a.kelasDamkar ? "Kelas " + a.kelasDamkar : "Non Kelas";
+  else if (j === "angkat") { const m = /^(.*?)\s+(Kelas\s+\S+)$/i.exec(kl); alat = alatTampil(m ? m[1] : kl) || "-"; kelas = m ? m[2] : "Non Kelas"; }
+  else if (isB3(a)) alat = kl || "-";
+  const rows = nrCetak(L, days.filter(i => !L.nrHari || L.nrHari.includes(i))).map(k => nrEf((L.nr || {})[k])).filter(x => String(x.nama || "").trim());
+  const evRx = /evaluasi\s*teori/i, kem = /kemnaker/i;
+  const seen = new Set(), instr = [];
+  rows.forEach(x => { const n = String(x.nama).trim(); if (evRx.test(x.mtxt || "") || kem.test(x.inst || "") || kem.test(n) || seen.has(n.toLowerCase())) return; seen.add(n.toLowerCase()); instr.push({ n, i: String(x.inst || "").trim() }); });
+  const instOf = (n, d) => { const t = String(n || "").trim().toLowerCase(), x = rows.find(y => String(y.nama).trim().toLowerCase() === t); return x && String(x.inst || "").trim() ? String(x.inst).trim() : d; };
+  const evRow = rows.find(x => evRx.test(x.mtxt || "") && !kem.test(x.nama || ""));
+  const s1 = L.s1 || {}, s2 = L.s2 || {};
+  const waktuP = days.length ? hariTanggal(a, days) : "";
+  const d0 = toD(days[0]), d1 = toD(days[days.length - 1]);
+  const tglBA = !d0 ? "" : days.length === 1 ? `${d0.getDate()} ${BULAN[d0.getMonth()]} ${d0.getFullYear()}` : d0.getMonth() === d1.getMonth() && d0.getFullYear() === d1.getFullYear() ? `${d0.getDate()} s.d. ${d1.getDate()} ${BULAN[d1.getMonth()]} ${d1.getFullYear()}` : `${d0.getDate()} ${BULAN[d0.getMonth()]}${d0.getFullYear() !== d1.getFullYear() ? " " + d0.getFullYear() : ""} s.d. ${d1.getDate()} ${BULAN[d1.getMonth()]} ${d1.getFullYear()}`;
+  const met = String(a.metode || "").trim();
+  return {
+    pj: String(a.penyelenggara || "").trim() && !/^pjk3\s*lpmi$/i.test(String(a.penyelenggara).trim()) ? String(a.penyelenggara).trim().toUpperCase() : "PT LINTAS PENGEMBANGAN MANAJEMEN INDONESIA",
+    skpNo: sk.no, skpS: sk.s, skpKey: sk.k, bidang: sk.bp,
+    perm: String(a.noPermohonan || "").trim(), tKelas: String(a.tempatKelas || "").trim(), tPrak: String(a.tempatPraktek || "").trim(), metode: met,
+    waktu: waktuP, alat, kelas, instr,
+    evT: { n: String(a.evTeori || "").trim() || (evRow ? String(evRow.nama).trim() : ""), i: String(a.evTeoriInst || "").trim() || "Kemnaker" },
+    evP: [s1.nama ? { n: String(s1.nama).trim(), i: instOf(s1.nama, "Wasnaker") } : null, s2.nama ? { n: String(s2.nama).trim(), i: instOf(s2.nama, "Praktisi") } : null].filter(Boolean),
+    nPes: ps.length, nC, nT, nL, nHadir: ps.length - nC,
+    tglBA, metBA: met ? met + " Training" : "Offline Training", kota: String(a.kota || "").trim(), prov: String(a.provinsi || "").trim(),
+    pic: String(a.namaTtd || "").trim(), picTtd: a.ttd || "", s1n: String(s1.nama || "").trim(), s1nip: String(s1.nip || "").trim(), s1ttd: s1.ttd || ""
+  };
+}
 const rdOn = ev => { const r = (ev.lap || {}).rundown; return r == null ? (jenisOf(ev.acara) === "angkat" || isB3(ev.acara)) : !!r; };
 const RD_A = [["07.45 – 08.00", "open"], ["08.00 – 10.00", "s"], ["10.00 – 10.15", "br"], ["10.15 – 12.00", "s"], ["12.00 – 13.00", "iso"], ["13.00 – 15.00", "s"], ["15.00 – 15.15", "br"], ["15.15 – 17.00", "s"]];
 const RD_P = [["07.30 – 08.00", "open"], ...RD_A.slice(1)];
@@ -423,6 +483,7 @@ function rdTitle(ev) { // [baris 1, baris 2]
 }
 const rdTgl = iso => { const d = toD(iso); return d ? `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}` : ""; };
 const rdLines = r => r.t.length > 1 && r.k === "s" ? r.t.map(x => "- " + x) : r.t;
+const fotoOk = (p, a) => (!!p.remedial && !p.batal) || fotoKeysP(a, p).every(k => !!p[k]);
 const idx = id => S.peserta.findIndex(p => p.id === id);
 const BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + ":" + str.length; }
@@ -785,8 +846,60 @@ const Word = (() => {
     for (const k of kinds) lapFile(k, ev, { ...ctx, D });
     return asli.build(parts.join('<w:p><w:r><w:br w:type="page"/></w:r></w:p>'), ctx.kopHead, ctx.kopFoot);
   }
+  /* format baru: Laporan Penyelenggaraan, Lampiran SKP, Berita Acara */
+  function penyelenggaraan(ev, ctx) {
+    const D = docDari(ctx), P = lapPenye(ev, ctx.meta), r = (t, o) => lr(D, t, o);
+    const g = (cells, wm) => D.row(cells.map((c, i) => D.cell(tw(wm[i]), D.par(c ? r(c) : ""))).join(""));
+    const T = (wm, rows) => D.table(wm.map(tw), rows.join(""), { border: false });
+    const W1 = [8, 7, 52, 3, 104], W2 = [24, 7, 24, 3, 116], W3 = [31, 24, 3, 116];
+    const kv = (h, l, v) => g(["", h, l, ":", v], W1), kh = (h, l) => g(["", h, l, "", ""], W1), sx = (h, t) => g([h, t], [8, 166]);
+    const jml = n => `${n} (${kapital(terbilang(n))}) Peserta`;
+    const sp = D.par("", { after: tw(1.5) });
+    const xml = lapTitle(D, "LAPORAN PENYELENGGARAAN PEMBINAAN", { sz: 26, after: 3 })
+      + T([8, 166], [sx("A.", "PENYELENGGARA")]) + T(W1, [kv("a)", "Nama Penyelenggara", P.pj), kv("b)", "Nomor SKP", P.skpNo), kv("c)", "Masa Berlaku", P.skpS)]) + sp
+      + T([8, 166], [sx("B.", "PELAKSANAAN KEGIATAN")]) + T(W1, [kv("a)", "Nomor Permohonan teman K3", P.perm), D.row(D.cell(tw(8), D.par("")) + D.cell(tw(7), D.par(r("b)"))) + D.cell(tw(52), D.par(r("Tempat Pelaksanaan"))) + D.cell(tw(3), D.par(r(":"))) + D.cell(tw(104), D.par(r("Kelas      : " + P.tKelas)) + D.par(r("Praktek : " + P.tPrak)))),
+        kv("c)", "Metode", P.metode), kv("d)", "Waktu Pelaksanaan", P.waktu), kv("e)", "Bidang Pembinaan", P.bidang), kv("f)", "Jenis Alat", P.alat), kv("g)", "Kelas", P.kelas)]) + sp
+      + T([8, 166], [sx("C.", "NARASUMBER")]) + T(W1, [kh("a)", "Instruktur")])
+      + P.instr.concat(P.instr.length ? [] : [{ n: "", i: "" }]).map((o, i) => T(W2, [g(["", P.instr.length > 1 ? (i + 1) + "." : "", "Nama/NIP", ":", o.n], W2)]) + T(W3, [g(["", "Instansi", ":", o.i], W3)]) + sp).join("")
+      + T(W1, [kh("b)", "Evaluator Teori")]) + T(W2, [g(["", "", "Nama / NIP", ":", P.evT.n], W2)]) + T(W3, [g(["", "Instansi", ":", P.evT.n ? P.evT.i : ""], W3)]) + sp
+      + T(W1, [kh("c)", "Evaluator Praktek")]) + (P.evP.length ? P.evP : [{ n: "", i: "" }]).map((o, i) => T(W2, [g(["", P.evP.length > 1 ? (i + 1) + "." : "", "Nama / NIP", ":", o.n], W2)]) + T(W3, [g(["", "Instansi", ":", o.i], W3)]) + sp).join("")
+      + T([8, 166], [sx("D.", "KEPESERTAAN")]) + T(W1, [kv("a)", "Jumlah Pendaftar", jml(P.nPes)), kv("b)", "Jumlah Peserta Cancel", jml(P.nC)), kv("c)", "Jumlah Peserta Tidak Lulus", jml(P.nT)), kv("d)", "Jumlah Peserta Lulus", jml(P.nL))]);
+    return D.build(xml, ctx.kopHead, ctx.kopFoot);
+  }
+  function lampiranSkp(ev, ctx) {
+    const D = docDari(ctx), P = lapPenye(ev, ctx.meta);
+    const xml = ctx.skp ? D.par(D.inline(ctx.skp, PAGE_W - 2 * M_L, PAGE_H - M_T - M_B - 6), { jc: "center" }) : lapTitle(D, "LAMPIRAN SKP " + String(P.bidang || "").toUpperCase()) + D.par(lr(D, "Lampiran SKP belum diunggah (Tindakan → Aset laporan).", { color: "999999" }), { jc: "center" });
+    return D.build(xml, ctx.kopHead, ctx.kopFoot);
+  }
+  function beritaAcara(ev, ctx) {
+    const D = docDari(ctx), P = lapPenye(ev, ctx.meta), T = ctx.lap, r = (t, o) => lr(D, t, o), b = t => r(t, { b: 1 });
+    const pj = (inner) => D.par(inner, { jc: "both", after: tw(3), line: 276 });
+    const tt = t => D.par(r(t, { b: 1, u: 1, sz: 26 }), { jc: "center", keep: 1 });
+    const W = [10, 42, 82, 48], C = (i, inner, o) => D.cell(tw(W[i]), inner, o);
+    const nm = (a, bb) => D.par(b(a), { jc: "center" }) + D.par(b(bb), { jc: "center" });
+    const im = u => D.par(u ? D.inline(u, 42, 19) : "", { jc: "center" });
+    const row = (no, un, nama, sg) => D.row(C(0, D.par(r(no))) + C(1, un) + C(2, nama, { va: "center" }) + C(3, sg, { va: "center" }), { h: tw(21) });
+    const prov = P.prov ? " Provinsi " + P.prov : "";
+    const evI = up2(P.evT.i) + (/kemnaker/i.test(P.evT.i) && !/ri$/i.test(P.evT.i) ? " RI" : "");
+    const xml = tt("BERITA ACARA PELAKSANAAN") + tt("PEMBINAAN SERTIFIKASI " + T.keg + " " + T.rentang) + D.par("", { after: tw(3) })
+      + pj(r("Pada tanggal ") + b(P.tglBA) + r(" telah dilaksanakan ") + b("Kompetensi Bimbingan Sertifikasi") + r(" secara ") + b(P.metBA) + r(" yang bertempat di ") + b(P.kota + (P.prov ? ", Provinsi " + P.prov : "")) + r("."))
+      + pj(r("Pelaksanaan Kompetensi Bimbingan Sertifikasi tersebut diselenggarakan oleh ") + b("Perusahaan Jasa Keselamatan dan Kesehatan Kerja (PJK3) PT. Lintas Pengembangan Manajemen Indonesia") + r("."))
+      + pj(r("Jumlah peserta yang terdaftar dalam kegiatan pembinaan sebanyak ") + b(`${P.nPes} (${terbilang(P.nPes)}) orang`) + r(", dan seluruh peserta hadir sebanyak ") + b(`${P.nHadir} (${terbilang(P.nHadir)}) orang`) + r(" sesuai dengan daftar hadir yang telah ditetapkan."))
+      + pj(r("Demikian Berita Acara Pelaksanaan Kegiatan ini dibuat sebagai bukti telah dilaksanakannya Kompetensi Bimbingan Sertifikasi serta untuk memenuhi persyaratan administrasi yang berlaku. Berita acara ini ditandatangani secara bersama-sama oleh para pihak yang terkait, yaitu ") + b("PJK3 PT. Lintas Pengembangan Manajemen Indonesia") + r(" dan ") + b("Dinas Tenaga Kerja dan Transmigrasi") + r(" sesuai dengan kewenangan masing-masing."))
+      + D.table(W.map(tw), D.row(C(0, D.par(r("No."))) + C(1, D.par(r("Unsur Pelaksana :"))) + C(2, D.par(r("Nama"))) + C(3, D.par(r("Tanda tangan/Stamp"))))
+        + row("1.", D.par(r("Evaluator :")), nm(up2(P.evT.n), evI), D.par(""))
+        + row("2.", D.par(r("Penyelenggara :")), nm("CHRISTIEN CHANDRA", "Direktur"), im(ctx.ttdDir))
+        + row("3", D.par(r("PIC Kegiatan yang Bertugas")), nm(up2(P.pic), "PJK3 PT.LPMI"), im(P.picTtd))
+        + row("4.", D.par(r("Mengetahui :")) + D.par(r("Dinas Tenaga Kerja dan Transmigrasi" + prov)), D.par(b(up2(P.s1n)), { jc: "center" }) + (P.s1nip ? D.par(b("NIP. " + P.s1nip), { jc: "center" }) : "") + D.par(b("Pengawasan Ketenagakerjaan"), { jc: "center" }), im(P.s1ttd))
+        + D.row(D.cell(tw(W.reduce((x, y) => x + y, 0)), D.par(r("Catatan : Pelaksanaan ini diselenggarakan sesuai dengan jadwal dan waktu yang telah ditentukan."), { before: tw(2), after: tw(2) }), { span: 4 })), { bc: BLACK });
+    return D.build(xml, ctx.kopHead, ctx.kopFoot);
+  }
+  const up2 = t => String(t || "").toUpperCase();
   function lapFile(kind, ev, ctx) {
     const nm = safeName(ev.acara.kegiatan || "Kegiatan");
+    if (kind === "lp") return { name: `Laporan Penyelenggaraan - ${nm}.docx`, bytes: penyelenggaraan(ev, ctx) };
+    if (kind === "skp") return { name: `Lampiran SKP - ${nm}.docx`, bytes: lampiranSkp(ev, ctx) };
+    if (kind === "ba") return { name: `Berita Acara - ${nm}.docx`, bytes: beritaAcara(ev, ctx) };
     if (kind === "dh") return { name: `Daftar Hadir - ${nm}.docx`, bytes: daftarHadir(ev, ctx) };
     if (kind === "dk") {
       const ev2 = { ...ev, peserta: [] };
@@ -819,7 +932,9 @@ const Word = (() => {
     const add = (key, name, bytes) => { const data = toDataUrl(bytes); out.push({ key, path: [], name, data, hash: fnv(name + "|" + data.length + "|" + data.slice(-64) + "|" + crc32(bytes)) }); };
     const LP = ev.lap || {}; // urutan (nomor di depan nama berkas): 1 Daftar Hadir, 2 Nilai, 3 Absensi Narasumber, 4 Dok. Harian, 5 Dok. Peserta, 6 Lulus/Tidak Lulus
     const NO = LP.selfie ? { rd: 0, dh: 1, sf: 2, nl: 3, nr: 4, dy: 5, dk: 6, ln: 7 } : { rd: 0, dh: 1, nl: 2, nr: 3, dy: 4, dk: 5, ln: 6 }; // Absen Selfie (bila dicentang) tepat setelah Daftar Hadir
-    for (const [flag, kind] of [[rdOn(ev), "rd"], [true, "dh"], [LP.selfie, "sf"], [LP.nilai, "nl"], [LP.nara, "nr"], [LP.harian, "dy"], [true, "dk"], [LP.hasil, "ln"]]) {
+    const daftar = FMT2(ev) ? lpnUrut(ev).map(x => [true, x[0]]) : [[rdOn(ev), "rd"], [true, "dh"], [LP.selfie, "sf"], [LP.nilai, "nl"], [LP.nara, "nr"], [LP.harian, "dy"], [true, "dk"], [LP.hasil, "ln"]];
+    if (FMT2(ev)) daftar.forEach(([, k], i) => { NO[k] = i + 1; }); // format baru: nomor berkas mengikuti urutan laporan
+    for (const [flag, kind] of daftar) {
       if (!flag) continue;
       if (kind === "dk") {
         if (!ev.peserta.some(adaFoto)) continue;
@@ -828,11 +943,12 @@ const Word = (() => {
         add("doc:dk", `${NO.dk}. Dokumentasi Peserta - ${nm}.docx`, dokumentasi(ev2, ctx)); continue;
       }
       if (kind === "dh") { add("doc:dh", `${NO.dh}. Daftar Hadir - ${nm}.docx`, daftarHadir(ev, ctx)); continue; }
+      if (kind === "skp" && !ctx.skp) continue; // lampiran SKP belum diunggah / belum termuat: berkas tidak dibuat dulu
       const r = lapFile(kind, ev, ctx); add("doc:" + kind, `${NO[kind]}. ${r.name}`, r.bytes);
     }
     return out;
   }
   return { berkas, daftarHadir, dokumentasi, selfie, nilai, hasil, harian, narasumber, rundown, lapFile, gabung, kecil, zip, crc32 };
 })();
-return { Word, kelasGroups, kelasFolder, normalize, hariList, hariPendek, fmtTglPendek, hariTanggal, waktu, lapTexts, LAP_QR, KOP_HEAD, KOP_FOOT, safeName, FOTO_KEYS, fnv, kelasKey };
+return { Word, kelasGroups, kelasFolder, normalize, hariList, hariPendek, fmtTglPendek, hariTanggal, waktu, lapTexts, LAP_QR, KOP_HEAD, KOP_FOOT, safeName, FOTO_KEYS, fnv, kelasKey, skpKey };
 })();
