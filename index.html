@@ -10103,13 +10103,13 @@
         document.getElementById('dh-tabs-sel')?.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-sel]'); if (!b) return; dhSel = b.dataset.sel; window.dhRender(); window.dhMuatHasil(); });
 
         /* ===== Rekap: grafik kelas & peserta per bulan + filter tahun / bulan / jenis (semua dihitung dari daftar kegiatan Drive: dhEvents) ===== */
-        const RK_KEYS = ['angkat', 'b3', 'damkar', 'ptp', 'lain'];
-        const RK_J = { angkat: { n: 'Pesawat Angkat & Angkut', c: '#2a78d6' }, b3: { n: 'K3 Lingkungan Kerja (LKBB)', c: '#eb6834' }, damkar: { n: 'Penanggulangan Kebakaran', c: '#1baf7a' }, ptp: { n: 'Pesawat Tenaga & Produksi (PTP)', c: '#8b5cf6' }, lain: { n: 'Lainnya', c: '#8a94a6' } };
+        const RK_KEYS = ['angkat', 'b3', 'damkar', 'ptp', 'pubt', 'kesehatan', 'ketinggian', 'listrik', 'konstruksi', 'lain'];
+        const RK_J = { angkat: { n: 'Pesawat Angkat & Angkut', c: '#2a78d6' }, b3: { n: 'K3 Lingkungan Kerja (LKBB)', c: '#eb6834' }, damkar: { n: 'Penanggulangan Kebakaran', c: '#1baf7a' }, ptp: { n: 'Pesawat Tenaga & Produksi (PTP)', c: '#8b5cf6' }, pubt: { n: 'Pesawat Uap, Bejana Tekanan & Tangki Timbun', c: '#b45309' }, kesehatan: { n: 'Kesehatan Kerja', c: '#db2777' }, ketinggian: { n: 'Bekerja Pada Ketinggian', c: '#0891b2' }, listrik: { n: 'Listrik', c: '#ca8a04' }, konstruksi: { n: 'Konstruksi & Bangunan', c: '#4d7c0f' }, lain: { n: 'Lainnya', c: '#8a94a6' } };
         const RK_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
         const RK_MONL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
         const rkSt = { year: 0, month: -1, off: {} };
         const rkNorm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-        const rkJenis = (e) => { const t = rkNorm(e.kegiatan); if (/pesawat tenaga|\bptp\b/.test(t)) return 'ptp'; if (/bahan berbahaya|ruang terbatas|lingkungan kerja|lkbb/.test(t)) return 'b3'; if (/kebakaran|damkar|pemadam/.test(t)) return 'damkar'; if (/pesawat angkat|pesawat angkut|papa|hoist|crane|forklift|conveyor|rigger/.test(t)) return 'angkat'; return 'lain'; };
+        const rkJenis = (e) => { const t = rkNorm(e.kegiatan); if (/pesawat tenaga|\bptp\b/.test(t)) return 'ptp'; if (/^k3 pesawat uap|bejana tekanan|tangki timbun/.test(t)) return 'pubt'; if (/^k3 kesehatan kerja/.test(t)) return 'kesehatan'; if (/^k3 bekerja pada ketinggian/.test(t)) return 'ketinggian'; if (/^k3 listrik/.test(t)) return 'listrik'; if (/^k3 konstruksi dan bangunan/.test(t)) return 'konstruksi'; if (/bahan berbahaya|ruang terbatas|lingkungan kerja|lkbb/.test(t)) return 'b3'; if (/kebakaran|damkar|pemadam/.test(t)) return 'damkar'; if (/pesawat angkat|pesawat angkut|papa|hoist|crane|forklift|conveyor|rigger/.test(t)) return 'angkat'; return 'lain'; };
         const rkYM = (e) => { const m = /^(\d{4})-(\d{2})/.exec(String(e.tanggal || '')); return m ? { y: +m[1], m: +m[2] - 1 } : null; };
         const rkFrac = (v) => { const m = /^(\d+)\s*\/\s*(\d+)$/.exec(String(v == null ? '' : v).trim()); return m ? [+m[1], +m[2]] : [0, 0]; };
         // dipakai tabel: kegiatan yang lolos filter tahun / bulan / jenis (kegiatan tanpa tanggal tidak pernah disembunyikan)
@@ -10141,7 +10141,7 @@
             const yh = years.map(y => `<option value="${y}"${y === year ? ' selected' : ''}>${y}</option>`).join(''); if (sy.innerHTML !== yh) sy.innerHTML = yh;
             const mh = '<option value="-1">Semua bulan</option>' + RK_MONL.map((n, i) => `<option value="${i}"${i === selM ? ' selected' : ''}>${n}</option>`).join(''); if (sm.innerHTML !== mh) sm.innerHTML = mh;
             // --- chip jenis (tiga jenis utama selalu tampil; "Lainnya" hanya bila ada)
-            const jk = RK_KEYS.filter(k => k !== 'lain' || yd.some(e => rkJenis(e) === 'lain'));
+            const jk = RK_KEYS.filter(k => !['lain', 'pubt', 'kesehatan', 'ketinggian', 'listrik', 'konstruksi'].includes(k) || yd.some(e => rkJenis(e) === k)); // bidang baru & Lainnya tampil hanya bila ada kegiatannya
             $('rk-jenis').innerHTML = jk.map(k => `<button type="button" class="rk-chip${on(k) ? '' : ' off'}" data-jenis="${k}" aria-pressed="${on(k)}"><span class="rk-dot" style="${rkDotS(RK_J[k].c)}"></span><span>${RK_J[k].n}</span><b>${yd.filter(e => rkJenis(e) === k).length}</b></button>`).join('');
             // --- kartu ringkasan
             const sumP = act.reduce((a, e) => a + nOf(e), 0), nNk = act.filter(e => dhNk(e.id)).length, nSel = act.filter(e => dhSelesai(e.id)).length, nRun = act.length - nSel;
@@ -10166,13 +10166,13 @@
                 return `<button type="button" class="rk-col${c.m === selM ? ' sel' : ''}${fut ? ' fut' : ''}" data-m="${c.m}" aria-label="${RK_MONL[c.m]} ${year}: ${c.total} kelas, ${c.pes} peserta"><div class="rk-plot"><div class="rk-band"></div><div class="rk-stack">${segs}</div>${c.total ? `<span class="rk-tot" style="bottom:${totH + 6}px">${c.total}</span>` : ''}<div class="rk-tip" style="${pos}"><div class="m">${RK_MONL[c.m]} ${year}</div><div class="t">${c.total} kelas</div>${rows}<div class="p">${c.pes} peserta</div></div></div><div class="rk-ml">${RK_MON[c.m]}</div></button>`;
             }).join('');
             const grid = tick.map(v => `<i class="${v === 0 ? 'z' : ''}" style="bottom:${v * unit}px"></i>`).join(''), yax = tick.map(v => `<span style="bottom:${v * unit - 8}px">${v}</span>`).join('');
-            const legend = RK_KEYS.filter(k => on(k) && (k !== 'lain' || jk.includes('lain'))).map(k => `<span><i class="rk-dot" style="${rkDotS(RK_J[k].c)}"></i>${RK_J[k].n}</span>`).join('');
+            const legend = RK_KEYS.filter(k => on(k) && jk.includes(k)).map(k => `<span><i class="rk-dot" style="${rkDotS(RK_J[k].c)}"></i>${RK_J[k].n}</span>`).join('');
             $('rk-bar').innerHTML = `<div class="rk-barwrap"><div class="rk-yax" aria-hidden="true">${yax}</div><div class="rk-bsc"><div class="rk-bin"><div class="rk-grid" aria-hidden="true">${grid}</div><div class="rk-cols">${cols}</div></div></div></div><div class="rk-legend">${legend}</div>`;
             set('rk-range', RK_MON[months[0]] + ' – Des ' + year);
             // --- panel samping: semua bulan / bulan terpilih
             const per = {}; RK_KEYS.forEach(k => per[k] = act.filter(e => rkJenis(e) === k).length);
             const parts = RK_KEYS.filter(k => on(k) && per[k] > 0).map(k => `<i style="background:${RK_J[k].c};flex:${per[k]} 1 0"></i>`).join('') || '<i style="background:#e2e8f0;flex:1 1 0"></i>';
-            const rowsS = RK_KEYS.filter(k => on(k) && (k !== 'lain' || jk.includes('lain'))).map(k => `<div class="rk-li"><span class="rk-dot" style="${rkDotS(RK_J[k].c)}"></span><span>${RK_J[k].n}</span><b>${per[k]}</b></div>`).join('');
+            const rowsS = RK_KEYS.filter(k => on(k) && jk.includes(k)).map(k => `<div class="rk-li"><span class="rk-dot" style="${rkDotS(RK_J[k].c)}"></span><span>${RK_J[k].n}</span><b>${per[k]}</b></div>`).join('');
             const fa = act.reduce((a, e) => a + rkFrac(e.foto)[0], 0), fb = act.reduce((a, e) => a + rkFrac(e.foto)[1], 0), pc = (a, b) => b ? Math.round(a / b * 100) : 0;
             const met = [['Laporan selesai', dhHasilAll ? nSel + '/' + act.length : '–', dhHasilAll ? pc(nSel, act.length) : 0], ['Nilai praktek terkirim ke evaluator', dhHasilAll ? nNk + '/' + act.length : '–', dhHasilAll ? pc(nNk, act.length) : 0], ['Foto terisi', fa + '/' + fb, pc(fa, fb)]]
                 .map(m => `<div class="rk-met"><div><span>${m[0]}</span><b>${m[1]} · ${m[2]}%</b></div><div class="tr"><i style="width:${m[2]}%"></i></div></div>`).join('');
@@ -10192,7 +10192,7 @@
             const lm = months.map((m, i) => `<span class="${m === selM ? 'sel' : (i >= upto ? 'fut' : '')}" style="left:${xs[i] / W * 100}%">${RK_MON[m]}</span>`).join('');
             $('rk-line').innerHTML = `<div class="rk-head" style="align-items:flex-end"><div><h3 class="rk-h3" style="font-size:20px">Peserta per bulan</h3><p class="rk-sub">Total peserta dari semua kelas yang mulai pada bulan itu · Tahun ${year}</p></div><div class="rk-stats"><div><div>TOTAL SETAHUN</div><div>${totP} peserta</div></div><div><div>RATA-RATA / BULAN</div><div>${Math.round(totP / upto)} peserta</div></div><div><div>PUNCAK</div><div>${peak && peak.pes ? RK_MON[peak.m] + ' · ' + peak.pes : '–'}</div></div></div></div><div class="rk-lw">${svg}${yl}${vl}<div class="rk-hits">${hits}</div></div><div class="rk-lm">${lm}</div>`;
             // --- komposisi jenis
-            const kr = RK_KEYS.filter(k => on(k) && (k !== 'lain' || jk.includes('lain'))).map(k => ({ k, n: per[k], pes: act.filter(e => rkJenis(e) === k).reduce((a, e) => a + nOf(e), 0) })).sort((a, b) => b.n - a.n), kmax = Math.max(1, ...kr.map(x => x.n));
+            const kr = RK_KEYS.filter(k => on(k) && jk.includes(k)).map(k => ({ k, n: per[k], pes: act.filter(e => rkJenis(e) === k).reduce((a, e) => a + nOf(e), 0) })).sort((a, b) => b.n - a.n), kmax = Math.max(1, ...kr.map(x => x.n));
             $('rk-komp').innerHTML = `<h3 class="rk-h3">Komposisi jenis kegiatan</h3><p class="rk-sub">${scope}, mengikuti filter di atas.</p><div style="display:flex;flex-direction:column;gap:20px;margin:20px 0">${kr.map(x => `<div class="rk-kr"><div class="t"><span><i class="rk-dot" style="${rkDotS(RK_J[x.k].c)}"></i>${RK_J[x.k].n}</span><span><b>${x.n}</b> kelas · ${x.pes} peserta</span></div><div class="tr"><i style="width:${Math.round(x.n / kmax * 100)}%;background:${RK_J[x.k].c}"></i></div></div>`).join('') || '<div class="rk-empty">Semua jenis dimatikan. Nyalakan salah satu di baris filter.</div>'}</div><div style="display:flex;justify-content:space-between;border-top:1px solid #e2e8f0;padding-top:14px;font-size:13px;color:#475569"><span>Total</span><b style="color:#0f172a">${act.length} kelas · ${sumP} peserta</b></div>`;
         }
         window.rkRender = rkRender;
@@ -10346,7 +10346,7 @@
                 if (set.size) { o[id] = [...set]; oh[id] = Object.fromEntries(Object.entries(hs).map(([t, x]) => [t, [...x]])); } });
             tlNara = o; tlNaraH = oh;
         }
-        const tlBidang = (n) => { const t = String(n || '').toUpperCase(); return /KEBAKARAN|DAMKAR/.test(t) ? 'K3 Kebakaran' : /PESAWAT ANGKAT|ANGKUT|CRANE|RIGGER|FORKLIFT/.test(t) ? 'K3 PAPA' : /PESAWAT TENAGA|PRODUKSI/.test(t) ? 'K3 PTP' : /KIMIA|B3|LINGKUNGAN|GAS|RUANG TERBATAS/.test(t) ? 'K3 LKBB' : 'Lainnya'; };
+        const tlBidang = (n) => { const t = String(n || '').toUpperCase(); return /^K3 PESAWAT UAP|BEJANA TEKANAN/.test(t) ? 'K3 PUBT' : /^K3 KESEHATAN KERJA/.test(t) ? 'K3 Kesehatan Kerja' : /^K3 BEKERJA PADA KETINGGIAN/.test(t) ? 'K3 Ketinggian' : /^K3 LISTRIK/.test(t) ? 'K3 Listrik' : /^K3 KONSTRUKSI DAN BANGUNAN/.test(t) ? 'K3 Konstruksi' : /KEBAKARAN|DAMKAR/.test(t) ? 'K3 Kebakaran' : /PESAWAT ANGKAT|ANGKUT|CRANE|RIGGER|FORKLIFT/.test(t) ? 'K3 PAPA' : /PESAWAT TENAGA|PRODUKSI/.test(t) ? 'K3 PTP' : /KIMIA|B3|LINGKUNGAN|GAS|RUANG TERBATAS/.test(t) ? 'K3 LKBB' : 'Lainnya'; };
         const tlAdd = (s, n) => { const d = kpiTglD(s); d.setDate(d.getDate() + n); return kpiIso(d); };
         const tlTgl = (s) => { const d = kpiTglD(s); return d.getDate() + ' ' + TL_BLN[d.getMonth()].slice(0, 3) + ' ' + d.getFullYear(); };
         const tlLama = (k) => Math.round((kpiTglD(k.a) - kpiTglD(k.m)) / 864e5) + 1;

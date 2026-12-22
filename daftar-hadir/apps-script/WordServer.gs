@@ -172,7 +172,6 @@ function kelasTunggal(ev) {
   return ch;
 }
 const J_DAMKAR = "K3 PENANGGULANGAN KEBAKARAN", J_ANGKAT = "K3 PESAWAT ANGKAT PESAWAT ANGKUT";
-const J_B3 = "K3 LINGKUNGAN KERJA BAHAN BERBAHAYA DAN BERACUN";
 const B3_RESCUE = "PETUGAS PENYELAMAT (RESCUE) RUANG TERBATAS";
 const B3_RENAME = { "Petugas Penyelamat Ruang Terbatas": B3_RESCUE };
 function b3Rename(ev) {
@@ -187,10 +186,21 @@ function b3Rename(ev) {
   });
   return ev;
 }
-const isB3 = a => !!a && (a.jenis === "b3" || a.jenis === "ptp");
-const J_PTP = "K3 PESAWAT TENAGA DAN PRODUKSI";
+const B3_PROG = ["Petugas Penyelamat Ruang Terbatas (Rescuer Ruang Terbatas)", "Petugas Kimia", "Petugas K3 Asbes", "Petugas K3 Pestisida", "Teknisi K3 Deteksi Gas", "Ahli K3 Muda Bidang Lingkungan Kerja", "Ahli K3 Bidang Lingkungan Kerja Madya", "Ahli K3 Bidang Lingkungan Kerja Utama", "Ahli K3 Bidang Kimia", "Trainer Bidang Lingkungan Kerja dan Bahan Berbahaya (ALPK3I)", "Teknisi Ruang Terbatas"];
+const PROG_BID = {
+  b3: { j: "K3 LINGKUNGAN KERJA BAHAN BERBAHAYA DAN BERACUN", s: "K3 LKBB", n: "B3 (Lingkungan Kerja)", prog: B3_PROG },
+  ptp: { j: "K3 PESAWAT TENAGA DAN PRODUKSI", s: "K3 PTP", n: "PTP (Pesawat Tenaga dan Produksi)", prog: ["Ahli K3 Pesawat Tenaga dan Produksi"] },
+  pubt: { j: "K3 PESAWAT UAP, BEJANA TEKANAN DAN TANGKI TIMBUN", s: "K3 PUBT", n: "PUBT (Pesawat Uap, Bejana Tekanan & Tangki Timbun)", prog: ["Operator Pesawat Uap Kelas 1", "Operator Pesawat Uap Kelas 2", "Teknisi Pesawat Uap", "Teknisi Bejana Tekanan dan Tangki Timbun", "Ahli K3 Bidang Pesawat Uap dan Bejana Tekanan", "Trainer Bidang Pesawat Uap dan Bejana Tekanan (ALPK3I)"] },
+  kesehatan: { j: "K3 KESEHATAN KERJA", s: "K3 Kesehatan Kerja", n: "Kesehatan Kerja", prog: ["Dokter Perusahaan (Hiperkes)", "Petugas P3K di Tempat Kerja", "Trainer Bidang Kesehatan Kerja (ALPK3I)", "Dokter Pemeriksa Kesehatan Tenaga Kerja", "Petugas P2HIV di Tempat Kerja"] },
+  ketinggian: { j: "K3 BEKERJA PADA KETINGGIAN", s: "K3 Ketinggian", n: "Bekerja Pada Ketinggian", prog: ["Tenaga Kerja Bangunan Tinggi Tingkat 1", "Tenaga Kerja Bangunan Tinggi Tingkat 2", "Tenaga Kerja Pada Ketinggian Tingkat 1", "Tenaga Kerja Pada Ketinggian Tingkat 2", "Tenaga Kerja Pada Ketinggian Tingkat 3", "Trainer Bidang Bekerja Pada Ketinggian (ALPK3I)"] },
+  listrik: { j: "K3 LISTRIK", s: "K3 Listrik", n: "Listrik", prog: ["Teknisi K3 Listrik", "Ahli K3 Bidang Listrik", "Trainer Bidang Listrik (ALPK3I)"] },
+  konstruksi: { j: "K3 KONSTRUKSI DAN BANGUNAN", s: "K3 Konstruksi", n: "Konstruksi dan Bangunan", prog: ["Teknisi K3 Perancah", "Supervisor Perancah", "Ahli Muda K3 Konstruksi", "Ahli Madya K3 Konstruksi", "Ahli Utama K3 Konstruksi", "Trainer Bidang Konstruksi dan Bangunan (ALPK3I)"] }
+};
+const isProgJ = j => Object.prototype.hasOwnProperty.call(PROG_BID, j || "");
+const isB3 = a => !!a && isProgJ(a.jenis);
 const isPtp = a => !!a && a.jenis === "ptp";
-const judulProgKelas = (a, k) => (isPtp(a) ? `${J_PTP} (${String(k).toUpperCase()})` : judulB3Kelas(k));
+const judulBid = a => (PROG_BID[a && a.jenis] || PROG_BID.b3).j;
+const judulProgKelas = (a, k) => `${judulBid(a)} (${String(k).toUpperCase()})`;
 const FOTO_SATU = [{ kelas: "teknisi ruang terbatas", awal: "2026-10-29", akhir: "2026-11-02" }, { kelas: "deteksi gas", awal: "2026-10-24", akhir: "2026-10-26" }, { kelas: "petugas k3 kimia", awal: "2026-10-27", akhir: "2026-11-01" }];
 const fotoSatu = a => {
   if (!a || a.jenis !== "b3") return false;
@@ -200,21 +210,20 @@ const fotoSatu = a => {
   return FOTO_SATU.some(r => h[0] >= r.awal && h[h.length - 1] <= r.akhir && ks.some(k => k.includes(r.kelas)));
 };
 const fotoDua = a => !!a && !fotoSatu(a) && (!!a.damkar || isB3(a));
-const FOTO_KEYS = ["foto", "foto2", "foto3", "foto4", "foto5", "foto6"], KELAS_FOTO5 = "ahli k3 muda lingkungan kerja", KELAS_FOTO6 = "ahli k3 pesawat tenaga dan produksi";
+const FOTO_KEYS = ["foto", "foto2", "foto3", "foto4", "foto5", "foto6"], KELAS_FOTO5 = "ahli k3 muda lingkungan kerja", KELAS_FOTO5B = "ahli k3 muda bidang lingkungan kerja", KELAS_FOTO6 = "ahli k3 pesawat tenaga dan produksi";
 const fotoN = (a, p) => {
   if (!a) return 1;
   if (fotoSatu(a)) return 1;
-  if (isB3(a)) { const ks = kelasList(a), kl = String((p && p.kelas) || "").trim() || (ks.length === 1 ? ks[0] : ""); const kn = kl.replace(/\s+/g, " ").toLowerCase(); if (kn === KELAS_FOTO5) return 5; if (kn === KELAS_FOTO6) return 6; }
+  if (isB3(a)) { const ks = kelasList(a), kl = String((p && p.kelas) || "").trim() || (ks.length === 1 ? ks[0] : ""); const kn = kl.replace(/\s+/g, " ").toLowerCase(); if (kn === KELAS_FOTO5 || kn === KELAS_FOTO5B) return 5; if (kn === KELAS_FOTO6) return 6; }
   return fotoDua(a) ? 2 : 1;
 };
 const fotoKeysP = (a, p) => FOTO_KEYS.slice(0, fotoN(a, p));
 const adaFoto = p => FOTO_KEYS.some(k => !!p[k]);
-const judulB3Kelas = k => `${J_B3} (${String(k).toUpperCase()})`;
 const ALAT_KELAS = ["Crawler Crane", "Cargo Hoist Crane", "Hoist Crane", "Mobile Crane", "Portal Crane", "Truck Crane", "Gantry Crane", "Overhead Traveling Crane", "Overhead Crane"];
 const ALAT_NON = ["Conveyor", "Rigger"];
 const ALAT_SEMUA = ALAT_KELAS.concat(ALAT_NON);
 const JAB_AHLI_LAMA = "AHLI PENANGGULANGAN KEBAKARAN";
-const JAB_AHLI = { damkar: "AHLI K3 KEBAKARAN", angkat: "AHLI K3 PESAWAT ANGKAT DAN PESAWAT ANGKUT", b3: "AHLI K3 LINGKUNGAN KERJA", ptp: "AHLI K3 PESAWAT TENAGA DAN PRODUKSI" };
+const JAB_AHLI = { damkar: "AHLI K3 KEBAKARAN", angkat: "AHLI K3 PESAWAT ANGKAT DAN PESAWAT ANGKUT", b3: "AHLI K3 LINGKUNGAN KERJA", ptp: "AHLI K3 PESAWAT TENAGA DAN PRODUKSI", pubt: "AHLI K3 PESAWAT UAP DAN BEJANA TEKANAN", kesehatan: "AHLI K3 KESEHATAN KERJA", ketinggian: "AHLI K3 BEKERJA PADA KETINGGIAN", listrik: "AHLI K3 LISTRIK", konstruksi: "AHLI K3 KONSTRUKSI" };
 const jabAhliAuto = a => (a && (JAB_AHLI[a.jenis] || (a.damkar ? JAB_AHLI.damkar : ""))) || JAB_AHLI_LAMA;
 const jabAhliManual = j => { const t = String(j || "").trim(); return t && t !== JAB_AHLI_LAMA ? t : ""; };
 const jabAhli = ev => jabAhliManual(ev && ev.lap && ev.lap.s2 && ev.lap.s2.jab) || jabAhliAuto(ev && ev.acara);
@@ -229,8 +238,7 @@ const judulAngkatKelas = k => `${J_ANGKAT} (${angkatLabel([k])})`;
 function judulAuto(a) {
   if (a.jenis === "damkar") return a.kelasDamkar ? `${J_DAMKAR} (KELAS ${a.kelasDamkar})` : J_DAMKAR;
   if (a.jenis === "angkat") { const ls = kelasList(a); return ls.length ? `${J_ANGKAT} (${angkatLabel(ls)})` : J_ANGKAT; }
-  if (a.jenis === "b3") { const ls = kelasList(a); return ls.length ? `${J_B3} (${ls.map(x => x.toUpperCase()).join(" / ")})` : J_B3; }
-  if (a.jenis === "ptp") { const ls = kelasList(a); return ls.length ? `${J_PTP} (${ls.map(x => x.toUpperCase()).join(" / ")})` : J_PTP; }
+  if (isProgJ(a.jenis)) { const J = judulBid(a), ls = kelasList(a); return ls.length ? `${J} (${ls.map(x => x.toUpperCase()).join(" / ")})` : J; }
   return a.kegiatan;
 }
 const alatId = () => Math.random().toString(36).slice(2, 8);
@@ -399,7 +407,7 @@ const SKP_BID = [
   { k: "kesehatan", n: "Kesehatan Kerja", bp: "Kesehatan Kerja", no: "5/000918/AS.01.01.1513.6.11/VI/2026", s: "28 Juni 2028" }
 ];
 const skpTebak = t => { t = String(t || "").toLowerCase(); return /kebakaran|damkar/.test(t) ? "damkar" : /pesawat\s*angkat|angkut|crane|rigger|forklift/.test(t) ? "angkat" : /pesawat\s*tenaga|produksi/.test(t) ? "ptp" : /b3|bahan\s*berbahaya|lingkungan\s*kerja|deteksi\s*gas|ruang\s*terbatas|kimia/.test(t) ? "b3" : /listrik/.test(t) ? "listrik" : /ketinggian|tkpk|tkbt|rope\s*access/.test(t) ? "ketinggian" : /konstruksi|bangunan|perancah|scaffold/.test(t) ? "konstruksi" : /uap|bejana|boiler|tangki/.test(t) ? "pubt" : /kesehatan|p3k|first\s*aid|paramedis|dokter/.test(t) ? "kesehatan" : /umum/.test(t) ? "umum" : ""; };
-const skpKey = a => { const j = a && a.jenis; if (j === "damkar" || j === "angkat" || j === "b3" || j === "ptp") return j; if (a && a.damkar) return "damkar"; return (a && a.bidangSkp) || skpTebak(a && a.kegiatan) || "umum"; };
+const skpKey = a => { const j = a && a.jenis; if (j === "damkar" || j === "angkat" || isProgJ(j)) return j; if (a && a.damkar) return "damkar"; return (a && a.bidangSkp) || skpTebak(a && a.kegiatan) || "umum"; };
 const skpBid = (a, meta) => { const k = skpKey(a), d = SKP_BID.find(x => x.k === k) || SKP_BID[4], m = ((meta || {})["skp-" + k] || {}).info || {}; return { ...d, no: m.no || d.no, s: m.s || d.s }; };
 const ANGKA = ["nol", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
 const terbilang = n => { n = Math.max(0, Math.floor(+n || 0)); if (n < 12) return ANGKA[n]; if (n < 20) return terbilang(n - 10) + " belas"; if (n < 100) return terbilang(Math.floor(n / 10)) + " puluh" + (n % 10 ? " " + terbilang(n % 10) : ""); if (n < 200) return "seratus" + (n % 100 ? " " + terbilang(n % 100) : ""); if (n < 1000) return terbilang(Math.floor(n / 100)) + " ratus" + (n % 100 ? " " + terbilang(n % 100) : ""); return String(n); };
