@@ -399,6 +399,11 @@ table.doku td.foto{text-align:center}
 .pg-lap.pg-dy .content{display:flex;flex-direction:column}
 .pg-lap.pg-dy .content>.lp-h,.pg-lap.pg-dy .content>.lp-gap{flex:none}
 .pg-lap .lp-gap{height:2.5mm}
+.pg-cari{width:100%;margin:0 0 6px;padding:7px 9px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
+.pg-g{border:1px solid var(--line);border-radius:6px;margin:0 0 6px;background:#fff}
+.pg-g>summary{cursor:pointer;padding:7px 10px;font-weight:600;font-size:13px;list-style-position:inside}
+.pg-g>summary .c{float:right;font-weight:400;color:var(--muted,#64748b);font-size:12px}
+.pg-g>.alat-row{margin:0 8px 4px}
 .lpn-box{border:1px solid var(--line);border-radius:8px;padding:10px 12px 8px;margin:6px 0 4px;background:#fafbfc}
 .lpn-t{font-weight:700;font-size:13px;margin:0 0 8px}
 .as-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
@@ -777,7 +782,7 @@ body.kp-on .quick{display:none}
         <div class="jenis-box" id="boxAngkat" hidden>
           <label>Alat <span class="hint">(centang alat yang dilatihkan, lalu pilih kelasnya)</span></label>
           <div class="alat-list" id="alatList"></div>
-          <div class="hint">Tiap alat dibuat satu set laporan sendiri. Conveyor dan Rigger tidak punya kelas.</div>
+          <div class="hint">Tiap alat dibuat satu set laporan sendiri. Kelas sesuai kelompok pembinaan TemanK3: Mobile Crane, Overhead Crane &amp; Tower Crane Kelas 1–3, Forklift Kelas 1–2; alat lain Non Kelas.</div>
         </div>
         <div class="jenis-box" id="boxB3" hidden>
           <label>Program <span class="hint">(centang program yang diikuti; juga terisi otomatis dari data peserta yang diupload)</span></label>
@@ -1421,13 +1426,14 @@ const B3_LAMA = { "Petugas Penyelamat Ruang Terbatas (Rescuer Ruang Terbatas)": 
 /* Bidang "program per kelas" (seperti B3): tiap program = satu kelas laporan, dokumentasi 2 foto per peserta. Nama program = "<program> <kelas>" ("Non Kelas" tanpa akhiran). */
 const PROG_BID = {
   b3: { j: "K3 LINGKUNGAN KERJA BAHAN BERBAHAYA DAN BERACUN", s: "K3 LKBB", n: "B3 (Lingkungan Kerja)", prog: B3_PROG },
-  ptp: { j: "K3 PESAWAT TENAGA DAN PRODUKSI", s: "K3 PTP", n: "PTP (Pesawat Tenaga dan Produksi)", prog: ["Ahli K3 Pesawat Tenaga dan Produksi"] },
+  ptp: { j: "K3 PESAWAT TENAGA DAN PRODUKSI", s: "K3 PTP", n: "PTP (Pesawat Tenaga dan Produksi)", grup: [["Ahli K3 & Teknisi", ["Ahli K3 Pesawat Tenaga dan Produksi", "Teknisi Pesawat Tenaga dan Produksi"]], ["Operator Penggerak Mula", ["Operator Engine Biogas", "Operator Kincir Angin", "Operator Kompresor", "Operator Kompresor Gas", "Operator Motor Diesel", "Operator Pompa Air", "Operator Turbin", "Operator Turbin Air", "Operator Turbin Gas"]], ["Operator Mesin Produksi & Perkakas", ["Operator Batching Plant", "Operator Charging Machine", "Operator Cone Penetratiion Testing Rig", "Operator Converter", "Operator Mesin Nut Kernel", "Operator Mesin Amplas", "Operator Mesin Batch Off", "Operator Mesin Blasting", "Operator Mesin Blister", "Operator Mesin Bubut", "Operator Mesin Clinching", "Operator Mesin Coating", "Operator Mesin Coding", "Operator Mesin Cogpad", "Operator Mesin Cone Mill", "Operator Mesin Convering", "Operator Mesin Corrugated", "Operator Mesin Daur Ulang", "Operator Mesin Desulfurisasi", "Operator Mesin Detektor Logam", "Operator Mesin Dipping", "Operator Mesin Extruksi", "Operator Mesin Fermentasi", "Operator Mesin Filter", "Operator Mesin Finishing", "Operator Mesin Frais", "Operator Mesin Gergaji Rantai", "Operator Mesin Gerinda", "Operator Mesin Granulasi", "Operator Mesin Gurdi", "Operator Mesin Inspeksi", "Operator Mesin Jahit", "Operator Mesin Kegging", "Operator Mesin Konversi", "Operator Mesin Label", "Operator Mesin Manufacturing", "Operator Mesin Methanasi", "Operator Mesin Molding", "Operator Mesin Pasteurisasi", "Operator Mesin Pasteurisasi UHT", "Operator Mesin Patri", "Operator Mesin Pelapis", "Operator Mesin Pelapis Isolator", "Operator Mesin Pelapis Tablet", "Operator Mesin Pelurus", "Operator Mesin Pembersih Botol", "Operator Mesin Pembuat Ban", "Operator Mesin Pembuat Gelas Plastik", "Operator Mesin Pembuat Mie", "Operator Mesin Pembuat Pegas", "Operator Mesin Pembuat Plate", "Operator Mesin Pembuat Tabung", "Operator Mesin Pemintal", "Operator Mesin Pemisah", "Operator Mesin Penarik", "Operator Mesin Pencacah", "Operator Mesin Pencetak", "Operator Mesin Pengaduk", "Operator Mesin Pengecatan", "Operator Mesin Pengemas", "Operator Mesin Pengering", "Operator Mesin Penggulung", "Operator Mesin Penghancur", "Operator Mesin Pengisi", "Operator Mesin Pengisian", "Operator Mesin Pengolah Debu", "Operator Mesin Pengolah Makanan", "Operator Mesin Pengolahan Air Limbah", "Operator Mesin Penuang", "Operator Mesin Penulisan", "Operator Mesin Penutup Botol", "Operator Mesin Penyambung", "Operator Mesin Penyemprot", "Operator Mesin Penyusun", "Operator Mesin Perakit", "Operator Mesin Perakitan", "Operator Mesin Pilin", "Operator Mesin Pintal", "Operator Mesin Potong Laser", "Operator Mesin Press", "Operator Mesin Proses Elektrik", "Operator Mesin Reduksi", "Operator Mesin Reforming", "Operator Mesin Reliever", "Operator Mesin Removal CO2", "Operator Mesin Roll Logam", "Operator Mesin Sekrap", "Operator Mesin Senai", "Operator Mesin Sterilisasi", "Operator Mesin Tapping", "Operator Mesin Tekuk", "Operator Mesin Tempa", "Operator Mesin Tipler Thresher", "Operator Mesin Utility Refrigerant", "Operator Mesin Viewing", "Operator Mesin Wetline"]], ["Operator Tanur", ["Operator Basic Oxygen Furnace", "Operator Blast Furnace", "Operator Crucible Furnace", "Operator Cupola Furnace", "Operator Electric Arc Furnace (EAF)", "Operator Gas Furnace", "Operator Ladel", "Operator Oven/Kiln", "Operator Tanur Induksi"]]] }, // semua Non Kelas (berkas TemanK3 tanpa keterangan kelas)
   pubt: { j: "K3 PESAWAT UAP, BEJANA TEKANAN DAN TANGKI TIMBUN", s: "K3 PUBT", n: "PUBT (Pesawat Uap, Bejana Tekanan & Tangki Timbun)", prog: ["Operator Pesawat Uap Kelas 1", "Operator Pesawat Uap Kelas 2", "Teknisi Pesawat Uap", "Teknisi Bejana Tekanan dan Tangki Timbun", "Ahli K3 Bidang Pesawat Uap dan Bejana Tekanan", "Trainer Bidang Pesawat Uap dan Bejana Tekanan (ALPK3I)"] },
   kesehatan: { j: "K3 KESEHATAN KERJA", s: "K3 Kesehatan Kerja", n: "Kesehatan Kerja", prog: ["Dokter Perusahaan (Hiperkes)", "Petugas P3K di Tempat Kerja", "Trainer Bidang Kesehatan Kerja (ALPK3I)", "Dokter Pemeriksa Kesehatan Tenaga Kerja", "Petugas P2HIV di Tempat Kerja"] },
   ketinggian: { j: "K3 BEKERJA PADA KETINGGIAN", s: "K3 Ketinggian", n: "Bekerja Pada Ketinggian", prog: ["Tenaga Kerja Bangunan Tinggi Tingkat 1", "Tenaga Kerja Bangunan Tinggi Tingkat 2", "Tenaga Kerja Pada Ketinggian Tingkat 1", "Tenaga Kerja Pada Ketinggian Tingkat 2", "Tenaga Kerja Pada Ketinggian Tingkat 3", "Trainer Bidang Bekerja Pada Ketinggian (ALPK3I)"] },
   listrik: { j: "K3 LISTRIK", s: "K3 Listrik", n: "Listrik", prog: ["Teknisi K3 Listrik", "Ahli K3 Bidang Listrik", "Trainer Bidang Listrik (ALPK3I)"] },
   konstruksi: { j: "K3 KONSTRUKSI DAN BANGUNAN", s: "K3 Konstruksi", n: "Konstruksi dan Bangunan", prog: ["Teknisi K3 Perancah", "Supervisor Perancah", "Ahli Muda K3 Konstruksi", "Ahli Madya K3 Konstruksi", "Ahli Utama K3 Konstruksi", "Trainer Bidang Konstruksi dan Bangunan (ALPK3I)"] }
 };
+Object.values(PROG_BID).forEach(b => { if (b.grup && !b.prog) b.prog = b.grup.flatMap(g => g[1]); });
 const isProgJ = j => Object.prototype.hasOwnProperty.call(PROG_BID, j || "");
 const isB3 = a => !!a && isProgJ(a.jenis); // program-per-kelas: B3, PTP, PUBT, Kesehatan, Ketinggian, Listrik, Konstruksi memakai mekanisme yang sama
 /* Bidang K3 Pesawat Tenaga dan Produksi (K3 PTP): tiap program = satu kelas (seperti B3). Kelas awal: Ahli K3 Pesawat Tenaga dan Produksi. */
@@ -1462,9 +1468,13 @@ const fotoN = (a, p) => {
 const fotoKeysP = (a, p) => FOTO_KEYS.slice(0, fotoN(a, p));
 const adaFoto = p => FOTO_KEYS.some(k => !!p[k]);
 const judulB3Kelas = k => `${J_B3} (${String(k).toUpperCase()})`;
-const ALAT_KELAS = ["Crawler Crane", "Cargo Hoist Crane", "Hoist Crane", "Mobile Crane", "Portal Crane", "Truck Crane", "Gantry Crane", "Overhead Traveling Crane", "Overhead Crane"]; // punya Kelas 1, 2, 3
-const ALAT_NON = ["Conveyor", "Rigger"]; // tanpa kelas
-const ALAT_SEMUA = ALAT_KELAS.concat(ALAT_NON);
+/* Jenis alat PAPA per kelompok pembinaan (Portal PJK3 TemanK3 Kemnaker, 14 Juni 2024): [kelompok, [[nama, kelas[]]]]. Kelas: Mobile Crane & Overhead Crane & Tower Crane 1-3, Forklift 1-2
+   (Pallet Mover non kelas), kelompok lain Non Kelas. Nama alat lama (Overhead Traveling Crane, Conveyor, Rigger) dipertahankan agar data lama tetap cocok. */
+const ALAT_GRUP = [["Mobile Crane", [["Barge Crane", ["1", "2", "3"]], ["Bore Pile", ["1", "2", "3"]], ["Cargo Crane", ["1", "2", "3"]], ["Crawler Crane", ["1", "2", "3"]], ["Derrick Crane", ["1", "2", "3"]], ["Derrick Ship Crane", ["1", "2", "3"]], ["Dredging Crane", ["1", "2", "3"]], ["Floating Crane", ["1", "2", "3"]], ["Floating Derrick Crane", ["1", "2", "3"]], ["Floating Ship Crane", ["1", "2", "3"]], ["Hydraulic Drilling Rig", ["1", "2", "3"]], ["Hydraulic Static Pile Driver", ["1", "2", "3"]], ["Locomotive Crane", ["1", "2", "3"]], ["Mobile Crane", ["1", "2", "3"]], ["Pedestal Crane", ["1", "2", "3"]], ["Pile Driver", ["1", "2", "3"]], ["Ponton Crane", ["1", "2", "3"]], ["Portal Crane", ["1", "2", "3"]], ["Railway Crane", ["1", "2", "3"]], ["Ship Crane", ["1", "2", "3"]], ["Side Boom Crane/Crab Crane", ["1", "2", "3"]], ["Spider Crane", ["1", "2", "3"]], ["Stacker Crane", ["1", "2", "3"]], ["Tractor Crane", ["1", "2", "3"]], ["Truck Crane", ["1", "2", "3"]]]], ["Overhead Crane", [["Cargo Hoist Crane", ["1", "2", "3"]], ["Chain Block", ["1", "2", "3"]], ["Container Crane", ["1", "2", "3"]], ["Gantry Crane", ["1", "2", "3"]], ["Gantry Luffing Crane", ["1", "2", "3"]], ["Hoist Crane", ["1", "2", "3"]], ["Jib Crane", ["1", "2", "3"]], ["Launcher Gantry Crane", ["1", "2", "3"]], ["Monorail Crane", ["1", "2", "3"]], ["Overhead Crane", ["1", "2", "3"]], ["Overhead Traveling Crane", ["1", "2", "3"]], ["Rail Mounted Gantry Crane", ["1", "2", "3"]], ["Roller Gantry Crane", ["1", "2", "3"]], ["Rubber Tire Gantry Crane", ["1", "2", "3"]], ["Semi Gantry Crane", ["1", "2", "3"]], ["Ship Unloader Crane", ["1", "2", "3"]], ["Wall Crane", ["1", "2", "3"]]]], ["Tower Crane", [["Tower Crane", ["1", "2", "3"]]]], ["Forklift", [["Container Handler", ["1", "2"]], ["Forklift", ["1", "2"]], ["Lifttruck", ["1", "2"]], ["Pallet Mover/Hand Pallet", []], ["Reach Stacker", ["1", "2"]], ["Reach/Rack Stacker", ["1", "2"]], ["Telehandler", ["1", "2"]]]], ["Dongkrak", [["Dongkrak Hidrolik", []], ["Dongkrak Pneumatik", []], ["Dongkrak Post Lift", []], ["Dongkrak Truck/Car Lift", []], ["Lier", []]]], ["Alat Angkat Pengatur Posisi Benda Kerja", [["Rotator/Robotik", []], ["Takel", []]]], ["Personal Platform", [["Gondola", []], ["Passenger Hoist", []]]], ["Personal Basket", [["Boom Lift", []], ["Hydraulic Stairs", []], ["Manlift", []], ["Scissor Lift", []]]], ["Alat Berat", [["Asphalt Finisher", []], ["Asphalt Paver", []], ["Asphalt Sprayer", []], ["Backhoe", []], ["Bulldozer", []], ["Cold Milling Machine", []], ["Compactor Roller", []], ["Concrete Paver", []], ["Crank Logger", []], ["Excavator", []], ["Excavator Grapple", []], ["Grader", []], ["Horizontal Directional Drilling", []], ["Loader", []], ["Machinery Car", []], ["Pneumatic Tire Roller", []], ["Recycler", []], ["Screeder", []], ["Soil Stabilizer", []], ["Stacker Reclaimer", []], ["Surface Miner", []], ["Tractor", []], ["Vacuum Sweepers", []], ["Vibrator Roller", []]]], ["Kereta", [["Kereta Ayun", []], ["Kereta Gantung", []], ["Kereta Ladel", []], ["Kereta Lontar", []], ["Kereta Luncur", []], ["Kereta Produksi", []], ["Kereta Putar Vertical / Horizontal", []], ["Kereta Troli", []], ["Lokomotif", []]]], ["Truk", [["Axle Transporter", []], ["Cable Winder and Puller", []], ["Car Handling", []], ["Car Towing", []], ["Cargo Truck Lift", []], ["Dump Truck", []], ["Hazardous Container Truck", []], ["Head Truck", []], ["Module Transporter", []], ["Side Loader Truck", []], ["Towing Industrial Vehicle", []], ["Trailer", []], ["Transfer Car", []], ["Truk Ladel", []], ["Truk", []], ["Truk Mixer", []], ["Winch", []]]], ["Robotik", [["Automated Guided Vechile", []]]], ["Konveyor", [["Conveyor", []], ["Ban Berjalan", []], ["Concrete Pump", []], ["Conveyor Pneumatic", []], ["Harvester", []], ["Rantai Berjalan", []], ["Sabuk Berjalan", []]]], ["Rigger (Juru Ikat)", [["Rigger", []], ["Supervisi Rigger", []]]], ["Ahli K3, Teknisi & Trainer", [["Ahli K3 Pesawat Angkat dan Angkut", []], ["Teknisi Pesawat Angkat dan Angkut", []], ["Trainer Pesawat Angkat dan Angkut", []]]]];
+const ALAT_KLS = Object.fromEntries(ALAT_GRUP.flatMap(g => g[1]).filter(x => x[1].length).map(x => [x[0], x[1]])); // alat berkelas -> pilihan kelas
+const ALAT_KELAS = Object.keys(ALAT_KLS); // punya Kelas 1, 2, 3
+const ALAT_NON = ALAT_GRUP.flatMap(g => g[1]).filter(x => !x[1].length).map(x => x[0]); // tanpa kelas
+const ALAT_SEMUA = ALAT_GRUP.flatMap(g => g[1]).map(x => x[0]);
 const alatLabel = x => x.kls ? `${x.k} Kelas ${x.kls}` : x.k;
 /* Jabatan penandatangan kanan (Ahli K3) Daftar Nilai: otomatis sesuai bidang kegiatan. Isian kosong / bawaan lama = otomatis; isian lain = manual (dipakai apa adanya). */
 const JAB_AHLI_LAMA = "AHLI PENANGGULANGAN KEBAKARAN";
@@ -1475,8 +1485,8 @@ const jabAhli = ev => jabAhliManual(ev && ev.lap && ev.lap.s2 && ev.lap.s2.jab) 
 const jenisOf = a => a.jenis != null && a.jenis !== "" ? a.jenis : ((a.kegiatan || "").trim() || a.damkar || a.papa ? "lain" : "");
 /* Rigger bukan "operator": judulnya JURU IKAT RIGGER; alat lain tetap OPERATOR <alat/kelas>. */
 const angkatLabel = ks => {
-  const u = ks.map(x => String(x).toUpperCase().replace(/\s+/g, " ").trim()).filter(Boolean), rig = u.filter(x => /RIGGER/.test(x)), lain = u.filter(x => !/RIGGER/.test(x)), o = [];
-  if (lain.length) o.push("OPERATOR " + lain.join(" / "));
+  const u = ks.map(x => String(x).toUpperCase().replace(/\s+/g, " ").trim()).filter(Boolean), tanpa = x => /^(AHLI|TEKNISI|TRAINER|SUPERVISI)\b/.test(x), rig = u.filter(x => /RIGGER/.test(x) && !tanpa(x)), lain = u.filter(x => !/RIGGER/.test(x) && !tanpa(x)), o = u.filter(tanpa);
+  if (lain.length) o.unshift("OPERATOR " + lain.join(" / "));
   rig.forEach(x => { x = x.replace(/^OPERATOR\s+/, "").replace(/^JURU\s+IKAT\s+/, ""); o.push("JURU IKAT " + x); });
   return o.join(" / ");
 };
@@ -1516,7 +1526,7 @@ function kelasEv(ev, k) {
 }
 /* Materi Dokumentasi Harian PAPA: bila materi umum menyebut alat LAIN (mis. "Praktik (Mobile Crane Kelas 1)") pada laporan alat ini (mis. Rigger),
    nama alat itu diganti nama alat laporan ini agar sama dengan judul. Huruf besar/kecil diabaikan; materi tanpa nama alat tidak berubah. */
-const alatTampil = k => /rigger/i.test(k) && !/juru\s*ikat/i.test(k) ? "Juru Ikat " + k : k; // nama alat di teks laporan (sama dengan judul: "JURU IKAT RIGGER")
+const alatTampil = k => /rigger/i.test(k) && !/juru\s*ikat|^supervisi/i.test(k) ? "Juru Ikat " + k : k; // nama alat di teks laporan (sama dengan judul: "JURU IKAT RIGGER")
 function materiAlat(m, k, ks) {
   let t = String(m || ""); if (!t || !k) return t;
   const lc = t.toLowerCase(), lain = (ks || []).filter(x => x && x !== k && lc.includes(String(x).toLowerCase())).sort((a, b) => b.length - a.length);
@@ -1824,7 +1834,7 @@ function rdBuild(ev) { // [{ iso, i, rows:[{w, k, t:[], app, pj, ns}] }]
       const b = blocks[j], cut = Math.min(total - 4, b.ses.length - 1);
       if (cut > 0) { const t = b.ses.splice(b.ses.length - cut, cut); b.ses[b.ses.length - 1].lines.push(...t.flatMap(x => x.lines)); total -= cut; }
     }
-    const B = total > 0 && total <= 3, grid = B ? RD_B : (isPtp(ev.acara) ? RD_P : RD_A), flat = [];
+    const B = total > 0 && total <= 3, grid = B ? RD_B : (isPtp(ev.acara) && (!ev.kelasNama || /^ahli/i.test(ev.kelasNama)) ? RD_P : RD_A), flat = [];
     blocks.forEach((b, bi) => b.ses.forEach(se => flat.push({ ...se, bi })));
     let si = 0; const rows = grid.map(([w, k]) => {
       if (k === "s") { const se = flat[si++]; return { w, k, t: se ? se.lines : [], app: se ? se.app : "", bi: se ? se.bi : -1 }; }
@@ -2465,11 +2475,12 @@ B3_RX.push(["Ahli K3 Pesawat Tenaga dan Produksi", /(ahli\s*k3\s*)?pesawat\s*ten
 B3_RX.forEach(e => { const b = Object.keys(B3_LAMA).find(n => B3_LAMA[n] === e[0]); if (b) e[0] = b; }); // impor B3 memakai nama program baru
 B3_RX.push(["Ahli K3 Bidang Lingkungan Kerja Utama", /ahli.*lingkungan\s*kerja.*utama|ahli\s*utama.*lingkungan/], ["Ahli K3 Bidang Lingkungan Kerja Madya", /ahli.*lingkungan\s*kerja.*madya|ahli\s*madya.*lingkungan/], ["Petugas K3 Asbes", /asbes/], ["Petugas K3 Pestisida", /pestisida/], ["Trainer Bidang Lingkungan Kerja dan Bahan Berbahaya (ALPK3I)", /trainer.*(lingkungan|berbahaya)/]);
 B3_RX.sort((x, y) => (/utama|madya/i.test(y[0]) ? 1 : 0) - (/utama|madya/i.test(x[0]) ? 1 : 0)); // Madya/Utama dicek sebelum pola Ahli lain
-const progNorm = t => norm(t).replace(/[()]/g, " ").replace(/\b(kelas|kls|tingkat|tk|bidang|non)\b/g, " ").replace(/\s+/g, " ").trim();
+const progNorm = t => norm(t).replace(/[()]/g, " ").replace(/\b(kelas|kls|tingkat|tk|bidang|non|operator)\b/g, " ").replace(/\s+/g, " ").trim();
 const PROG_IDX = Object.values(PROG_BID).flatMap(b => b.prog).map(p => [progNorm(p), p]);
 const b3DariTeks = t => { const x = norm(t); if (!x) return ""; const xn = progNorm(t), ex = PROG_IDX.find(([n]) => n === xn); if (ex) return ex[1]; const m = B3_RX.find(([, rx]) => rx.test(x)); return m ? m[0] : ""; };
 const progBid = p => Object.keys(PROG_BID).find(k => PROG_BID[k].prog.includes(p)) || "b3";
-const alatDariTeks = t => { const x = norm(t); if (!x) return ""; const m = ALAT_RX.find(([, rx]) => rx.test(x)); return m ? m[0] : ""; };
+const ALAT_NM = ALAT_SEMUA.map(n => [norm(n).replace(/[^a-z0-9]+/g, " ").trim(), n]).sort((a, b) => b[0].length - a[0].length);
+const alatDariTeks = t => { const x = norm(t); if (!x) return ""; const xs = " " + x.replace(/[^a-z0-9]+/g, " ").trim() + " "; if (/^ ?(ahli|teknisi|trainer) /.test(xs) && /pesawat (tenaga|uap)/.test(xs)) return ""; const e = ALAT_NM.find(([n]) => xs.includes(" " + n + " ")); if (e) return e[1]; const m = ALAT_RX.find(([, rx]) => rx.test(x)); return m ? m[0] : ""; };
 const ROMAWI = { i: "1", ii: "2", iii: "3" };
 function kelasAngka(t) {
   t = norm(t); if (!t) return "";
@@ -2492,7 +2503,7 @@ function kelasDariData(list) {
     const rb = list.map(p => ({ p, prog: b3DariTeks([p.alat, p.kelas].filter(Boolean).join(" ")) || b3DariTeks(p.alat) || b3DariTeks(p.kelas) })); // program bidang (B3, PTP, PUBT, ...) dari data; kolom Program + Kelas digabung (mis. "Operator Pesawat Uap" + "Kelas 1")
     if (rb.some(r => r.prog)) return terapkanB3(rb, j);
     if (isB3(A) && kelasList(A).length === 1) { list.forEach(p => { delete p.alat; }); const n = b3Auto(list, true); if (n) AUTO.msg = `${n} peserta otomatis masuk program ${kelasList(A)[0]} (sesuai pilihan di awal).`; return n ? 1 : 0; }
-    const rows = list.map(p => { const nm = alatDariTeks(p.alat) || alatDariTeks(p.kelas); return { p, nm, kls: nm && ALAT_KELAS.includes(nm) ? (kelasAngka(p.kelas) || kelasAngka(p.alat)) : "" }; });
+    const rows = list.map(p => { const nm = alatDariTeks(p.alat) || alatDariTeks(p.kelas); return { p, nm, kls: nm && ALAT_KELAS.includes(nm) ? ((v => (ALAT_KLS[nm].includes(v) ? v : ""))(kelasAngka(p.kelas) || kelasAngka(p.alat))) : "" }; });
     if (rows.some(r => r.nm)) return terapkanAngkat(rows, j);
     const huruf = list.map(p => { const m = String(p.kelas || "").trim().match(/^(?:kelas\s*)?([abcd])$/i); return m ? m[1].toUpperCase() : ""; });
     if ((j === "" || j === "damkar") && huruf.some(Boolean)) return terapkanDamkar(list, huruf, j);
@@ -2771,18 +2782,34 @@ function fillJenis() {
 }
 function renderAlat() {
   const A = S.acara, box = $("#alatList"), arr = A.alat || [];
-  box.innerHTML = ALAT_SEMUA.map(n => {
+  const baris = n => {
     const es = arr.filter(x => x.k === n), kelas = ALAT_KELAS.includes(n);
     if (!es.length) return `<div class="alat-row"><label><input type="checkbox" data-alat="${esc(n)}"> ${esc(n)}</label>${kelas ? `<select disabled aria-label="Kelas ${esc(n)}"><option>Kelas\u2026</option></select>` : `<span class="nk">Non kelas</span>`}</div>`;
     const nh = (A.hari || []).filter(Boolean).length, lb = x => { if (!aturan4({ papa: true, aturan4: A.aturan4 }) || nh <= 4) return ""; const full = KLS1.test(alatLabel(x)); return `<small class="dtag ${full ? "k1" : "all"}" title="Jumlah hari alat ini">${full ? nh + " hari" : hariNon1(A).length + " hari"}</small>`; };
     return es.map((x, i) => `<div class="alat-row on"><label><input type="checkbox" data-aid="${x.id}" checked> ${esc(n)} ${lb(x)}</label>` + (kelas
-      ? `<span class="alat-k"><select data-aidk="${x.id}" aria-label="Kelas ${esc(n)}"><option value="">Kelas\u2026</option>${["1", "2", "3"].map(v => `<option value="${v}"${x.kls === v ? " selected" : ""}>Kelas ${v}</option>`).join("")}</select>${i === es.length - 1 ? `<button type="button" class="btn sm" data-aplus="${esc(n)}" title="Tambah kelas lain untuk alat ini">+ kelas</button>` : ""}</span>`
+      ? `<span class="alat-k"><select data-aidk="${x.id}" aria-label="Kelas ${esc(n)}"><option value="">Kelas\u2026</option>${(ALAT_KLS[n] || ["1", "2", "3"]).map(v => `<option value="${v}"${x.kls === v ? " selected" : ""}>Kelas ${v}</option>`).join("")}</select>${i === es.length - 1 ? `<button type="button" class="btn sm" data-aplus="${esc(n)}" title="Tambah kelas lain untuk alat ini">+ kelas</button>` : ""}</span>`
       : `<span class="nk">Non kelas</span>`) + `</div>`).join("");
-  }).join("");
+  };
+  box.innerHTML = pilihGrup(box, ALAT_GRUP.map(([g, xs]) => [g, xs.map(x => x[0])]), n => arr.some(x => x.k === n), baris, "alat");
 }
+/* daftar centang berkelompok + kotak cari (alat PAPA & program PTP yang jumlahnya ratusan). Kelompok yang memuat pilihan terbuka; kelompok lain terlipat. */
+const PG_OPEN = {};
+function pilihGrup(box, groups, on, row, id) {
+  const q = norm((box.previousElementSibling && box.previousElementSibling.classList.contains("pg-cari") ? box.previousElementSibling.value : "") || "");
+  if (!box.previousElementSibling || !box.previousElementSibling.classList.contains("pg-cari")) { const i = document.createElement("input"); i.type = "search"; i.className = "pg-cari"; i.placeholder = "Cari…"; i.setAttribute("aria-label", "Cari pilihan"); i.addEventListener("input", () => { id === "alat" ? renderAlat() : renderB3(); }); box.parentNode.insertBefore(i, box); }
+  return groups.map(([g, xs]) => {
+    const vis = q ? xs.filter(n => norm(n).includes(q) || norm(g).includes(q)) : xs; if (!vis.length) return "";
+    const n = xs.filter(on).length, open = !!q || n > 0 || PG_OPEN[id + g];
+    return `<details class="pg-g" data-pg="${esc(id + g)}"${open ? " open" : ""}><summary>${esc(g)} <span class="c">${n ? n + " dipilih · " : ""}${xs.length}</span></summary>${vis.map(row).join("")}</details>`;
+  }).join("") || `<div class="hint">Tidak ada yang cocok.</div>`;
+}
+document.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("pg-g")) PG_OPEN[d.dataset.pg] = d.open; }, true);
 function renderB3() {
-  const A = S.acara, box = $("#b3List"), PL = progList(A), sel = kelasList(A), extra = sel.filter(k => !PL.includes(k));
-  box.innerHTML = PL.concat(extra).map(k => `<div class="alat-row${sel.includes(k) ? " on" : ""}"><label><input type="checkbox" data-b3p="${esc(k)}"${sel.includes(k) ? " checked" : ""}> ${esc(k)}</label></div>`).join("");
+  const A = S.acara, box = $("#b3List"), PL = progList(A), sel = kelasList(A), extra = sel.filter(k => !PL.includes(k)), B = PROG_BID[A.jenis] || {};
+  const row = k => `<div class="alat-row${sel.includes(k) ? " on" : ""}"><label><input type="checkbox" data-b3p="${esc(k)}"${sel.includes(k) ? " checked" : ""}> ${esc(k)}</label></div>`;
+  if (B.grup) { box.innerHTML = pilihGrup(box, B.grup.concat(extra.length ? [["Program lain", extra]] : []), k => sel.includes(k), row, "b3" + A.jenis); return; }
+  { const s0 = box.previousElementSibling; if (s0 && s0.classList.contains("pg-cari")) s0.remove(); }
+  box.innerHTML = PL.concat(extra).map(row).join("");
 }
 function afterB3() { const A = S.acara; A.damkar = false; A.papa = true; A.kegiatan = judulAuto(A); const na = b3Auto(); if (na) toast(`${na} peserta otomatis masuk program ${kelasList(A)[0]}.`); renderB3(); renderDates(); renderTtdTab(); renderJudulPrev(); fillKelas(); fillForm_k(); renderList(); renderLap(); changed(); }
 $("#b3List").addEventListener("change", e => {
