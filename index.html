@@ -788,6 +788,10 @@
         #view-admin.dh-app #dh-view-app>div:first-child{display:none!important}
         #view-admin.dh-app #dh-view-app>div.relative{flex:1;min-height:0}
         #view-admin.dh-app #dh-frame{height:100%!important;min-height:0!important}
+        /* menu samping: teks rata kiri & ukuran seragam (label panjang tidak lagi di tengah) */
+        #admin-sidebar .admin-nav-btn{text-align:left;font-size:14px;line-height:1.3}
+        #admin-sidebar .sb-org{font-size:10px;letter-spacing:.06em;line-height:1.4}
+        .dh-sub{font-size:13px;line-height:1.3}
         .dh-subnav{display:flex;flex-direction:column;gap:2px;margin:2px 0 4px 22px;padding-left:10px;border-left:1px solid #334155}
         .dh-sub{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 12px;border-radius:8px;font-size:13px;font-weight:500;color:#94a3b8;background:transparent;border:0;cursor:pointer}
         .dh-sub::before{content:"";width:6px;height:6px;border-radius:50%;background:#475569;flex:none}
@@ -1824,8 +1828,8 @@
                 <div class="admin-utama-only text-[10px] font-bold text-slate-500 uppercase tracking-wider pt-6 pb-2 px-4">Riksa Uji Kebakaran</div>
                 <button id="nav-btn-riksa" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium relative" data-target="admin-panel-riksa"><span>Laporan Riksa Uji</span><span id="badge-riksa" class="absolute right-3 top-3 bg-red-500 text-white text-[10px] font-bold px-1.5 rounded-full hidden">0</span></button>
                 <button id="nav-btn-riksa-petugas" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-riksa-petugas"><span>Petugas Riksa Uji</span></button>
-                <div class="admin-utama-only text-[10px] font-bold text-slate-500 uppercase tracking-wider pt-6 pb-2 px-4">PT Lintas Pengembangan Manajemen Indonesia</div>
-                <button id="nav-btn-marketing" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-marketing"><span>Akun Marketing</span></button>
+                <div class="admin-utama-only sb-org text-[10px] font-bold text-slate-500 uppercase tracking-wider pt-6 pb-2 px-4">PT Lintas Pengembangan Manajemen Indonesia</div>
+                <button id="nav-btn-marketing" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-marketing"><span>Portal Marketing</span></button>
                 <div id="mk-subnav" class="admin-utama-only dh-subnav" role="group" aria-label="Sub menu Akun Marketing">
                     <button type="button" class="dh-sub" data-mkv="akun">Akun Marketing</button>
                     <button type="button" class="dh-sub" data-mkv="rekap">Rekap Kegiatan Marketing</button>
@@ -10429,6 +10433,15 @@
                 if (siap) { setTimeout(() => { try { f.contentWindow.postMessage(msg, location.origin); } catch (e) {} }, 400); return; } if (++n < 60) setTimeout(kirim, 500); };
             kirim();
         };
+        window.dhKeApp = tlKeApp;
+        document.addEventListener('click', (e) => { const nb = e.target.closest('.admin-nav-btn'); if (nb && nb.id !== 'nav-btn-marketing') document.querySelectorAll('#mk-subnav .dh-sub.on').forEach(b => { b.classList.remove('on'); b.removeAttribute('aria-current'); }); }); // sub menu Portal Marketing tidak lagi ditandai saat pindah menu
+        /* Tombol Running / Buka di Rekap Kegiatan Marketing (iframe mk-frame): kegiatan marketing -> Input Kegiatan Daftar Hadir; hasil (id kegiatan) dikembalikan ke rekap untuk dicatat di mk_jadwal/{jid}/run */
+        window.addEventListener('message', (ev) => {
+            if (ev.origin !== location.origin || !ev.data) return; const m = ev.data, mk = document.getElementById('mk-frame'), dh = document.getElementById('dh-frame');
+            if (m.rk3 === 'mk-running' && m.d && mk && ev.source === mk.contentWindow) { if (!dhIsAdmin()) return; tlKeApp({ rk3: 'dh-mk', d: m.d }); }
+            else if (m.rk3 === 'mk-buka' && m.id && mk && ev.source === mk.contentWindow) { if (!dhIsAdmin()) return; tlKeApp({ rk3: 'dh-buka', id: m.id }); }
+            else if (m.rk3 === 'dh-mk-ok' && dh && ev.source === dh.contentWindow) { try { mk && mk.contentWindow && mk.contentWindow.postMessage(m, location.origin); } catch (e) {} if (!m.err) window.dhMuat && setTimeout(() => window.dhMuat(true), 3000); }
+        });
         window.tlBuka = function() { if (!dhIsAdmin()) return; tlRender(); window.dhBukaPanel(); window.dhMuatHasil && window.dhMuatHasil(); };
         document.getElementById('admin-panel-timeline')?.addEventListener('click', (e) => {
             const t = e.target.closest('button,tr[data-tlid]'); if (!t) return;
@@ -10710,7 +10723,7 @@
             const t = document.getElementById('mk-bar-teks'); if (t) t.innerHTML = v === 'rekap' ? 'Rekap kegiatan dari koordinator marketing: peserta, data lengkap, dan berkas. Hanya bisa dibuka dengan akun <b>Koordinator marketing</b>.' : 'Akun aplikasi marketing: <b>Marketing</b> dan <b>Koordinator marketing</b>.';
             f.title = v === 'rekap' ? 'Rekap Kegiatan Marketing' : 'Akun Marketing';
             document.querySelectorAll('#mk-subnav .dh-sub').forEach(b => { const on = b.dataset.mkv === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-            const ht = document.getElementById('admin-header-title'); if (ht) ht.innerText = v === 'rekap' ? 'Akun Marketing · Rekap Kegiatan Marketing' : 'Akun Marketing';
+            const ht = document.getElementById('admin-header-title'); if (ht) ht.innerText = 'Portal Marketing · ' + (v === 'rekap' ? 'Rekap Kegiatan Marketing' : 'Akun Marketing');
         };
         document.getElementById('mk-subnav')?.addEventListener('click', (e) => {
             const b = e.target.closest('.dh-sub[data-mkv]'); if (!b) return; const v = b.dataset.mkv, pn = document.getElementById('admin-panel-marketing');

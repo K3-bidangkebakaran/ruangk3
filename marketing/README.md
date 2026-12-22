@@ -29,6 +29,10 @@ Berkas PDF boleh dipotret dengan HP: aplikasi mengubah foto menjadi PDF A4 sebel
 
 Sub menu **Akun Marketing → Rekap Kegiatan Marketing** (`marketing/rekap.html`): daftar kegiatan dari koordinator → daftar peserta → detail lengkap (tombol Salin per baris & Salin semua) + unduh berkas. Dibuka dengan **akun Koordinator marketing** (login sekali per perangkat), karena panel admin masuk Firebase sebagai pengguna anonim dan data peserta berisi NIK.
 
+## Tombol Running (Rekap Kegiatan Marketing → Input Kegiatan)
+
+Di panel admin, kegiatan yang **semua pesertanya lengkap** menampilkan tombol **Running** (daftar kegiatan & halaman peserta). Ditekan → panel admin membuka Daftar Hadir › Input Kegiatan dan membuat **kegiatan baru** (`dariMarketing` di `daftar-hadir/index.html`): nama kegiatan & kelas (Damkar kelas, PAPA per alat, program per peserta), tanggal mulai–selesai, tempat, zona, dan semua peserta (nama + perusahaan + kelas/alat/program). NIK & berkas tidak ikut. Admin tinggal melengkapi PIC, narasumber, jam, penandatangan. Penanda `mk_jadwal/{jid}/run = {id kegiatan Daftar Hadir, t, by}` → tombol menjadi "✓ Running · Buka di Input Kegiatan" (kegiatan tidak dibuat dua kali; mengubah jadwal tidak menghapus penanda).
+
 ## Data Firebase (ROOT `artifacts/k3-kebakaran-app-v5/public/data`)
 
 | Node | Isi |
