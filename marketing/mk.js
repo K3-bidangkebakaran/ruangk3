@@ -4,6 +4,8 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import { getAuth } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
 import { getDatabase, ref } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
+import { JENIS, J_DAMKAR, J_ANGKAT, KELAS_DAMKAR, PROG_BID, ALAT_GRUP } from './kegiatan.js?v=1';
+export { JENIS, KELAS_DAMKAR, PROG_BID, ALAT_GRUP };
 
 export const cfg = { apiKey: 'AIzaSyA2ow2lR4Z3lX7zBcZC5Xg3eWlDm7KNAAg', authDomain: 'portal-k3-bidang-kebakaran.firebaseapp.com', databaseURL: 'https://portal-k3-bidang-kebakaran-default-rtdb.asia-southeast1.firebasedatabase.app', projectId: 'portal-k3-bidang-kebakaran', storageBucket: 'portal-k3-bidang-kebakaran.firebasestorage.app', messagingSenderId: '497833559757', appId: '1:497833559757:web:01c2de15cd5f56dbb18b84' };
 export const ROOT = 'artifacts/k3-kebakaran-app-v5/public/data';
@@ -57,9 +59,54 @@ export function wajib(p, j) { const s = syaratOn(j), w = ['ktp', 'foto', 'ijazah
 export const DATA_WAJIB = [['nik', 'NIK'], ['nama', 'nama peserta'], ['tempat', 'tempat lahir'], ['tgl', 'tanggal lahir'], ['pt', 'nama perusahaan'], ['alamat', 'alamat perusahaan']];
 export const nikOk = v => /^\d{16}$/.test(String(v || ''));
 export function tglOk(t) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(t || '')); if (!m) return false; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 && +m[3] >= 1900 && d < new Date(); }
-export function kurangData(p) { return DATA_WAJIB.filter(([k]) => k === 'nik' ? !nikOk(p.nik) : k === 'tgl' ? !tglOk(p.tgl) : !String(p[k] || '').trim()).map(x => x[1]); }
+/* ---------- nama kegiatan & kelas (sama dengan Input Kegiatan Daftar Hadir, marketing/kegiatan.js) ----------
+   Jadwal: jenis (damkar|angkat|b3|ptp|pubt|kesehatan|ketinggian|listrik|konstruksi|lain), kelasDamkar, prog[] (program yang dipilih koordinator).
+   Peserta: kelas = label kelas seperti peserta Daftar Hadir ("Forklift Kelas 2", "Operator Motor Diesel", "Petugas Kimia"); alat/kls untuk PAPA. */
+export const ALAT_KLS = Object.fromEntries(ALAT_GRUP.flatMap(g => g[1]).filter(x => x[1].length).map(x => [x[0], x[1]]));
+export const ALAT_SEMUA = ALAT_GRUP.flatMap(g => g[1]).map(x => x[0]);
+export const alatLabel = (k, kls) => kls ? `${k} Kelas ${kls}` : k;
+const angkatLabel = k => { const u = String(k).toUpperCase(); return /^(AHLI|TEKNISI|TRAINER|SUPERVISI)\b/.test(u) ? u : /RIGGER/.test(u) ? 'JURU IKAT ' + u : 'OPERATOR ' + u; };
+export function judulJadwal(j) {
+  const t = j.jenis || '';
+  if (t === 'damkar') return j.kelasDamkar ? `${J_DAMKAR} (KELAS ${j.kelasDamkar})` : J_DAMKAR;
+  if (t === 'angkat') return J_ANGKAT;
+  if (PROG_BID[t]) { const ps = t === 'ptp' ? [] : (j.prog || []); return ps.length ? `${PROG_BID[t].j} (${ps.map(x => String(x).toUpperCase()).join(' / ')})` : PROG_BID[t].j; }
+  return String(j.nama || '').trim().toUpperCase();
+}
+/** pilihan kelas per peserta: {mode:'alat'} PAPA, {mode:'prog', grup|list} PTP / bidang dengan >1 program; null bila tidak perlu (Damkar, 1 program, Lainnya) */
+export function pilihanKelas(j) {
+  const t = j && j.jenis;
+  if (t === 'angkat') return { mode: 'alat' };
+  if (t === 'ptp') return { mode: 'prog', grup: PROG_BID.ptp.grup || [['Program', PROG_BID.ptp.prog]] };
+  if (PROG_BID[t] && (j.prog || []).length > 1) return { mode: 'prog', list: j.prog };
+  return null;
+}
+/** label kelas peserta (yang dipakai Daftar Hadir); program tunggal otomatis */
+export function kelasPeserta(p, j) {
+  const t = j && j.jenis;
+  if (t === 'angkat') return p.alat ? alatLabel(p.alat, ALAT_KLS[p.alat] ? p.kls : '') : '';
+  if (PROG_BID[t]) { if (t !== 'ptp' && (j.prog || []).length === 1) return j.prog[0]; return p.kelas || ''; }
+  if (t === 'damkar') return j.kelasDamkar ? 'Kelas ' + j.kelasDamkar : '';
+  return '';
+}
+export const judulKelas = (p, j) => { const t = j && j.jenis, k = kelasPeserta(p, j); if (!k) return ''; if (t === 'angkat') return `${J_ANGKAT} (${angkatLabel(k)})`; if (PROG_BID[t]) return `${PROG_BID[t].j} (${k.toUpperCase()})`; return k; };
+export function kurangData(p, j) {
+  const out = DATA_WAJIB.filter(([k]) => k === 'nik' ? !nikOk(p.nik) : k === 'tgl' ? !tglOk(p.tgl) : !String(p[k] || '').trim()).map(x => x[1]);
+  const pk = pilihanKelas(j);
+  if (pk && pk.mode === 'alat' && (!p.alat || (ALAT_KLS[p.alat] && !(ALAT_KLS[p.alat] || []).includes(p.kls)))) out.unshift(p.alat ? 'kelas alat' : 'jenis alat');
+  if (pk && pk.mode === 'prog' && !p.kelas) out.unshift('program');
+  return out;
+}
+/** isi satu kolom formulir peserta (NIK angka saja, tanggal HH/BB/TTTT, alat/kelas/program apa adanya, lainnya huruf besar) */
+export function isiKolom(p, f, v) {
+  if (f === 'nik') p.nik = String(v).replace(/\D/g, '').slice(0, 16);
+  else if (f === 'tgl') { const d = String(v).replace(/\D/g, '').slice(0, 8); p.tgl = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/'); }
+  else if (f === 'alat') { p.alat = v; if (!(ALAT_KLS[v] || []).includes(p.kls)) p.kls = ''; }
+  else if (f === 'kls' || f === 'kelas') p[f] = v;
+  else p[f] = String(v).toUpperCase();
+}
 export function kurangBerkas(p, j) { const b = (p && p.berkas) || {}; return wajib(p, j).filter(k => !(b[k] && b[k].id)); }
-export const lengkap = (p, j) => !kurangData(p).length && !kurangBerkas(p, j).length;
+export const lengkap = (p, j) => !kurangData(p, j).length && !kurangBerkas(p, j).length;
 export const labelBerkas = (k, p) => (k === 'ijazah' && p && p.ijazah === 'kopi' ? BERKAS.ijazahKopi : BERKAS[k])[0];
 export const pesertaList = l => Object.entries((l && l.peserta) || {}).map(([id, p]) => ({ id, ...p })).sort((a, b) => (a.t0 || 0) - (b.t0 || 0) || String(a.nama).localeCompare(String(b.nama)));
 /** ringkasan tanpa NIK untuk mk_ringkas/{jid}/{kode} */
@@ -100,7 +147,7 @@ export const hp62 = h => { let d = String(h || '').replace(/\D/g, ''); if (d.sta
 export const waUrl = (teks, hp) => `https://wa.me/${hp62(hp)}?text=${encodeURIComponent(teks)}`;
 export const linkClient = k => `${location.origin}/marketing/isi/?k=${encodeURIComponent(k)}`;
 export function pesanLink(l) { const j = l.jadwal || {}; return `Yth. ${l.pt}, mohon isi data peserta ${j.nama}, ${rentang(j.mulai, j.selesai)}, lewat link berikut. Tidak perlu login. Link bisa diisi sampai ${batasTxt(l.tutup, j.zona)}.\n${linkClient(l.key)}\n${l.mkNama || ''}, LPMI`; }
-export function pesanKurang(l, p) { const j = l.jadwal || {}, kb = kurangBerkas(p, j).map(k => labelBerkas(k, p)), kd = kurangData(p); return `Yth. ${l.pt}, data peserta ${p.nama || ''} untuk ${j.nama} (${rentang(j.mulai, j.selesai)}) masih kurang: ${kd.concat(kb).join(', ')}. Mohon dilengkapi lewat link berikut sebelum ${batasTxt(l.tutup, j.zona)}.\n${linkClient(l.key)}\n${l.mkNama || ''}, LPMI`; }
+export function pesanKurang(l, p) { const j = l.jadwal || {}, kb = kurangBerkas(p, j).map(k => labelBerkas(k, p)), kd = kurangData(p, j); return `Yth. ${l.pt}, data peserta ${p.nama || ''} untuk ${j.nama} (${rentang(j.mulai, j.selesai)}) masih kurang: ${kd.concat(kb).join(', ')}. Mohon dilengkapi lewat link berikut sebelum ${batasTxt(l.tutup, j.zona)}.\n${linkClient(l.key)}\n${l.mkNama || ''}, LPMI`; }
 
 /* ---------- Excel (.xlsx tanpa pustaka; semua sel teks agar NIK tidak berubah) ---------- */
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -134,8 +181,8 @@ export function xlsx(judul, rows) {
 }
 export function unduh(blob, nama) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 export function barisPeserta(links, nik) {
-  const rows = [['No', 'Nama Peserta', ...(nik ? ['NIK'] : []), 'Tempat Lahir', 'Tanggal Lahir', 'Perusahaan', 'Alamat Perusahaan', 'Ijazah', 'Marketing', 'Status', 'Kekurangan']]; let no = 0;
-  links.forEach(l => pesertaList(l).forEach(p => { const kb = kurangBerkas(p, l.jadwal).map(k => labelBerkas(k, p)), kd = kurangData(p); rows.push([++no, p.nama || '', ...(nik ? [p.nik || ''] : []), p.tempat || '', p.tgl || '', p.pt || l.pt || '', p.alamat || '', p.ijazah === 'kopi' ? 'Fotokopi legalisir' : 'Asli', l.mkNama || '', kd.length || kb.length ? 'Belum lengkap' : 'Lengkap', kd.concat(kb).join(', ')]); }));
+  const rows = [['No', 'Nama Peserta', ...(nik ? ['NIK'] : []), 'Kegiatan (jenis alat / program)', 'Tempat Lahir', 'Tanggal Lahir', 'Perusahaan', 'Alamat Perusahaan', 'Ijazah', 'Marketing', 'Status', 'Kekurangan']]; let no = 0;
+  links.forEach(l => pesertaList(l).forEach(p => { const kb = kurangBerkas(p, l.jadwal).map(k => labelBerkas(k, p)), kd = kurangData(p, l.jadwal); rows.push([++no, p.nama || '', ...(nik ? [p.nik || ''] : []), judulKelas(p, l.jadwal) || judulJadwal(l.jadwal || {}), p.tempat || '', p.tgl || '', p.pt || l.pt || '', p.alamat || '', p.ijazah === 'kopi' ? 'Fotokopi legalisir' : 'Asli', l.mkNama || '', kd.length || kb.length ? 'Belum lengkap' : 'Lengkap', kd.concat(kb).join(', ')]); }));
   return rows;
 }
 
@@ -143,12 +190,17 @@ export function barisPeserta(links, nik) {
 export const besar = v => String(v || '').toUpperCase();
 export function formHtml(p, o) {
   const n = String(p.nik || '').length, ruas = [0, 1, 2, 3].map(g => `<div class="ruas">${[0, 1, 2, 3].map(r => `<i${g * 4 + r < n ? ' class="on"' : ''}></i>`).join('')}</div>`).join('');
-  const kd = kurangData(p), salahTgl = String(p.tgl || '').length === 10 && !tglOk(p.tgl);
+  const kd = kurangData(p, o.jadwal), salahTgl = String(p.tgl || '').length === 10 && !tglOk(p.tgl), pk = pilihanKelas(o.jadwal);
+  const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
+  const kelasBox = !pk ? '' : pk.mode === 'alat'
+    ? `<div class="g2"><div class="fl"><label for="f-alat" class="lb">Jenis alat</label><select id="f-alat" data-f="alat" class="in">${opt('', '— Pilih alat —', !p.alat)}${ALAT_GRUP.map(([g, xs]) => `<optgroup label="${esc(g)}">${xs.map(([n]) => opt(n, n, p.alat === n)).join('')}</optgroup>`).join('')}</select></div>
+      <div class="fl"><label for="f-kls" class="lb">Kelas</label>${ALAT_KLS[p.alat] ? `<select id="f-kls" data-f="kls" class="in">${opt('', '— Pilih kelas —', !p.kls)}${ALAT_KLS[p.alat].map(k => opt(k, 'Kelas ' + k, p.kls === k)).join('')}</select>` : `<input id="f-kls" class="in" value="${p.alat ? 'Non Kelas' : ''}" readonly aria-readonly="true" placeholder="Pilih alat dulu">`}</div></div>`
+    : `<div class="fl"><label for="f-kelas" class="lb">Program</label><select id="f-kelas" data-f="kelas" class="in">${opt('', '— Pilih program —', !p.kelas)}${pk.grup ? pk.grup.map(([g, xs]) => `<optgroup label="${esc(g)}">${xs.map(n => opt(n, n, p.kelas === n)).join('')}</optgroup>`).join('') : pk.list.map(n => opt(n, n, p.kelas === n)).join('')}</select></div>`;
   return `<div class="nikbox"><label for="f-nik" class="lb">NIK</label>
     <input id="f-nik" data-f="nik" type="text" inputmode="numeric" autocomplete="off" aria-describedby="nik-ket" placeholder="16 ANGKA SESUAI KTP" value="${esc(p.nik)}" class="nik${n === 16 ? ' ok' : ''}">
     <div class="ruasan" aria-hidden="true">${ruas}</div>
     <span id="nik-ket" aria-live="polite" class="ket${n === 16 ? ' ok' : ''}">${n === 16 ? 'NIK sudah 16 angka' : `${n} dari 16 angka, kurang ${16 - n}`}</span>${o.nikDobel ? `<span class="err" role="alert">${esc(o.nikDobel)}</span>` : ''}</div>
-  <div class="fbody">
+  <div class="fbody">${kelasBox}
     <div class="fl"><label for="f-nama" class="lb">Nama peserta</label><input id="f-nama" data-f="nama" class="in up" autocapitalize="characters" autocomplete="off" placeholder="SESUAI KTP" value="${esc(p.nama)}"></div>
     <div class="g2"><div class="fl"><label for="f-tempat" class="lb">Tempat lahir</label><input id="f-tempat" data-f="tempat" class="in up" autocapitalize="characters" autocomplete="off" placeholder="KOTA" value="${esc(p.tempat)}"></div>
       <div class="fl"><label for="f-tgl" class="lb">Tanggal lahir</label><input id="f-tgl" data-f="tgl" class="in${salahTgl ? ' bad' : ''}" inputmode="numeric" autocomplete="off" placeholder="HH/BB/TTTT" value="${esc(p.tgl)}"></div></div>

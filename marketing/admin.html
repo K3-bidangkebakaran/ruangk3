@@ -80,7 +80,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import { getAuth, signInAnonymously, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-import { getDatabase, ref, set, update, onValue } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
+import { getDatabase, ref, set, update, remove, onValue } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
 
 const cfg = { apiKey: 'AIzaSyA2ow2lR4Z3lX7zBcZC5Xg3eWlDm7KNAAg', authDomain: 'portal-k3-bidang-kebakaran.firebaseapp.com', databaseURL: 'https://portal-k3-bidang-kebakaran-default-rtdb.asia-southeast1.firebasedatabase.app', projectId: 'portal-k3-bidang-kebakaran', storageBucket: 'portal-k3-bidang-kebakaran.firebasestorage.app', messagingSenderId: '497833559757', appId: '1:497833559757:web:01c2de15cd5f56dbb18b84' };
 const ROOT = 'artifacts/k3-kebakaran-app-v5/public/data';
@@ -127,7 +127,7 @@ function view() {
   const n = k => semua.filter(p => p.peran === k).length, aktif = semua.filter(p => p.aktif !== false).length;
   const list = ST.f ? semua.filter(p => p.peran === ST.f) : semua;
   const rows = list.map(p => `<tr><td><b>${esc(p.nama)}</b></td><td><select data-peran="${p.uid}" aria-label="Peran ${esc(p.nama)}">${Object.entries(PERAN).map(([k, l]) => `<option value="${k}"${p.peran === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td><td>${esc(p.user || '')}</td><td>${esc(p.hp || '–')}</td><td>${p.aktif === false ? '<span class="pill bad">Nonaktif</span>' : '<span class="pill ok">Aktif</span>'}</td><td>${esc(waktuFmt(p.dibuat))}</td>
-    <td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-a="reset" data-u="${p.uid}">Reset kata sandi</button><button class="btn sm ${p.aktif === false ? '' : 'bad'}" data-a="toggle" data-u="${p.uid}">${p.aktif === false ? 'Aktifkan' : 'Nonaktifkan'}</button></div></td></tr>`).join('');
+    <td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-a="reset" data-u="${p.uid}">Reset kata sandi</button><button class="btn sm ${p.aktif === false ? '' : 'bad'}" data-a="toggle" data-u="${p.uid}">${p.aktif === false ? 'Aktifkan' : 'Nonaktifkan'}</button><button class="btn sm bad" data-a="hapus" data-u="${p.uid}" aria-label="Hapus akun ${esc(p.nama)}">${ST.hapus === p.uid ? 'Yakin hapus?' : 'Hapus'}</button></div></td></tr>`).join('');
   const seg = [['', 'Semua', semua.length], ['koordinator', 'Koordinator', n('koordinator')], ['marketing', 'Marketing', n('marketing')]].map(([k, l, c]) => `<button type="button" data-f="${k}" aria-pressed="${ST.f === k}">${l} (${c})</button>`).join('');
   return `<div class="stack">
     <div class="note">Akun di sini hanya untuk masuk ke <b>aplikasi marketing</b>. <b>Koordinator marketing</b> membuat jadwal dan melihat semua peserta (termasuk NIK); <b>Marketing</b> hanya melihat client dan peserta miliknya. Client tidak perlu akun: mereka mengisi lewat link dari marketing.<br>Aplikasi: <a href="/marketing/" target="_blank" rel="noopener"><b>ruangk3.com/marketing</b></a> (bisa dipasang di HP lewat Chrome → Instal aplikasi). Penyimpanan berkas Google Drive diatur koordinator di menu Pengaturan aplikasi.</div>
@@ -145,13 +145,18 @@ function view() {
       <div class="row"><button class="btn pri" type="submit" id="aBtn">Buat akun</button></div></form>
     <div class="card stack"><div class="row between"><h3>Akun marketing &amp; koordinator</h3><div class="seg" role="group" aria-label="Saring peran">${seg}</div></div>
       ${list.length ? `<div class="tw"><table class="t" style="min-width:760px"><thead><tr><th>Nama</th><th>Peran</th><th>Masuk dengan</th><th>HP</th><th>Status</th><th>Dibuat</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${semua.length ? 'Tidak ada akun dengan peran ini.' : 'Belum ada akun. Isi formulir di atas untuk membuat akun pertama.'}</div>`}
-      <small>Akun yang dinonaktifkan tidak bisa masuk dan tidak bisa mengirim data.</small></div></div>`;
+      <small>Akun yang dinonaktifkan tidak bisa masuk dan tidak bisa mengirim data. <b>Hapus</b> (ketuk 2 kali) membuang akun dari daftar: ia tidak bisa masuk lagi, data client & peserta yang sudah dibuatnya tetap ada. Email/username akun yang dihapus tidak bisa dipakai untuk akun baru (pakai email/username lain).</small></div></div>`;
 }
 
 function setMsg(m) { ST.msg = m; render(true); setTimeout(() => { if (ST.msg === m) { ST.msg = ''; render(); } }, 6000); }
 document.addEventListener('click', async e => {
   const f = e.target.closest('[data-f]'); if (f) { ST.f = f.dataset.f; render(); return; }
   const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, p = AK[b.dataset.u]; if (!p) return;
+  if (a === 'hapus') { // ketuk 2x: hapus dari daftar akun (akun tidak bisa masuk lagi; data client & peserta yang sudah dibuatnya tetap ada)
+    if (ST.hapus !== b.dataset.u) { ST.hapus = b.dataset.u; render(); setTimeout(() => { if (ST.hapus === b.dataset.u) { ST.hapus = ''; render(); } }, 4000); return; }
+    ST.hapus = ''; try { await withTimeout(remove(P(`${NODE}/${b.dataset.u}`))); setMsg(`Akun ${p.nama} dihapus. Ia tidak bisa masuk aplikasi marketing lagi; data client & peserta yang sudah dibuatnya tetap tersimpan.`); } catch (er) { setMsg('Gagal menghapus: ' + er.message); }
+    return;
+  }
   if (a === 'toggle') { try { await withTimeout(update(P(`${NODE}/${b.dataset.u}`), { aktif: p.aktif === false })); } catch (er) { setMsg('Gagal: ' + er.message); } }
   else if (a === 'reset') {
     if (!/@/.test(p.user || '') || new RegExp('@' + DOMAIN.replace(/\./g, '\\.') + '$').test(p.user)) { setMsg('Akun ini tanpa email asli, jadi kata sandi tidak bisa direset lewat email. Buat akun baru dengan email asli bila perlu.'); return; }
