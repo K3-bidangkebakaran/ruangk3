@@ -793,6 +793,36 @@
             .tb-rocket-fly, .tb-rocket-flame, .tb-rocket-ring, .tb-rocket-spark, .tb-rocket-trail,
             .tb-rocket-glow, .tb-flag-wave, .tb-confetti{ animation:none !important; }
         }
+        /* KPI PIC (menu admin, kelas kp-*; tanpa kelas Tailwind baru) */
+        .kp{font-family:"IBM Plex Sans",system-ui,sans-serif;color:#0f172a}
+        .kp-top{background:#0f172a;color:#fff;border-radius:12px;padding:20px 22px}
+        .kp-top h2{margin:0;font-size:clamp(22px,2.6vw,32px);line-height:1.1;font-weight:700}
+        .kp-top p{margin:6px 0 0;color:#cbd5e1;max-width:75ch}
+        .kp-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:14px}
+        .kp-bar label,.kp-hs{font-size:13px;color:#94a3b8}
+        .kp-bar select{min-height:42px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#fff;padding:0 10px;font-size:15px}
+        .kp-rp{display:inline-flex;align-items:center;gap:6px;min-height:42px;border-radius:8px;border:1px solid #334155;background:#1e293b;padding:0 10px;color:#fff}
+        .kp-rp input{width:120px;border:0;background:transparent;color:#fff;font-size:16px;outline:0}
+        .kp-rp:focus-within,.kp-bar select:focus-visible{outline:2px solid #22c55e;outline-offset:2px}
+        .kp-st{margin:12px 2px;color:#64748b;font-size:14px}.kp-st:empty{display:none}
+        .kp-kartu{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:14px}
+        .kp-k{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px}
+        .kp-k span{display:block;font-size:13px;color:#64748b}.kp-k small{font-size:12.5px;color:#64748b}
+        .kp-k b{display:block;font-size:clamp(20px,2vw,26px);line-height:1.2;font-weight:700;white-space:nowrap;margin-top:2px}
+        .kp-k.hi{background:#16a34a;border-color:#16a34a;color:#fff}.kp-k.hi span,.kp-k.hi small{color:#dcfce7}.kp-k.lo b{color:#b91c1c}
+        .kp h3{font-size:17px;font-weight:700;margin:22px 0 2px}.kp-sub{margin:0 0 10px;color:#64748b;font-size:13.5px}
+        .kp-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow-x:auto}
+        .kp-card table{width:100%;border-collapse:collapse;font-size:13.5px}
+        .kp-card th{text-align:left;font-weight:600;font-size:12.5px;color:#64748b;padding:9px 12px;border-bottom:1px solid #e2e8f0;white-space:nowrap}
+        .kp-card td{padding:9px 12px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+        .kp-n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.kp-nw{white-space:nowrap}
+        .kp-nm{min-width:220px}.kp-nm b{display:block;font-weight:600}.kp-nm small{color:#64748b;font-size:12px}
+        .kp-pr{cursor:pointer}.kp-pr:hover{background:#f8fafc}.kp-pr.on{background:#f0fdf4}.kp-pr:focus-visible{outline:2px solid #22c55e;outline-offset:-2px}
+        .kp-pl{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+        .kp-pl.ok{background:#dcfce7;color:#15803d}.kp-pl.wr{background:#fef3c7;color:#b45309}.kp-pl.bd{background:#fee2e2;color:#b91c1c}.kp-pl.bl{background:#dbeafe;color:#1d4ed8}
+        .kp-pg{display:flex;align-items:center;gap:8px;min-width:120px}.kp-pg i{flex:1;height:8px;border-radius:4px;background:#e2e8f0;overflow:hidden;display:block}
+        .kp-pg i em{display:block;height:100%;background:#16a34a}.kp-pg i em.mid{background:#d97706}.kp-pg i em.low{background:#dc2626}.kp-pg span{font-size:12.5px;width:36px;text-align:right}
+        .kp-mut{color:#94a3b8;font-size:12.5px}.kp-kosong{text-align:center;color:#94a3b8;padding:18px!important}
     </style>
     <!-- Tailwind CSS: sekarang file CSS statis hasil build (tailwind.css, Tailwind v3.4.17, config
          warna navy/safety/brand & font sama persis seperti sebelumnya) -- BUKAN lagi Play CDN
@@ -1728,6 +1758,7 @@
                 <button id="nav-btn-riksa-petugas" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-riksa-petugas"><span>Petugas Riksa Uji</span></button>
                 <div class="admin-utama-only text-[10px] font-bold text-slate-500 uppercase tracking-wider pt-6 pb-2 px-4">Daftar Hadir</div>
                 <button id="nav-btn-daftarhadir" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-daftarhadir"><span>Daftar Hadir &amp; Dokumentasi</span></button>
+                <button id="nav-btn-kpipic" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-kpipic"><span>KPI PIC</span></button>
                 <div class="admin-utama-only text-[10px] font-bold text-slate-500 uppercase tracking-wider pt-6 pb-2 px-4">Pengaturan</div>
                 <button id="nav-btn-pemeliharaan" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-pemeliharaan"><span>Mode Pemeliharaan</span></button>
             </nav>
@@ -2493,6 +2524,30 @@
                             </div>
                         </div>
                         <iframe id="dh-pic-frame" title="Admin Portal PIC" class="block w-full border-0 bg-white" style="height:calc(100vh - 17rem);min-height:560px" allow="fullscreen"></iframe>
+                    </div>
+                </div>
+
+                <!-- KPI PIC (Admin Utama & Admin LPMI): dihitung dari data menu Daftar Hadir (kpiRender) -->
+                <div id="admin-panel-kpipic" class="admin-panel hidden">
+                    <div class="kp">
+                        <div class="kp-top">
+                            <h2 id="kpi-judul">KPI PIC</h2>
+                            <p id="kpi-lead"></p>
+                            <div class="kp-bar">
+                                <label for="kpi-per">Periode</label><select id="kpi-per"></select>
+                                <label for="kpi-pic">PIC</label><select id="kpi-pic"><option value="">Semua PIC</option></select>
+                                <label for="kpi-honor">Honor PIC per kegiatan</label><span class="kp-rp"><span>Rp</span><input id="kpi-honor" type="number" inputmode="numeric" min="0" step="10000" value="200000"></span><span id="kpi-honor-st" class="kp-hs"></span>
+                            </div>
+                            <p class="kp-hs">Batas laporan 2 hari setelah hari terakhir kegiatan · target tepat waktu 100%. Laporan dianggap selesai saat PIC menekan ✔ Selesai di APK (hanya bisa bila laporan 100%) atau admin menandai Selesai.</p>
+                        </div>
+                        <p id="kpi-st" class="kp-st" role="status"></p>
+                        <div id="kpi-isi" hidden>
+                            <div id="kpi-kartu" class="kp-kartu"></div>
+                            <h3>Kinerja per PIC</h3><p class="kp-sub">Pilih nama di filter PIC atau ketuk satu baris untuk melihat kegiatan dan angka PIC itu saja.</p>
+                            <div class="kp-card"><table><thead><tr><th>PIC</th><th>Kegiatan</th><th>Laporan selesai</th><th>Tepat waktu</th><th>Terlambat / lewat batas</th><th>% tepat waktu</th><th>Rata-rata lama lapor</th><th>Evaluasi</th><th>Honor PIC siap dibayar</th><th>Honor PIC menunggu laporan</th></tr></thead><tbody id="kpi-tpic"></tbody></table></div>
+                            <h3 id="kpi-hkeg">Kegiatan PIC</h3><p class="kp-sub">Persentase laporan sama dengan Kelengkapan laporan di Rekap Kegiatan.</p>
+                            <div class="kp-card"><table><thead><tr><th>Kegiatan</th><th>PIC</th><th>Tanggal kegiatan</th><th>Laporan</th><th>Batas laporan</th><th>Laporan 100% selesai</th><th>Lama lapor</th><th>Status laporan</th><th>Honor PIC</th></tr></thead><tbody id="kpi-tkeg"></tbody></table></div>
+                        </div>
                     </div>
                 </div>
 
@@ -4660,7 +4715,7 @@
             
             document.querySelectorAll('.admin-utama-only').forEach(el => {
                 if (isUtama) { el.classList.remove('hidden'); } 
-                else if (isLpmi) { if (el.id === 'nav-btn-daftarhadir' || el.id === 'admin-panel-daftarhadir') el.classList.remove('hidden'); else el.classList.add('hidden'); }
+                else if (isLpmi) { if (['nav-btn-daftarhadir', 'admin-panel-daftarhadir', 'nav-btn-kpipic'].includes(el.id)) el.classList.remove('hidden'); else el.classList.add('hidden'); }
                 else if (isBidang && el.classList.contains('bidang-access')) { el.classList.remove('hidden'); } 
                 else if (isEldi && el.classList.contains('eldi-access')) { el.classList.remove('hidden'); } 
                 else if (isViewer && el.closest('#admin-panel-pendapatan')) { el.classList.remove('hidden'); } 
@@ -4720,7 +4775,7 @@
             }
 
             if (isLpmi) { // Admin LPMI: hanya menu Daftar Hadir & Dokumentasi (seluruh tab: Rekap, Input Kegiatan, Portal PIC)
-                document.querySelectorAll('.admin-nav-btn').forEach(b => { if (b.id !== 'nav-btn-daftarhadir' && !b.classList.contains('hidden')) { b.classList.add('hidden'); b.setAttribute('data-lpmi-hid', '1'); } });
+                document.querySelectorAll('.admin-nav-btn').forEach(b => { if (b.id !== 'nav-btn-daftarhadir' && b.id !== 'nav-btn-kpipic' && !b.classList.contains('hidden')) { b.classList.add('hidden'); b.setAttribute('data-lpmi-hid', '1'); } });
                 document.querySelectorAll('.admin-panel').forEach(pn => { if (pn.id !== 'admin-panel-daftarhadir') pn.classList.add('hidden'); });
             }
             document.getElementById('admin-name-display').innerText = currentUser.nama;
@@ -10074,6 +10129,94 @@
             }).join('');
         };
 
+        /* ---------- KPI PIC (menu "KPI PIC", Admin Utama & Admin LPMI): dihitung dari data menu Daftar Hadir yang sudah dimuat ----------
+           Kegiatan = dhEvents (Drive), PIC & tanda Selesai = dh_hasil/{kid}/{uid} (picNama, selesai, selT) + dh_adm (Selesai paksa), Laporan % = dhLapRes (sama dengan Kelengkapan laporan).
+           Laporan 100% selesai = waktu tanda Selesai terbaru (tombol Selesai di APK hanya aktif bila laporan 100%). Batas = hari terakhir kegiatan + KPI_BATAS hari.
+           Honor PIC per kegiatan disimpan di pengaturan_kpi_pic {honor, t, by} (kecil; cukup aturan auth != null). */
+        const KPI_BATAS = 2, KPI_TARGET = 1, KPI_BINA = 0.8;
+        let kpiHonor = 200000, kpiPer = '', kpiPic = '', kpiHonorMuat = false;
+        const kpiIso = (t) => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+        const kpiTglD = (s) => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+        const kpiRp = (n) => 'Rp' + Math.round(n).toLocaleString('id-ID');
+        const kpiBln = (p) => { const [y, m] = p.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }); };
+        const kpiPanelBuka = () => { const p = document.getElementById('admin-panel-kpipic'); return !!p && !p.classList.contains('hidden'); };
+        function kpiData() {
+            const today = kpiIso(Date.now());
+            return dhEvents.filter(e => e && e.tanggal).map(e => {
+                const awal = String(e.tanggal).slice(0, 10), akhir = String(e.tanggal2 || e.tanggal).slice(0, 10);
+                const hs = Object.values((dhHasilAll && dhHasilAll[e.id]) || {}).filter(x => x && typeof x === 'object');
+                const sel = dhHasilAll ? dhSelesai(e.id) : false;
+                let pic = '', selT = 0;
+                const tanda = hs.filter(x => x.selesai && +x.selT).sort((a, b) => +b.selT - +a.selT);
+                if (tanda.length) { pic = tanda[0].picNama || tanda[0].ttdPicNama || ''; selT = +tanda[0].selT; }
+                const a = dhAdm[e.id]; if (sel && a && a.fin && +a.t > selT) selT = +a.t; // Selesai paksa admin lebih baru
+                if (!pic) { const aktif = hs.map(x => ({ n: x.picNama || x.ttdPicNama || '', c: (Array.isArray(x.log) ? x.log.length : Object.keys(x.log || {}).length), u: +x.upd || 0 })).filter(x => x.n).sort((p, q) => q.c - p.c || q.u - p.u); pic = aktif.length ? aktif[0].n : ''; }
+                const bt = kpiTglD(akhir); bt.setDate(bt.getDate() + KPI_BATAS); const batas = kpiIso(bt);
+                const tglSel = sel && selT ? kpiIso(selT) : '';
+                const lama = tglSel ? Math.max(0, Math.round((kpiTglD(tglSel) - kpiTglD(akhir)) / 864e5)) : null;
+                const st = sel ? (tglSel && tglSel > batas ? 'Terlambat' : 'Tepat waktu') : (today > batas ? 'Lewat batas' : 'Menunggu');
+                const pct = dhLapRes[e.id] ? Math.round(dhLapRes[e.id].pct) : (sel ? 100 : null);
+                return { id: e.id, n: e.kegiatan || '(tanpa nama)', tempat: e.tempat || '', awal, akhir, batas, tglSel, lama, st, sel, pct, pic: pic || 'Belum ada PIC' };
+            });
+        }
+        const KPI_PILL = { 'Tepat waktu': 'ok', 'Terlambat': 'wr', 'Lewat batas': 'bd', 'Menunggu': 'bl', 'Memenuhi target': 'ok', 'Perlu perhatian': 'wr', 'Perlu pembinaan': 'bd', 'Belum ada data': 'bl' };
+        function kpiRender() {
+            if (!kpiPanelBuka()) return;
+            const box = document.getElementById('kpi-isi'), st = document.getElementById('kpi-st'); if (!box) return;
+            if (!dhEvents.length) { box.hidden = true; st.textContent = dhLoading ? 'Memuat kegiatan dari Google Drive…' : (dhCfg() ? 'Belum ada kegiatan.' : 'Drive belum dihubungkan. Buka menu Daftar Hadir & Dokumentasi untuk menghubungkan.'); return; }
+            const D = kpiData(), bulanAda = [...new Set(D.map(k => k.akhir.slice(0, 7)))].sort().reverse(), kini = kpiIso(Date.now()).slice(0, 7);
+            if (!kpiPer || !bulanAda.includes(kpiPer)) kpiPer = bulanAda.includes(kini) ? kini : (bulanAda[0] || kini);
+            const L = D.filter(k => k.akhir.slice(0, 7) === kpiPer), pics = [...new Set(L.map(k => k.pic))].sort((a, b) => a.localeCompare(b));
+            if (kpiPic && !pics.includes(kpiPic)) kpiPic = '';
+            const V = kpiPic ? L.filter(k => k.pic === kpiPic) : L;
+            const sp = document.getElementById('kpi-per'); sp.innerHTML = bulanAda.map(p => `<option value="${p}"${p === kpiPer ? ' selected' : ''}>${dhEsc(kpiBln(p))}</option>`).join('');
+            const fp = document.getElementById('kpi-pic'); fp.innerHTML = '<option value="">Semua PIC</option>' + pics.map(p => `<option value="${dhEsc(p)}"${p === kpiPic ? ' selected' : ''}>${dhEsc(p)}</option>`).join('');
+            const hi = document.getElementById('kpi-honor'); if (hi && document.activeElement !== hi) hi.value = kpiHonor;
+            const tw = V.filter(k => k.st === 'Tepat waktu').length, tl = V.filter(k => k.st === 'Terlambat' || k.st === 'Lewat batas').length, sl = V.filter(k => k.sel), pct = tw + tl ? tw / (tw + tl) : null;
+            const lm = sl.filter(k => k.lama != null), lmR = lm.length ? lm.reduce((s, k) => s + k.lama, 0) / lm.length : null;
+            st.textContent = dhHasilAll ? '' : 'Memuat hasil APK PIC…';
+            box.hidden = false;
+            document.getElementById('kpi-judul').textContent = (pct == null ? 'Belum ada laporan yang lewat batas' : Math.round(pct * 100) + '% laporan ' + (kpiPic || 'PIC') + ' tepat waktu') + ' di ' + kpiBln(kpiPer);
+            document.getElementById('kpi-lead').textContent = `${sl.length} dari ${V.length} kegiatan sudah selesai dilaporkan; ${tl} terlambat atau lewat batas. Target: laporan 100% paling lambat ${KPI_BATAS} hari setelah hari terakhir kegiatan.`;
+            document.getElementById('kpi-kartu').innerHTML = [
+                ['% tepat waktu', pct == null ? '–' : Math.round(pct * 100) + '%', 'target 100%', 'hi'],
+                ['Kegiatan', V.length, 'berakhir di ' + kpiBln(kpiPer), ''],
+                ['Laporan selesai', sl.length, (V.length - sl.length) + ' belum selesai', ''],
+                ['Terlambat / lewat batas', tl, 'dari ' + (tw + tl) + ' yang lewat tenggat', tl ? 'lo' : ''],
+                ['Rata-rata lama lapor', lmR == null ? '–' : lmR.toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' hari', 'dari hari terakhir kegiatan', ''],
+                ['Honor PIC siap dibayar', kpiRp(sl.length * kpiHonor), kpiRp((V.length - sl.length) * kpiHonor) + ' menunggu laporan · ' + kpiRp(kpiHonor) + ' / kegiatan', '']
+            ].map(([l, v, s, c]) => `<div class="kp-k ${c}"><span>${dhEsc(l)}</span><b>${dhEsc(v)}</b><small>${dhEsc(s)}</small></div>`).join('');
+            document.getElementById('kpi-tpic').innerHTML = pics.map(p => {
+                const ks = L.filter(k => k.pic === p), s = ks.filter(k => k.sel), a = ks.filter(k => k.st === 'Tepat waktu').length, b = ks.filter(k => k.st === 'Terlambat' || k.st === 'Lewat batas').length, r = a + b ? a / (a + b) : null, l = s.filter(k => k.lama != null), lr = l.length ? l.reduce((x, k) => x + k.lama, 0) / l.length : null;
+                const ev = r == null ? 'Belum ada data' : r >= KPI_TARGET ? 'Memenuhi target' : r >= KPI_BINA ? 'Perlu perhatian' : 'Perlu pembinaan';
+                return `<tr class="kp-pr${kpiPic === p ? ' on' : ''}" tabindex="0" data-p="${dhEsc(p)}"><td class="kp-nw"><b>${dhEsc(p)}</b></td><td class="kp-n">${ks.length}</td><td class="kp-n">${s.length}</td><td class="kp-n">${a}</td><td class="kp-n">${b}</td><td class="kp-n">${r == null ? '–' : Math.round(r * 100) + '%'}</td><td class="kp-n">${lr == null ? '–' : lr.toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' hari'}</td><td><span class="kp-pl ${KPI_PILL[ev]}">${ev}</span></td><td class="kp-n">${kpiRp(s.length * kpiHonor)}</td><td class="kp-n">${kpiRp((ks.length - s.length) * kpiHonor)}</td></tr>`;
+            }).join('') || '<tr><td colspan="10" class="kp-kosong">Belum ada kegiatan di periode ini.</td></tr>';
+            document.getElementById('kpi-hkeg').textContent = 'Kegiatan PIC' + (kpiPic ? ' · ' + kpiPic : '');
+            const tg = (s) => s ? dhTgl(s) : '–', bar = (p) => p == null ? '<span class="kp-mut">Belum dihitung</span>' : `<div class="kp-pg"><i><em class="${p >= 100 ? '' : p >= 60 ? 'mid' : 'low'}" style="width:${Math.max(0, Math.min(100, p))}%"></em></i><span>${p}%</span></div>`;
+            document.getElementById('kpi-tkeg').innerHTML = V.slice().sort((a, b) => b.akhir.localeCompare(a.akhir)).map(k => `<tr><td class="kp-nm"><b>${dhEsc(k.n)}</b>${k.tempat ? `<small>${dhEsc(k.tempat)}</small>` : ''}</td><td class="kp-nw">${dhEsc(k.pic)}</td><td class="kp-n">${tg(k.awal)}${k.akhir !== k.awal ? ' – ' + tg(k.akhir) : ''}</td><td>${bar(k.pct)}</td><td class="kp-n">${tg(k.batas)}</td><td class="kp-n">${tg(k.tglSel)}</td><td class="kp-n">${k.lama == null ? '–' : k.lama + ' hari'}</td><td><span class="kp-pl ${KPI_PILL[k.st]}">${k.st}</span></td><td>${k.sel ? `<span class="kp-pl ok">Siap dibayar · ${kpiRp(kpiHonor)}</span>` : '<span class="kp-pl bl">Menunggu laporan</span>'}</td></tr>`).join('') || '<tr><td colspan="9" class="kp-kosong">Belum ada kegiatan.</td></tr>';
+        }
+        { const _dhRender = window.dhRender; window.dhRender = function() { const r = _dhRender.apply(this, arguments); try { kpiRender(); } catch (e) { console.error('kpiRender', e); } return r; }; }
+        async function kpiMuatHonor() {
+            if (kpiHonorMuat) return; kpiHonorMuat = true;
+            try { const s = await window.withTimeout(get(ref(db, dhBase() + '/pengaturan_kpi_pic')), 15000), v = s.val(); if (v && +v.honor >= 0) kpiHonor = +v.honor; } catch (e) { kpiHonorMuat = false; }
+            kpiRender();
+        }
+        let kpiHonorT = 0;
+        window.kpiBuka = function() { if (!dhIsAdmin()) return; kpiRender(); kpiMuatHonor(); window.dhBukaPanel(); window.dhMuatHasil && window.dhMuatHasil(); };
+        document.getElementById('kpi-per')?.addEventListener('change', (e) => { kpiPer = e.target.value; kpiPic = ''; kpiRender(); });
+        document.getElementById('kpi-pic')?.addEventListener('change', (e) => { kpiPic = e.target.value; kpiRender(); });
+        document.getElementById('kpi-honor')?.addEventListener('input', (e) => {
+            const v = Math.max(0, Math.round(+e.target.value || 0)); kpiHonor = v; kpiRender();
+            clearTimeout(kpiHonorT); const info = document.getElementById('kpi-honor-st');
+            kpiHonorT = setTimeout(async () => {
+                if (info) info.textContent = 'Menyimpan…';
+                try { await window.withTimeout(set(ref(db, dhBase() + '/pengaturan_kpi_pic'), { honor: v, t: Date.now(), by: (currentUser && currentUser.nama) || '' }), 15000); if (info) info.textContent = 'Tersimpan'; }
+                catch (er) { if (info) info.textContent = 'Gagal menyimpan, cek internet'; }
+            }, 900);
+        });
+        { const tp = document.getElementById('kpi-tpic'), pilih = (e) => { const r = e.target.closest('tr[data-p]'); if (!r) return; kpiPic = kpiPic === r.dataset.p ? '' : r.dataset.p; kpiRender(); };
+          tp?.addEventListener('click', pilih); tp?.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pilih(e); } }); }
+
         // Kegiatan diubah / dihapus oleh akun lain (mis. admin utama <-> Faros): daftar Rekap ikut diperbarui otomatis (sinyal Firebase dh_upd)
         let dhUpdOff = null, dhUpdT = 0;
         window.dhUpdMulai = function() {
@@ -10288,6 +10431,7 @@
 
         document.getElementById('admin-sidebar-nav')?.addEventListener('click', (e) => {
             if (e.target.closest('[data-target="admin-panel-daftarhadir"]')) window.dhBukaPanel();
+            if (e.target.closest('[data-target="admin-panel-kpipic"]')) window.kpiBuka();
         });
         document.getElementById('btn-dh-segarkan')?.addEventListener('click', () => window.dhMuat(true));
         /* Database Peserta: aplikasi Daftar Hadir (iframe #dh-frame, window.dhDatabase.keDrive) mengumpulkan peserta semua kegiatan lalu
