@@ -768,17 +768,19 @@
         .dhp-note{font-size:11.5px;color:#64748b}
         .dhp-load{padding:30px 10px;text-align:center;font-size:13px;color:#64748b}
         /* Daftar Hadir: judul + tab sebaris di kepala halaman; menu samping jadi laci (☰); Input Kegiatan memenuhi layar */
-        #view-admin.dh-full #btn-open-admin-sidebar{display:inline-flex!important}
         #view-admin.dh-full #dh-head-st{display:flex!important}
         #view-admin.dh-full main>header{padding-top:8px;padding-bottom:8px;flex-wrap:wrap;gap:8px}
         #dh-head-tabs [role=tab]{padding:6px 14px}
         .dh-chip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid #d9dde3;border-radius:4px;background:#fff;font-size:12.5px;font-weight:600;color:#3b424c;cursor:pointer;white-space:nowrap}
         .dh-chip i{width:8px;height:8px;border-radius:50%;display:inline-block;background:#9aa3af}
         .dh-chip.ok i{background:#2e9e5b}.dh-chip.up{border-color:#f0c99a;background:#fff6ea;color:#8a3d07}.dh-chip.up i{background:#e8892b}.dh-chip.bad{border-color:#f3b4b4;color:#a1262c}.dh-chip.bad i{background:#dc2626}
+        /* Menu samping panel admin: di layar lebar selalu terbuka; bisa disembunyikan (tombol « di kepala menu) dan dibuka lagi lewat ☰ (kelas sb-min, diingat rk3_sb_min) */
+        #btn-min-admin-sidebar{display:none}
+        @media (max-width:1439px){#view-admin.dh-full:not(.sb-min) main>header .text-right.hidden{display:none!important}} /* layar sedang + menu terbuka: nama admin disembunyikan supaya kepala halaman tetap satu baris (avatar tetap) */
         @media (min-width:768px){
-            #view-admin.dh-full #admin-sidebar{position:fixed!important;left:0;top:0;bottom:0;z-index:40}
-            #view-admin.dh-full #admin-sidebar.-translate-x-full{transform:translateX(-100%)!important}
-            #view-admin.dh-full #admin-sidebar-overlay:not(.hidden){display:block!important;z-index:39}
+            #btn-min-admin-sidebar{display:inline-flex}
+            #view-admin.sb-min #admin-sidebar{display:none!important}
+            #view-admin.sb-min #btn-open-admin-sidebar{display:inline-flex!important}
         }
         #view-admin.dh-app #admin-content-scroll{padding:0!important;overflow:hidden!important;display:flex;flex-direction:column}
         #view-admin.dh-app #admin-panel-daftarhadir{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -1740,7 +1742,7 @@
             </div>
         </div>
         <aside id="admin-sidebar" class="fixed md:relative w-64 h-full bg-navy-950 text-white flex flex-col shadow-2xl z-20 flex-shrink-0 -translate-x-full md:translate-x-0 transition-transform duration-300">
-            <div class="p-6 border-b border-slate-800 flex items-center justify-between"><h2 class="text-xl font-bold text-white flex items-center">Panel Admin</h2><button id="btn-close-admin-sidebar" class="md:hidden text-slate-400 p-1 bg-slate-800 rounded-md">✕</button></div>
+            <div class="p-6 border-b border-slate-800 flex items-center justify-between"><h2 class="text-xl font-bold text-white flex items-center">Panel Admin</h2><button id="btn-close-admin-sidebar" class="md:hidden text-slate-400 p-1 bg-slate-800 rounded-md">✕</button><button type="button" id="btn-min-admin-sidebar" title="Sembunyikan menu (buka lagi dengan ☰)" aria-label="Sembunyikan menu" class="items-center justify-center w-8 h-8 text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 rounded-md text-lg leading-none">«</button></div>
             <nav id="admin-sidebar-nav" class="flex-grow p-4 space-y-1.5 overflow-y-auto admin-scroll">
                 <button class="admin-nav-btn w-full flex items-center space-x-3 px-4 py-3 bg-safety-500 text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-home"><span>Kalender Kegiatan</span></button>
                 <button class="admin-nav-btn eldi-access w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium relative" data-target="admin-panel-verifikasi"><span>Verifikasi Ujian</span><span id="badge-verif" class="absolute right-3 top-3 bg-red-500 text-white text-[10px] font-bold px-1.5 rounded-full hidden">0</span></button>
@@ -5888,7 +5890,14 @@
             document.body.style.overflow = ''; 
         };
         
+        const sbMin = (v) => { const va = document.getElementById('view-admin'); if (!va) return; va.classList.toggle('sb-min', !!v); try { localStorage.setItem('rk3_sb_min', v ? '1' : '0'); } catch (e) {} };
+        try { if (localStorage.getItem('rk3_sb_min') === '1') document.getElementById('view-admin')?.classList.add('sb-min'); } catch (e) {}
+        document.getElementById('btn-min-admin-sidebar')?.addEventListener('click', () => sbMin(true));
         window.toggleSidebar = function() { 
+            if (window.innerWidth >= 768) { // layar lebar: ☰ membuka lagi menu yang disembunyikan; menu tidak pernah jadi laci
+                const va = document.getElementById('view-admin'); if (va && va.classList.contains('sb-min')) sbMin(false);
+                adminSidebar.classList.remove('-translate-x-full'); adminOverlay.classList.add('hidden'); return;
+            }
             adminSidebar.classList.toggle('-translate-x-full'); 
             adminOverlay.classList.toggle('hidden'); 
         };
@@ -10407,7 +10416,7 @@
             try { localStorage.setItem('rk3_dh_view', v); } catch (er) {}
             if (!pn || pn.classList.contains('hidden')) document.getElementById('nav-btn-daftarhadir')?.click(); // buka panel (dhBukaPanel memakai tampilan yang baru dipilih)
             else window.dhTampilView(v);
-            setTimeout(() => { window.dhTampilView(v); const sb = document.getElementById('admin-sidebar'), ov = document.getElementById('admin-sidebar-overlay'); sb?.classList.add('-translate-x-full'); ov?.classList.add('hidden'); }, 0);
+            setTimeout(() => { window.dhTampilView(v); if (window.innerWidth < 768) { const sb = document.getElementById('admin-sidebar'), ov = document.getElementById('admin-sidebar-overlay'); sb?.classList.add('-translate-x-full'); ov?.classList.add('hidden'); } }, 0);
         });
         /* Tata letak layar penuh Daftar Hadir: aktif selama panel Daftar Hadir tampil (dh-full); Input Kegiatan tanpa padding & iframe setinggi layar (dh-app). */
         let dhFullOn = false;
@@ -10417,14 +10426,12 @@
             if (on !== dhFullOn) { // masuk / keluar mode: menu samping ditutup (laci)
                 dhFullOn = on;
                 const sb = document.getElementById('admin-sidebar'), ov = document.getElementById('admin-sidebar-overlay');
-                if (on) { sb?.classList.add('-translate-x-full'); ov?.classList.add('hidden'); }
-                else if (ov && !ov.classList.contains('hidden') && window.innerWidth >= 768) { ov.classList.add('hidden'); sb?.classList.add('-translate-x-full'); }
+                if (window.innerWidth < 768) { sb?.classList.add('-translate-x-full'); ov?.classList.add('hidden'); } // HP: laci ditutup; layar lebar: menu tetap terbuka
             }
             va.classList.toggle('dh-full', on); va.classList.toggle('dh-app', !!app); va.classList.toggle('dh-picv', !!picv);
             try { dhSubTanda(); } catch (e) {}
         };
         try { const mo = new MutationObserver(dhLayout); ['view-admin', 'admin-panel-daftarhadir', 'dh-view-app', 'dh-view-pic'].forEach(id => { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] }); }); } catch (e) { }
-        document.getElementById('admin-sidebar-nav')?.addEventListener('click', () => { if (dhFullOn) setTimeout(() => { const sb = document.getElementById('admin-sidebar'), ov = document.getElementById('admin-sidebar-overlay'); if (window.innerWidth >= 768 && sb && !sb.classList.contains('-translate-x-full')) { sb.classList.add('-translate-x-full'); ov?.classList.add('hidden'); } }, 0); });
         dhLayout();
         // Status PIC / Drive dikirim aplikasi Daftar Hadir (iframe) -> tampil di kepala halaman; klik = tombol yang sama di aplikasi
         window.addEventListener('message', (ev) => {
