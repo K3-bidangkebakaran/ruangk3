@@ -838,7 +838,7 @@
         .tlk-cal .n{font-size:12px;color:#64748b;padding:0 4px}
         .tlk-cal .c.now .n{color:#fff;background:#dc2626;border-radius:999px;width:22px;text-align:center;padding:0}
         .tlk-cal .ev{display:block;width:100%;text-align:left;border:0;border-radius:4px;font-size:12px;line-height:1.3;padding:3px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-        .tlk-cal .ev small{display:block;font-size:11px;opacity:.85;overflow:hidden;text-overflow:ellipsis}
+        .tlk-cal .ev small{display:block;font-size:11px;opacity:.85;overflow:hidden;text-overflow:ellipsis}.tlk-cal .ev small.ins{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
         .tlk-gc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid #e2e8f0;font-size:14px}
         .tlk-gc input,.tlk-gc button{font:inherit;font-size:14px;min-height:38px;border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:0 10px;cursor:pointer}
         .tlk-gantt{min-width:980px}
@@ -855,7 +855,7 @@
         .tlk-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.tlk-act button{min-height:40px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;padding:0 14px;font-size:14px;cursor:pointer}.tlk-act .p{background:#1f4e8c;border-color:#1f4e8c;color:#fff}
         .tlk-note{margin:12px 2px 0;font-size:12.5px;color:#64748b}
         .tlk button:focus-visible,.tlk select:focus-visible,.tlk tr:focus-visible{outline:2px solid #22c55e;outline-offset:2px}
-        @media (max-width:640px){.tlk-cal .c{min-height:64px}.tlk-cal .ev small{display:none}.tlk-cal .ev{font-size:11px;padding:2px 4px}.tlk-t thead{display:none}.tlk-t tr{display:grid;padding:8px 0}.tlk-t td{border:0;padding:2px 12px}.tlk-t td::before{content:attr(data-l);display:block;font-size:11px;color:#94a3b8}.tlk-bar .tlk-new{margin-left:0}}
+        @media (max-width:640px){.tlk-cal .c{min-height:64px}.tlk-cal .ev small{display:none}.tlk-cal .ev small.ins{display:none}.tlk-cal .ev{font-size:11px;padding:2px 4px}.tlk-t thead{display:none}.tlk-t tr{display:grid;padding:8px 0}.tlk-t td{border:0;padding:2px 12px}.tlk-t td::before{content:attr(data-l);display:block;font-size:11px;color:#94a3b8}.tlk-bar .tlk-new{margin-left:0}}
         .kp{font-family:"IBM Plex Sans",system-ui,sans-serif;color:#0f172a}
         .kp-top{background:#0f172a;color:#fff;border-radius:12px;padding:20px 22px}
         .kp-top h2{margin:0;font-size:clamp(22px,2.6vw,32px);line-height:1.1;font-weight:700}
@@ -10334,14 +10334,16 @@
            dan isian APK dh_hasil/{id}/{uid}.lap.nr|nrk (dikumpulkan tlNaraKumpul saat dhHitungSemua). Tanpa node Firebase baru. */
         const TL_ST = ['Belum mulai', 'Berjalan', 'Menunggu laporan', 'Selesai'], TL_HR = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
         const TL_BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-        let tlNara = {}, tlV = 'daftar', tlBulan = '', tlPicF = '', tlBidF = '', tlSel = '', tlG0 = '';
+        let tlNara = {}, tlNaraH = {}, tlV = 'daftar', tlBulan = '', tlPicF = '', tlBidF = '', tlSel = '', tlG0 = '';
         try { const v = localStorage.getItem('rk3_tl_view'); if (['daftar', 'kalender', 'gantt'].includes(v)) tlV = v; } catch (e) {}
-        function tlNaraKumpul(all) {
-            const o = {}, ambil = (set, v, d) => { if (!v || typeof v !== 'object' || d > 3) return; if (typeof v.nama === 'string') { const n = v.nama.trim(); if (n) set.add(n); return; } Object.values(v).forEach(x => ambil(set, x, d + 1)); };
-            Object.keys(all || {}).forEach(id => { const set = new Set(), L = (all[id] && all[id].lap) || {}; ambil(set, L.nr, 0); ambil(set, L.nrk, 0);
-                Object.values((dhHasilAll && dhHasilAll[id]) || {}).forEach(h => { const l = h && h.lap; if (l) { ambil(set, l.nr, 0); ambil(set, l.nrk, 0); } });
-                if (set.size) o[id] = [...set]; });
-            tlNara = o;
+        function tlNaraKumpul(all) { // nama narasumber per kegiatan (o) dan per hari (oh[id][YYYY-MM-DD]); kunci baris: "2026-12-21", "2026-12-21_2", "<alat>~2026-12-21"
+            const o = {}, oh = {}, ambil = (set, hs, v, d, tg) => { if (!v || typeof v !== 'object' || d > 3) return;
+                if (typeof v.nama === 'string') { const n = v.nama.trim(); if (n) { set.add(n); if (tg) (hs[tg] = hs[tg] || new Set()).add(n); } return; }
+                Object.entries(v).forEach(([k, x]) => { const m = String(k).match(/\d{4}-\d{2}-\d{2}/); ambil(set, hs, x, d + 1, m ? m[0] : tg); }); };
+            Object.keys(all || {}).forEach(id => { const set = new Set(), hs = {}, L = (all[id] && all[id].lap) || {}; ambil(set, hs, L.nr, 0, ''); ambil(set, hs, L.nrk, 0, '');
+                Object.values((dhHasilAll && dhHasilAll[id]) || {}).forEach(h => { const l = h && h.lap; if (l) { ambil(set, hs, l.nr, 0, ''); ambil(set, hs, l.nrk, 0, ''); } });
+                if (set.size) { o[id] = [...set]; oh[id] = Object.fromEntries(Object.entries(hs).map(([t, x]) => [t, [...x]])); } });
+            tlNara = o; tlNaraH = oh;
         }
         const tlBidang = (n) => { const t = String(n || '').toUpperCase(); return /KEBAKARAN|DAMKAR/.test(t) ? 'K3 Kebakaran' : /PESAWAT ANGKAT|ANGKUT|CRANE|RIGGER|FORKLIFT/.test(t) ? 'K3 PAPA' : /PESAWAT TENAGA|PRODUKSI/.test(t) ? 'K3 PTP' : /KIMIA|B3|LINGKUNGAN|GAS|RUANG TERBATAS/.test(t) ? 'K3 LKBB' : 'Lainnya'; };
         const tlAdd = (s, n) => { const d = kpiTglD(s); d.setDate(d.getDate() + n); return kpiIso(d); };
@@ -10385,7 +10387,8 @@
             } else if (tlV === 'kalender') {
                 const y = +bk.slice(0, 4), mo = +bk.slice(5) - 1, f1 = new Date(y, mo, 1), s0 = new Date(y, mo, 1 - ((f1.getDay() + 6) % 7)); let c = '';
                 for (let i = 0; i < 42; i++) { const d = new Date(s0); d.setDate(s0.getDate() + i); if (i >= 35 && d.getMonth() !== mo) break; const s = kpiIso(d);
-                    c += `<div class="c${d.getMonth() !== mo ? ' out' : ''}${s === hari ? ' now' : ''}"><span class="n">${d.getDate()}</span>${L.filter(k => k.m <= s && k.a >= s).map(k => `<button type="button" class="ev tls${k.s}" data-tlid="${dhEsc(k.id)}" title="${dhEsc(k.n)}">${dhEsc(k.n)}<small>${picT(k)}</small></button>`).join('')}</div>`; }
+                    c += `<div class="c${d.getMonth() !== mo ? ' out' : ''}${s === hari ? ' now' : ''}"><span class="n">${d.getDate()}</span>${L.filter(k => k.m <= s && k.a >= s).map(k => { const ih = ((tlNaraH[k.id] || {})[s]) || k.ins, it = ih.length ? ih.join(', ') : 'belum diisi';
+                    return `<button type="button" class="ev tls${k.s}" data-tlid="${dhEsc(k.id)}" title="${dhEsc(k.n + '\nPIC: ' + (k.pic || 'Belum ada PIC') + '\nInstruktur: ' + it)}">${dhEsc(k.n)}<small>PIC: ${picT(k)}</small><small class="ins">Instruktur: ${dhEsc(it)}</small></button>`; }).join('')}</div>`; }
                 h = `<div class="tlk-card"><div class="tlk-mh"><button type="button" data-tlm="-1" aria-label="Bulan sebelumnya">‹</button><b>${nb(bk)}</b><button type="button" data-tlm="1" aria-label="Bulan berikutnya">›</button></div><div class="tlk-cal">${TL_HR.map(x => `<div class="dw">${x}</div>`).join('')}${c}</div></div>`;
             } else {
                 const N = 31, days = Array.from({ length: N }, (_, i) => tlAdd(tlG0, i)), we = (s) => kpiTglD(s).getDay() % 6 === 0, cols = `grid-template-columns:repeat(${N},minmax(0,1fr))`, ti = days.indexOf(hari);
