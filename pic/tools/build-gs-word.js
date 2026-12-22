@@ -19,7 +19,7 @@ body.forEach(n => {
 const ids = (node, set) => { (function w(n) { if (!n || typeof n !== 'object') return; if (Array.isArray(n)) { n.forEach(w); return; } if (n.type === 'Identifier') set.add(n.name); for (const k of Object.keys(n)) { if (k === 'type' || k === 'start' || k === 'end') continue; const v = n[k]; if (v && typeof v === 'object') w(v); } })(node); return set; };
 // disediakan sendiri (bergantung pada halaman website)
 const EXCL = new Set(['S', 'today', 'todayIso', 'orgLocked', 'measurer', 'measEl', 'Cloud', 'Pic', 'Ev', 'toast', '$', '$$']);
-const ROOTS = ['Word', 'kelasGroups', 'kelasFolder', 'normalize', 'hariList', 'hariPendek', 'fmtTglPendek', 'hariTanggal', 'waktu', 'lapTexts', 'LAP_QR', 'KOP_HEAD', 'KOP_FOOT', 'safeName', 'FOTO_KEYS', 'fnv', 'naraNew', 'lapDefault', 'kelasKey'];
+const ROOTS = ['skpKey', 'Word', 'kelasGroups', 'kelasFolder', 'normalize', 'hariList', 'hariPendek', 'fmtTglPendek', 'hariTanggal', 'waktu', 'lapTexts', 'LAP_QR', 'KOP_HEAD', 'KOP_FOOT', 'safeName', 'FOTO_KEYS', 'fnv', 'naraNew', 'lapDefault', 'kelasKey'];
 const got = new Set(), stm = new Set(), q = [...ROOTS];
 while (q.length) { const nm = q.pop(); if (got.has(nm) || !decl.has(nm) || EXCL.has(nm)) continue; got.add(nm); const n = decl.get(nm); stm.add(n); ids(n, new Set()).forEach(x => { if (decl.has(x) && !got.has(x) && !EXCL.has(x)) q.push(x); }); }
 let parts = [...stm].sort((a, b) => a.start - b.start).map(n => code.slice(n.start, n.end));
@@ -53,7 +53,7 @@ TextEncoder.prototype.encode = function (s) { const b = Utilities.newBlob(String
 function atob(s) { const b = Utilities.base64Decode(s); let r = ""; for (let i = 0; i < b.length; i += 8192) r += String.fromCharCode.apply(null, b.slice(i, i + 8192).map(x => x & 255)); return r; }
 const S = null, today = Utilities.formatDate(new Date(), "Asia/Makassar", "yyyy-MM-dd"), todayIso = () => today, orgLocked = () => false;
 ${all}
-return { Word, kelasGroups, kelasFolder, normalize, hariList, hariPendek, fmtTglPendek, hariTanggal, waktu, lapTexts, LAP_QR, KOP_HEAD, KOP_FOOT, safeName, FOTO_KEYS, fnv, kelasKey };
+return { Word, kelasGroups, kelasFolder, normalize, hariList, hariPendek, fmtTglPendek, hariTanggal, waktu, lapTexts, LAP_QR, KOP_HEAD, KOP_FOOT, safeName, FOTO_KEYS, fnv, kelasKey, skpKey };
 })();
 `;
 fs.writeFileSync(OUT, out);

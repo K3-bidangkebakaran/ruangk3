@@ -20,7 +20,7 @@
  */
 
 const ROOT_NAME = 'Daftar Hadir & Dokumentasi - LPMI';
-const API_VER = 14; // dibaca aplikasi lewat aksi 'ping' untuk memastikan Code.gs sudah versi terbaru
+const API_VER = 15; // dibaca aplikasi lewat aksi 'ping' untuk memastikan Code.gs sudah versi terbaru
 const PARENT_NAME = 'Ruangk3.com'; // folder induk di Google Drive (dicari lewat nama, ID tidak disimpan di repo)
 const SHEET_NAME = 'Database Induk - Daftar Hadir LPMI';
 const MAX_DAYS = 7;
@@ -152,7 +152,7 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
     // aksi baca-saja (ping, getFile, listEvents, getEvent, fileSizes) tidak perlu antre di kunci: Rekap & pengecekan tidak ikut macet saat ada unggahan besar
-    if (!/^(ping|getFile|getFiles|listEvents|getEvent|fileSizes|tenants)$/.test(String(req.action))) lock.waitLock(60000);
+    if (!/^(ping|getFile|getFiles|listEvents|getEvent|fileSizes|tenants|asetDaftar|asetAmbil)$/.test(String(req.action))) lock.waitLock(60000);
     switch (req.action) {
       case 'ping': return out_({ ok: true, ver: API_VER, rootUrl: getRoot_().getUrl(), sheetUrl: getSheet_().getUrl(), pic: picOtomatisInfo_() });
       case 'uploadFile': return out_(uploadFile_(req));
@@ -167,6 +167,9 @@ function doPost(e) {
       case 'tenants': return out_(tenants_());
       case 'agendaSimpan': return out_(agendaSimpan_(req));
       case 'saveDatabase': return out_(saveDatabase_(req));
+      case 'asetDaftar': return out_({ ok: true, aset: asetMeta_() });
+      case 'asetAmbil': return out_({ ok: true, dataUrl: asetData_(String(req.key || '')) });
+      case 'asetSimpan': return out_(asetSimpan_(req));
       default: return out_({ ok: false, error: 'Aksi tidak dikenal: ' + req.action });
     }
   } catch (err) {
@@ -284,6 +287,35 @@ function tandaSimpan_(ss, TD) {
   if (sh.getMaxRows() < rows.length) sh.insertRowsAfter(sh.getMaxRows(), rows.length - sh.getMaxRows());
   sh.getRange(1, 1, rows.length, 5).setNumberFormat('@').setValues(rows);
   try { sh.hideSheet(); } catch (e) { }
+}
+
+/* =========================== ASET LAPORAN =========================== */
+/* Aset tetap laporan format baru (2026-12-22): TTD & cap Direktur ('ttd-direktur') dan lampiran SKP per bidang ('skp-<bidang>': b3, damkar,
+   angkat, ptp, umum, konstruksi, listrik, ketinggian, pubt, kesehatan). Berkas gambar di folder "Aset Laporan" (di dalam folder Daftar Hadir),
+   daftar + info (nomor SKP, masa berlaku) di Script Property ASET. Hanya bisa diambil dengan Kode Akses (tidak publik). */
+const ASET_RX = /^(ttd-direktur|skp-[a-z0-9]{2,20})$/;
+function asetFolder_() { const root = getRoot_(), it = root.getFoldersByName('Aset Laporan'); return it.hasNext() ? it.next() : root.createFolder('Aset Laporan'); }
+function asetMeta_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('ASET') || '{}'); } catch (e) { return {}; } }
+function asetData_(key) {
+  const m = asetMeta_()[key]; if (!m || !m.id) return '';
+  try { const f = DriveApp.getFileById(m.id); if (f.isTrashed()) return ''; const b = f.getBlob(); return 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()); } catch (e) { return ''; }
+}
+function asetSimpan_(req) {
+  const key = String(req.key || ''); if (!ASET_RX.test(key)) throw new Error('Kunci aset tidak valid');
+  const props = PropertiesService.getScriptProperties(), all = asetMeta_(), m = all[key] || {};
+  if (req.dataUrl) {
+    const x = /^data:(image\/(png|jpeg|jpg|webp));base64,(.*)$/.exec(String(req.dataUrl)); if (!x) throw new Error('Format gambar tidak valid (PNG/JPEG)');
+    const bytes = Utilities.base64Decode(x[3]); if (bytes.length > 8 * 1024 * 1024) throw new Error('Gambar terlalu besar (maks. 8 MB)');
+    const dir = asetFolder_(), ext = x[2] === 'png' ? 'png' : 'jpg';
+    if (m.id) { try { DriveApp.getFileById(m.id).setTrashed(true); } catch (e) { } }
+    const f = dir.createFile(Utilities.newBlob(bytes, x[1], key + '.' + ext)); f.setDescription('lpmi-aset=' + key);
+    m.id = f.getId(); m.u = Date.now(); m.sz = bytes.length;
+  }
+  if (req.info && typeof req.info === 'object') m.info = { no: String(req.info.no || '').slice(0, 120), s: String(req.info.s || '').slice(0, 60) };
+  if (!m.id && !m.info) throw new Error('Tidak ada yang disimpan');
+  if (!m.u) m.u = Date.now();
+  all[key] = m; props.setProperty('ASET', JSON.stringify(all));
+  return { ok: true, aset: all };
 }
 
 /* =========================== DRIVE =========================== */
@@ -1217,8 +1249,8 @@ function wordEvent_(folder, map) {
   return { ev: ev, d: d };
 }
 function wordCtx_(ev) {
-  const days = WordGS.hariList(ev.acara);
-  return { days: days, pendek: WordGS.hariPendek, tglTtd: WordGS.fmtTglPendek(ev.acara.tglTtd), hariTanggal: WordGS.hariTanggal(ev.acara, days), waktu: WordGS.waktu(ev.acara), kopHead: WordGS.KOP_HEAD, kopFoot: WordGS.KOP_FOOT, lap: WordGS.lapTexts(ev), qr: WordGS.LAP_QR };
+  const days = WordGS.hariList(ev.acara), baru = +((ev.acara && ev.acara.fmt) || 0) >= 2; // format laporan baru: aset tetap (TTD Direktur, SKP bidang) dari folder Aset Laporan
+  return { ttdDir: baru ? asetData_('ttd-direktur') : '', skp: baru ? asetData_('skp-' + WordGS.skpKey(ev.acara)) : '', meta: baru ? asetMeta_() : {}, days: days, pendek: WordGS.hariPendek, tglTtd: WordGS.fmtTglPendek(ev.acara.tglTtd), hariTanggal: WordGS.hariTanggal(ev.acara, days), waktu: WordGS.waktu(ev.acara), kopHead: WordGS.KOP_HEAD, kopFoot: WordGS.KOP_FOOT, lap: WordGS.lapTexts(ev), qr: WordGS.LAP_QR };
 }
 /** Susun semua berkas Word satu kegiatan (per alat/program untuk PAPA/B3, sama seperti Cloud.sync di web) dan simpan ke Drive. */
 function wordBuat_(kid) {
