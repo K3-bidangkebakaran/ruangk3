@@ -12,6 +12,23 @@ Alur (sesuai prototipe desain Adrian, artifact "Aplikasi marketing pendaftaran p
 4. H-1 link tertutup; marketing menambah peserta / melengkapi berkas sendiri.
 5. Koordinator melihat semua peserta (dengan NIK) dan mengunduh Excel; marketing melihat NIK peserta client-nya sendiri saja.
 
+## Berkas & format
+
+| Berkas | Format | Keterangan |
+|---|---|---|
+| Pas foto | JPG/PNG | |
+| KTP | PDF/JPG/PNG | |
+| Ijazah (asli / fotokopi legalisir), SPTJM | PDF | SPTJM wajib bila ijazah fotokopi |
+| Surat keterangan aktif bekerja | PDF | |
+| Pakta integritas | PDF | format dari koordinator |
+| Surat keterangan sehat, Curriculum Vitae (CV) | PDF | **khusus kegiatan Ahli K3 semua bidang** (judul kegiatan / program / alat peserta mengandung "Ahli") |
+
+Berkas PDF boleh dipotret dengan HP: aplikasi mengubah foto menjadi PDF A4 sebelum diunggah. Apps Script menolak format yang salah.
+
+## Rekap Kegiatan Marketing (panel admin)
+
+Sub menu **Akun Marketing → Rekap Kegiatan Marketing** (`marketing/rekap.html`): daftar kegiatan dari koordinator → daftar peserta → detail lengkap (tombol Salin per baris & Salin semua) + unduh berkas. Dibuka dengan **akun Koordinator marketing** (login sekali per perangkat), karena panel admin masuk Firebase sebagai pengguna anonim dan data peserta berisi NIK.
+
 ## Data Firebase (ROOT `artifacts/k3-kebakaran-app-v5/public/data`)
 
 | Node | Isi |

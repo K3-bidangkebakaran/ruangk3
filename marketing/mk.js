@@ -49,13 +49,20 @@ export const BERKAS = {
   foto: ['Pas foto', 'Latar belakang merah'],
   ijazah: ['Scan ijazah asli', 'Berwarna, bukan hitam putih'],
   ijazahKopi: ['Fotokopi legalisir', 'Berwarna, bukan hitam putih'],
-  surat: ['Surat pernyataan tanggung jawab mutlak', 'Ikuti contoh, tanda tangani, lalu unggah'],
+  surat: ['Surat pernyataan tanggung jawab mutlak (SPTJM)', 'Ikuti contoh, tanda tangani, lalu unggah'],
   sk: ['Surat keterangan aktif bekerja', 'Dari perusahaan'],
-  pakta: ['Pakta integritas', 'Unduh, tanda tangani, lalu unggah']
+  pakta: ['Pakta integritas', 'Unduh, tanda tangani, lalu unggah'],
+  sehat: ['Surat keterangan sehat', 'Dari dokter / fasilitas kesehatan'],
+  cv: ['Curriculum Vitae (CV)', 'Riwayat hidup peserta']
 };
 export const syaratOn = j => ({ ...SYARAT_AWAL, ...((j && j.syarat) || {}) });
 /** daftar jenis berkas wajib untuk peserta p pada jadwal j */
-export function wajib(p, j) { const s = syaratOn(j), w = ['ktp', 'foto', 'ijazah', 'sk', 'pakta'].filter(k => s[k]); if (s.ijazah && p && p.ijazah === 'kopi') w.splice(w.indexOf('ijazah') + 1, 0, 'surat'); return w; }
+/* Format berkas (juga ditegakkan Apps Script): pas foto JPG/PNG, KTP PDF/JPG/PNG, lainnya PDF (foto yang dipilih otomatis dijadikan PDF). */
+export const FORMAT = { foto: 'img', ktp: 'any', ijazah: 'pdf', surat: 'pdf', sk: 'pdf', pakta: 'pdf', sehat: 'pdf', cv: 'pdf' };
+export const FORMAT_TXT = { img: 'JPG/PNG', any: 'PDF/JPG/PNG', pdf: 'PDF' };
+/** kegiatan Ahli K3 (semua bidang): wajib surat keterangan sehat + CV (dari judul per peserta, mis. program/alat Ahli, atau judul jadwal) */
+export const butuhAhli = (p, j) => /\bAHLI\b/i.test((p && j ? judulKelas(p, j) : '') || judulJadwal(j || {}) || (j && j.nama) || '');
+export function wajib(p, j) { const s = syaratOn(j), w = ['ktp', 'foto', 'ijazah', 'sk', 'pakta'].filter(k => s[k]); if (s.ijazah && p && p.ijazah === 'kopi') w.splice(w.indexOf('ijazah') + 1, 0, 'surat'); if (butuhAhli(p, j)) w.push('sehat', 'cv'); return w; }
 export const DATA_WAJIB = [['nik', 'NIK'], ['nama', 'nama peserta'], ['tempat', 'tempat lahir'], ['tgl', 'tanggal lahir'], ['pt', 'nama perusahaan'], ['alamat', 'alamat perusahaan']];
 export const nikOk = v => /^\d{16}$/.test(String(v || ''));
 export function tglOk(t) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(t || '')); if (!m) return false; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 && +m[3] >= 1900 && d < new Date(); }
@@ -116,7 +123,40 @@ export function ringkas(l) { const ps = {}; pesertaList(l).forEach(p => { ps[p.i
 export const MAX_BERKAS = 5 * 1024 * 1024;
 const bacaUrl = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Berkas tidak bisa dibaca')); r.readAsDataURL(f); });
 /** Foto besar dikecilkan (sisi terpanjang 2000 px, JPEG 0,85) agar unggah ringan di sinyal lemah; PDF apa adanya. */
-export async function siapkanBerkas(file) {
+/** JPEG (dataUrl) -> PDF satu halaman A4 (tanpa pustaka) */
+function jpegKePdf(jpegUrl, w, h) {
+  const b64 = jpegUrl.split(',')[1], bin = atob(b64), img = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) img[i] = bin.charCodeAt(i);
+  const PW = 595.28, PH = 841.89, M = 24, sc = Math.min((PW - 2 * M) / w, (PH - 2 * M) / h), dw = w * sc, dh = h * sc, x = (PW - dw) / 2, y = (PH - dh) / 2;
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const add = d => { const u = typeof d === 'string' ? enc.encode(d) : d; parts.push(u); len += u.length; };
+  const isi = `q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
+  add('%PDF-1.4\n');
+  const obj = (n, body) => { offs[n] = len; add(`${n} 0 obj\n`); body(); add('\nendobj\n'); };
+  obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => add('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
+  obj(3, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
+  obj(4, () => { add(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`); add(img); add('\nendstream'); });
+  obj(5, () => add(`<< /Length ${isi.length} >>\nstream\n${isi}\nendstream`));
+  const xref = len; add(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map(n => String(offs[n]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  const all = new Uint8Array(len); let o = 0; parts.forEach(u => { all.set(u, o); o += u.length; });
+  let s = ''; for (let i = 0; i < all.length; i += 0x8000) s += String.fromCharCode.apply(null, all.subarray(i, i + 0x8000));
+  return 'data:application/pdf;base64,' + btoa(s);
+}
+export async function siapkanBerkas(file, jenis) {
+  const fmt = FORMAT[jenis] || 'any', pdf0 = file && (/pdf/i.test(file.type) || /\.pdf$/i.test(file.name));
+  if (file && fmt === 'img' && (pdf0 || !/^image\/(jpe?g|png)$/i.test(file.type))) throw new Error((BERKAS[jenis] || ['Berkas'])[0] + ' harus foto JPG/PNG.');
+  if (file && fmt === 'pdf' && !pdf0) { // foto dari HP -> PDF
+    if (!/^image\//.test(file.type)) throw new Error((BERKAS[jenis] || ['Berkas'])[0] + ' harus PDF.');
+    const url = await bacaUrl(file), im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Foto tidak bisa dibuka')); i.src = url; });
+    const sc = Math.min(1, 2000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    const out = jpegKePdf(c.toDataURL('image/jpeg', 0.85), c.width, c.height);
+    if (out.length * 0.75 > MAX_BERKAS) throw new Error('Berkas terlalu besar (maks. 5 MB)');
+    return { data: out, name: file.name.replace(/\.[^.]+$/, '') + '.pdf' };
+  }
+  return siapkanAsli(file);
+}
+async function siapkanAsli(file) {
   if (!file) throw new Error('Pilih berkas dulu');
   const pdf = /pdf/i.test(file.type) || /\.pdf$/i.test(file.name);
   if (!pdf && !/^image\//.test(file.type)) throw new Error('Hanya foto (JPG/PNG) atau PDF');
@@ -224,10 +264,10 @@ export function ikatForm(root, p, onChange) {
 export function berkasHtml(p, j, o) {
   const s = syaratOn(j), b = p.berkas || {}, w = wajib(p, j), n = w.filter(k => b[k] && b[k].id).length, kopi = p.ijazah === 'kopi';
   const baris = k => { const lb = k === 'ijazah' && kopi ? BERKAS.ijazahKopi : BERKAS[k], ada = b[k] && b[k].id, sib = o.sibuk === k;
-    return `<div class="bk${ada ? ' ada' : ''}"><div class="bk-t"><b>${esc(lb[0])}</b><span class="${ada ? 'okc' : 'muted'}">${sib ? 'Mengunggah…' : ada ? esc(b[k].name || 'Terunggah') : esc(lb[1])}</span></div>
-      <label class="btn ${ada ? 'sec' : 'dark'} sm${sib || o.sibuk ? ' dis' : ''}">${ada ? 'Ganti' : 'Unggah'}<input type="file" accept="image/*,application/pdf" data-up="${k}" aria-label="${ada ? 'Ganti' : 'Unggah'} ${esc(lb[0])}"${o.sibuk ? ' disabled' : ''}></label>${ada && o.lihat ? `<button type="button" class="btn sec sm" data-a="lihat" data-id="${esc(b[k].id)}" aria-label="Lihat ${esc(lb[0])}">Lihat</button>` : ''}</div>`; };
+    return `<div class="bk${ada ? ' ada' : ''}"><div class="bk-t"><b>${esc(lb[0])} <small class="fmt">${FORMAT_TXT[FORMAT[k] || 'any']}</small></b><span class="${ada ? 'okc' : 'muted'}">${sib ? 'Mengunggah…' : ada ? esc(b[k].name || 'Terunggah') : esc(lb[1])}</span></div>
+      <label class="btn ${ada ? 'sec' : 'dark'} sm${sib || o.sibuk ? ' dis' : ''}">${ada ? 'Ganti' : 'Unggah'}<input type="file" accept="${FORMAT[k] === 'img' ? 'image/jpeg,image/png' : FORMAT[k] === 'pdf' ? 'application/pdf,image/*' : 'application/pdf,image/jpeg,image/png'}" data-up="${k}" aria-label="${ada ? 'Ganti' : 'Unggah'} ${esc(lb[0])}"${o.sibuk ? ' disabled' : ''}></label>${ada && o.lihat ? `<button type="button" class="btn sec sm" data-a="lihat" data-id="${esc(b[k].id)}" aria-label="Lihat ${esc(lb[0])}">Lihat</button>` : ''}</div>`; };
   const tpl = (k, t) => j && j.tpl && j.tpl[k] && j.tpl[k].url ? `<a class="unduh" href="${esc(j.tpl[k].url)}" target="_blank" rel="noopener">${t}</a>` : '';
-  let h = `<p class="muted">Foto atau PDF, maksimal 5 MB per berkas.</p><div class="bklist">`;
+  let h = `<p class="muted">Maksimal 5 MB per berkas. Berkas PDF boleh dipotret: foto otomatis dijadikan PDF.</p><div class="bklist">`;
   if (s.ktp) h += baris('ktp');
   if (s.foto) h += baris('foto');
   if (s.ijazah) h += `<fieldset class="ij"><legend>Ijazah</legend>
@@ -235,6 +275,7 @@ export function berkasHtml(p, j, o) {
     <label class="pil${kopi ? ' on' : ''}"><input type="radio" name="ij" value="kopi" data-ij${kopi ? ' checked' : ''}><span><b>Hanya punya fotokopi</b><small>Wajib dilegalisir dan berwarna, serta melampirkan surat pernyataan tanggung jawab mutlak.</small></span></label></fieldset>${baris('ijazah')}${kopi ? baris('surat') + tpl('surat', 'Unduh contoh surat pernyataan') : ''}`;
   if (s.sk) h += baris('sk');
   if (s.pakta) h += baris('pakta') + tpl('pakta', 'Unduh format pakta integritas');
+  if (w.includes('sehat')) h += `<p class="muted" style="margin-top:4px"><b>Khusus kegiatan Ahli K3:</b> surat keterangan sehat dan CV (PDF).</p>` + baris('sehat') + baris('cv');
   h += `</div>${o.err ? `<div class="err box" role="alert">${esc(o.err)}</div>` : ''}`;
   return { html: h, n, total: w.length };
 }

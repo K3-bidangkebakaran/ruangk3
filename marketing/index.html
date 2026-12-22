@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="mk.css?v=1">
+<link rel="stylesheet" href="mk.css?v=2">
 <style>
 /* Aplikasi Marketing LPMI: akun Marketing & Koordinator marketing (akun dibuat di panel admin ruangk3.com → Akun Marketing). */
 .login{flex:1;display:flex;flex-direction:column}
@@ -421,7 +421,7 @@ document.addEventListener('change', async e => {
   if (c.s === 'pberkas' && t.dataset.up) {
     const jenis = t.dataset.up, f = t.files && t.files[0]; t.value = ''; if (!f) return;
     S.sibuk = jenis; S.err = ''; render();
-    try { const d = await M.siapkanBerkas(f); const r = await M.api(S.drive, { action: 'upload', key: c.k, pid: c.pid, jenis, data: d.data, name: d.name, idToken: await token() });
+    try { const d = await M.siapkanBerkas(f, jenis); const r = await M.api(S.drive, { action: 'upload', key: c.k, pid: c.pid, jenis, data: d.data, name: d.name, idToken: await token() });
       const ob = { id: r.id, name: r.name, t: Date.now(), by: S.me.uid }; await M.withTimeout(set(P(`mk_link/${c.k}/peserta/${c.pid}/berkas/${jenis}`), ob)); const lp = (S.links[c.k].peserta || {})[c.pid]; tambal(c.k, c.pid, { berkas: { ...((lp && lp.berkas) || {}), [jenis]: ob } }); await ringkasSimpan(c.k); }
     catch (er) { S.err = M.ramahErr(er); }
     S.sibuk = ''; render();

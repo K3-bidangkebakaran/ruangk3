@@ -95,3 +95,4 @@ select.in{padding:0 10px}
 .fade{animation:fd .18s ease-out}
 @keyframes fd{from{opacity:.4}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.fade{animation:none}}
+.bk-t b .fmt{font-size:11px;font-weight:700;color:var(--muted);background:#EEF1F6;border-radius:5px;padding:1px 6px;margin-left:4px;vertical-align:1px}
