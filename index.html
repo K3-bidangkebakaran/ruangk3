@@ -10707,7 +10707,7 @@
             try { localStorage.setItem('rk3_admin_at', String(Date.now())); if (v) localStorage.setItem('rk3_mk_view', v); else v = localStorage.getItem('rk3_mk_view') || 'akun'; } catch (e) { v = v || 'akun'; }
             const src = v === 'rekap' ? '/marketing/rekap.html' : '/marketing/admin.html';
             if (ulang || f.dataset.v !== v || !f.getAttribute('src') || f.getAttribute('src') === 'about:blank') { f.src = src; f.dataset.v = v; }
-            const t = document.getElementById('mk-bar-teks'); if (t) t.innerHTML = v === 'rekap' ? 'Rekap kegiatan dari koordinator marketing: peserta, data lengkap, dan berkas. Masuk dengan akun <b>Koordinator marketing</b>.' : 'Akun aplikasi marketing: <b>Marketing</b> dan <b>Koordinator marketing</b>.';
+            const t = document.getElementById('mk-bar-teks'); if (t) t.innerHTML = v === 'rekap' ? 'Rekap kegiatan dari koordinator marketing: peserta, data lengkap, dan berkas.' : 'Akun aplikasi marketing: <b>Marketing</b> dan <b>Koordinator marketing</b>.';
             f.title = v === 'rekap' ? 'Rekap Kegiatan Marketing' : 'Akun Marketing';
             document.querySelectorAll('#mk-subnav .dh-sub').forEach(b => { const on = b.dataset.mkv === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
             const ht = document.getElementById('admin-header-title'); if (ht) ht.innerText = v === 'rekap' ? 'Akun Marketing · Rekap Kegiatan Marketing' : 'Akun Marketing';
