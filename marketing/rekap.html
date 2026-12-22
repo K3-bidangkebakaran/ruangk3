@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rekap Kegiatan Marketing – Admin</title>
+<script>try{if(Date.now()-(+localStorage.getItem('rk3_admin_at')||0)>12*36e5)location.replace('/');}catch(e){}</script>
+<style>
+/* Rekap Kegiatan Marketing (sub menu Akun Marketing panel admin): kegiatan -> peserta -> detail + salin + unduh berkas. Masuk dengan akun Koordinator marketing (Firebase Auth) agar boleh membaca data peserta (NIK) & berkas. Dulu: Halaman akun aplikasi Marketing (marketing & koordinator marketing). Dipasang sebagai menu "Akun Marketing" di panel admin ruangk3.com (iframe, satu origin), pola sama dengan Portal PIC (pic/admin.html). */
+:root{--bg:#f6f7f4;--surface:#fff;--s2:#f3f4f0;--ink:#17201b;--muted:#5b665e;--line:#d9ded5;--brand:#f6c800;--brand-ink:#1e1a00;--ok:#14804a;--ok-soft:#dcf2e5;--warn:#a85a05;--warn-soft:#fdebcf;--bad:#b42318;--bad-soft:#fde2df;--focus:#1d4ed8;--accent:#f58220}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+h2,h3{margin:0}
+small,.muted{color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.stack{display:flex;flex-direction:column;gap:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;background:transparent;padding:10px 14px;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--ink);border-color:var(--brand)}
+.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink);border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:8px 14px;font-weight:700;min-height:38px}
+.btn:hover{background:var(--s2)}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}
+.btn.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+.btn.sm{padding:4px 10px;min-height:30px;font-size:12.5px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:99px;font-size:12px;font-weight:700;background:var(--s2);color:var(--muted);white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}.pill.warn{background:var(--warn-soft);color:var(--warn)}.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.note{border-radius:10px;padding:10px 12px;font-size:13px;background:var(--s2);border:1px solid var(--line)}
+.note.warn{background:var(--warn-soft);border-color:#f3cf94;color:#6b3a02}.note.bad{background:var(--bad-soft);border-color:#f2b8b2;color:#7a1810}.note.ok{background:var(--ok-soft);border-color:#a8dcc0;color:#0c5a33}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.flow div{background:var(--s2);padding:9px 12px;display:grid;grid-template-columns:24px 1fr;gap:10px;font-size:12.5px}
+.flow .n{width:24px;height:24px;border-radius:50%;background:var(--brand);color:var(--brand-ink);font-weight:800;display:grid;place-items:center;font-size:12px}
+.flow b{display:block}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table.t{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
+.t th{background:var(--s2);text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:8px 12px;white-space:nowrap}
+.t td{padding:9px 12px;border-top:1px solid var(--line);vertical-align:middle}
+.t td.num,.t th.num{text-align:right;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.grid .wide{grid-column:1/-1}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-weight:700;font-size:12.5px}
+.field input,.field select,.field textarea{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:8px 10px;min-height:38px;width:100%}
+.field textarea{min-height:140px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.field .h{font-size:12px;color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--s2);border-radius:99px;padding:3px 6px 3px 12px;font-size:12.5px;font-weight:600}
+.chip button{border:0;background:transparent;width:20px;height:20px;border-radius:50%;line-height:1}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.stats div{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--s2)}
+.stats small{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.stats b{font-size:22px;font-variant-numeric:tabular-nums}
+.pv{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#d6d8d2}
+.pv iframe{display:block;width:100%;border:0;min-height:560px;height:78vh}
+.empty{border:1.5px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--muted)}
+.legend i{display:inline-block;width:26px;height:2px;background:var(--bad);vertical-align:middle;margin-right:6px}
+.hide{display:none!important}
+.seg{display:inline-flex;gap:4px;padding:3px;background:var(--s2);border:1px solid var(--line);border-radius:10px}
+.seg button{border:0;background:transparent;border-radius:7px;padding:6px 12px;font-weight:700;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.t select{border:1px solid var(--line);border-radius:8px;padding:4px 6px;background:var(--surface)}
+.crumb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}
+.crumb button{border:0;background:none;color:#1565C0;font-weight:700;padding:4px 2px;cursor:pointer}
+.crumb span{color:var(--muted)}
+.t tbody tr.klik{cursor:pointer}.t tbody tr.klik:hover td{background:#F6F8FB}
+.t td button.lk{border:0;background:none;padding:0;font:inherit;font-weight:700;color:#152033;text-align:left;cursor:pointer}
+.kv{display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.kv>div{padding:9px 12px;border-top:1px solid var(--line);display:flex;align-items:center}
+.kv>div:nth-child(-n+3){border-top:0}
+.kv .k{background:var(--s2);font-weight:700;font-size:12.5px;color:var(--muted)}
+.kv .v{font-weight:600;overflow-wrap:anywhere}
+.fmt{font-size:11px;font-weight:700;color:var(--muted);background:var(--s2);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+@media (max-width:640px){.kv{grid-template-columns:1fr auto}.kv .k{grid-column:1/-1;border-top:1px solid var(--line)}.kv>div:nth-child(-n+3){border-top:1px solid var(--line)}.kv>div:first-child{border-top:0}}
+</style>
+</head>
+<body>
+<div class="stack" id="root"><div id="view"><div class="empty">Memuat…</div></div></div>
+<script type="module">
+import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+import { onValue } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
+import * as M from './mk.js';
+const { $, esc } = M;
+const { auth, P } = M.fb('mk-rekap');
+const S = { user: null, me: null, meErr: '', jadwal: {}, links: {}, ok: { j: false, l: false }, drive: '', err: '', msg: '', v: 'keg', jid: '', key: '', pid: '', q: '', fMk: '', sibuk: '' };
+const unsub = [];
+const jadwalList = () => Object.entries(S.jadwal).map(([id, j]) => ({ id, ...j })).sort((a, b) => String(b.mulai).localeCompare(String(a.mulai)) || String(a.nama).localeCompare(String(b.nama)));
+const linksJ = jid => Object.entries(S.links).filter(([, l]) => l && l.jid === jid).map(([k, l]) => ({ ...l, key: k })).sort((a, b) => String(a.pt).localeCompare(String(b.pt)));
+const pesertaJ = jid => linksJ(jid).flatMap(l => M.pesertaList(l).map(p => ({ ...p, l })));
+const toastMsg = m => { S.msg = m; render(); clearTimeout(S._t); S._t = setTimeout(() => { S.msg = ''; render(); }, 3500); };
+
+onAuthStateChanged(auth, u => {
+  unsub.splice(0).forEach(f => f()); S.user = u && !u.isAnonymous ? u : null; S.me = null; S.meErr = '';
+  if (!S.user) { render(); return; }
+  unsub.push(onValue(P('mk_akun/' + u.uid), s => {
+    const v = s.val(), pertama = !S.me;
+    if (!v || v.aktif === false || v.peran !== 'koordinator') { S.meErr = !v ? 'Akun ini bukan akun aplikasi marketing.' : v.aktif === false ? 'Akun ini dinonaktifkan.' : 'Rekap hanya bisa dibuka dengan akun Koordinator marketing (akun Marketing hanya melihat client sendiri).'; S.me = null; render(); return; }
+    S.me = { ...v, uid: u.uid }; S.meErr = '';
+    if (pertama) {
+      const err = e => { S.err = M.ramahErr(e); render(); };
+      unsub.push(onValue(P('mk_jadwal'), x => { S.jadwal = x.val() || {}; S.ok.j = true; render(); }, err));
+      unsub.push(onValue(P('mk_link'), x => { S.links = x.val() || {}; S.ok.l = true; render(); }, err));
+      unsub.push(onValue(P('mk_pengaturan/drive'), x => { S.drive = (x.val() || {}).url || ''; }, () => { }));
+    }
+    render();
+  }, e => { S.meErr = M.ramahErr(e); render(); }));
+});
+
+function render() {
+  const act = document.activeElement, fid = act && act.id, pos = act && act.selectionStart;
+  $('#view').innerHTML = view();
+  if (fid) { const n = document.getElementById(fid); if (n && n.tagName === 'INPUT') { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { } } }
+}
+const atas = () => `${S.msg ? `<div class="note ok" role="status">${esc(S.msg)}</div>` : ''}${S.err ? `<div class="note bad" role="alert">${esc(S.err)}</div>` : ''}`;
+function view() {
+  if (!S.user) return `<form class="card stack" id="fLogin" style="max-width:460px"><h3>Rekap Kegiatan Marketing</h3>
+    <p class="muted">Data peserta berisi NIK dan berkas pribadi, jadi rekap dibuka dengan <b>akun Koordinator marketing</b> (dibuat di sub menu Akun Marketing). Cukup sekali di perangkat ini.</p>
+    <div class="field"><label for="lUser">Email atau username koordinator</label><input id="lUser" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+    <div class="field"><label for="lPw">Kata sandi</label><input id="lPw" type="password" autocomplete="current-password" required></div>
+    ${S.err ? `<div class="note bad">${esc(S.err)}</div>` : ''}<div class="row"><button class="btn pri" type="submit" id="lBtn">Masuk</button></div></form>`;
+  if (S.meErr) return `<div class="note warn">${esc(S.meErr)}</div><div class="row"><button class="btn" data-a="keluar">Keluar &amp; masuk dengan akun lain</button></div>`;
+  if (!S.me || !S.ok.j || !S.ok.l) return '<div class="empty">Memuat data marketing…</div>';
+  return S.v === 'det' ? vDet() : S.v === 'pes' ? vPes() : vKeg();
+}
+const kepala = (crumbs) => `<div class="row between"><nav class="crumb" aria-label="Lokasi">${crumbs}</nav><div class="row"><small>${esc(S.me.nama)} · Koordinator</small><button class="btn sm" data-a="keluar">Keluar</button></div></div>`;
+
+function vKeg() {
+  const q = S.q.trim().toLowerCase(), js = jadwalList().filter(j => !q || `${j.nama} ${j.tempat || ''}`.toLowerCase().includes(q));
+  const rows = js.map(j => { const ls = linksJ(j.id), ps = ls.flatMap(l => M.pesertaList(l).map(p => ({ p, l }))), ok = ps.filter(x => M.lengkap(x.p, x.l.jadwal || j)).length;
+    return `<tr class="klik" data-a="buka" data-jid="${j.id}"><td><button class="lk" data-a="buka" data-jid="${j.id}">${esc(j.nama)}</button></td><td>${esc(M.rentang(j.mulai, j.selesai, true))}</td><td>${esc(j.tempat || '–')}</td><td class="num">${ls.length}</td><td class="num">${ps.length}</td><td>${ps.length ? `<span class="pill ${ok === ps.length ? 'ok' : 'warn'}">${ok} dari ${ps.length} lengkap</span>` : '<span class="pill">Belum ada</span>'}</td></tr>`; }).join('');
+  return `<div class="stack">${kepala('<span>Rekap Kegiatan Marketing</span>')}${atas()}
+    <div class="card stack"><div class="row between"><h3>Kegiatan dari koordinator marketing</h3><small>${js.length} kegiatan</small></div>
+      <div class="field" style="max-width:360px"><label for="q">Cari kegiatan</label><input id="q" data-a2="q" value="${esc(S.q)}" placeholder="Nama kegiatan atau tempat"></div>
+      ${rows ? `<div class="tw"><table class="t"><thead><tr><th>Nama kegiatan</th><th>Tanggal</th><th>Tempat</th><th class="num">Client</th><th class="num">Peserta</th><th>Kelengkapan</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Belum ada kegiatan.</div>'}
+      <small>Klik nama kegiatan untuk melihat daftar peserta.</small></div></div>`;
+}
+function vPes() {
+  const j = S.jadwal[S.jid]; if (!j) { S.v = 'keg'; return vKeg(); }
+  const semua = pesertaJ(S.jid), mks = [...new Set(semua.map(x => x.l.mkNama))].sort(), q = S.q.trim().toLowerCase();
+  const ps = semua.filter(x => (!S.fMk || x.l.mkNama === S.fMk) && (!q || `${x.nama} ${x.nik} ${x.l.pt}`.toLowerCase().includes(q)));
+  const adaKls = !!M.pilihanKelas(j);
+  const rows = ps.map((x, i) => { const ok = M.lengkap(x, x.l.jadwal || j), kur = M.kurangData(x, x.l.jadwal || j).concat(M.kurangBerkas(x, x.l.jadwal || j).map(k => M.labelBerkas(k, x)));
+    return `<tr class="klik" data-a="detail" data-k="${x.l.key}" data-pid="${x.id}"><td class="num">${i + 1}</td><td><button class="lk" data-a="detail" data-k="${x.l.key}" data-pid="${x.id}">${esc(x.nama || '(tanpa nama)')}</button></td><td>${esc(x.nik || '–')}</td>${adaKls ? `<td>${esc(M.kelasPeserta(x, x.l.jadwal || j) || '–')}</td>` : ''}<td>${esc(x.l.pt)}</td><td>${esc(x.l.mkNama)}</td><td>${ok ? '<span class="pill ok">Lengkap</span>' : `<span class="pill warn" title="${esc(kur.join(', '))}">Kurang ${kur.length}</span>`}</td></tr>`; }).join('');
+  return `<div class="stack">${kepala(`<button data-a="keKeg">Rekap Kegiatan Marketing</button><span>›</span><span>${esc(j.nama)}</span>`)}${atas()}
+    <div class="card stack"><div class="row between"><div><h3>${esc(j.nama)}</h3><small>${esc(M.rentang(j.mulai, j.selesai))}${j.tempat ? ' · ' + esc(j.tempat) : ''}</small></div><button class="btn" data-a="unduhX">Unduh Excel peserta</button></div>
+      <div class="stats"><div><small>Peserta</small><b>${semua.length}</b></div><div><small>Lengkap</small><b>${semua.filter(x => M.lengkap(x, x.l.jadwal || j)).length}</b></div><div><small>Perusahaan</small><b>${linksJ(S.jid).length}</b></div><div><small>Marketing</small><b>${mks.length}</b></div></div>
+      <div class="row"><div class="field" style="min-width:220px"><label for="q">Cari peserta</label><input id="q" data-a2="q" value="${esc(S.q)}" placeholder="Nama, NIK, atau perusahaan"></div>
+        <div class="field" style="min-width:200px"><label for="fMk">Marketing</label><select id="fMk" data-a2="fMk"><option value="">Semua marketing</option>${mks.map(m => `<option${S.fMk === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select></div></div>
+      ${rows ? `<div class="tw"><table class="t"><thead><tr><th class="num">No</th><th>Nama peserta</th><th>NIK</th>${adaKls ? `<th>${j.jenis === 'angkat' ? 'Jenis alat' : 'Program'}</th>` : ''}<th>Perusahaan</th><th>Marketing</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Belum ada peserta.</div>'}
+      <small>Klik nama peserta untuk melihat detail lengkap dan berkas.</small></div></div>`;
+}
+function dataP(x, j) {
+  const jj = x.l.jadwal || j;
+  return [['Nama peserta', x.nama], ['NIK', x.nik], ['Tempat lahir', x.tempat], ['Tanggal lahir', x.tgl], ['Tempat, tanggal lahir', [x.tempat, x.tgl].filter(Boolean).join(', ')],
+    ...(M.kelasPeserta(x, jj) ? [[jj.jenis === 'angkat' ? 'Jenis alat & kelas' : 'Program / kelas', M.kelasPeserta(x, jj)]] : []),
+    ['Kegiatan', M.judulKelas(x, jj) || jj.nama], ['Tanggal kegiatan', M.rentang(jj.mulai, jj.selesai)], ['Perusahaan', x.pt || x.l.pt], ['Alamat perusahaan', x.alamat],
+    ['Ijazah', x.ijazah === 'kopi' ? 'Fotokopi legalisir' : 'Asli'], ['Marketing', x.l.mkNama], ['Diisi oleh', x.by === 'client' ? 'Client (link)' : 'Marketing']].map(([k, v]) => [k, String(v || '')]);
+}
+function vDet() {
+  const l = S.links[S.key], x0 = l && (l.peserta || {})[S.pid], j = S.jadwal[S.jid] || (l && l.jadwal) || {};
+  if (!x0) { S.v = 'pes'; return vPes(); }
+  const x = { ...x0, id: S.pid, l: { ...l, key: S.key } }, jj = l.jadwal || j, d = dataP(x, j), b = x.berkas || {}, w = M.wajib(x, jj);
+  const ekstra = Object.keys(b).filter(k => !w.includes(k) && b[k] && b[k].id);
+  return `<div class="stack">${kepala(`<button data-a="keKeg">Rekap Kegiatan Marketing</button><span>›</span><button data-a="kePes">${esc(j.nama || jj.nama)}</button><span>›</span><span>${esc(x.nama)}</span>`)}${atas()}
+    <div class="card stack"><div class="row between"><h3>Detail peserta</h3><button class="btn pri" data-a="salinSemua">Salin semua data</button></div>
+      <div class="kv">${d.map(([k, v], i) => `<div class="k">${esc(k)}</div><div class="v">${esc(v || '–')}</div><div><button class="btn sm" data-a="salin" data-i="${i}" ${v ? '' : 'disabled'} aria-label="Salin ${esc(k)}">Salin</button></div>`).join('')}</div></div>
+    <div class="card stack"><h3>Berkas terlampir</h3>
+      <div class="tw"><table class="t" style="min-width:560px"><thead><tr><th>Berkas</th><th>Format</th><th>Nama berkas</th><th></th></tr></thead><tbody>
+      ${w.concat(ekstra).map(k => { const f = b[k]; return `<tr><td><b>${esc(M.labelBerkas(k, x))}</b></td><td><span class="fmt">${M.FORMAT_TXT[M.FORMAT[k] || 'any']}</span></td><td>${f && f.id ? esc(f.name || '–') : '<span class="pill warn">Belum diunggah</span>'}</td><td>${f && f.id ? `<button class="btn sm pri" data-a="unduh" data-j="${k}"${S.sibuk ? ' disabled' : ''}>${S.sibuk === k ? 'Mengunduh…' : 'Unduh'}</button>` : ''}</td></tr>`; }).join('')}
+      </tbody></table></div>${!S.drive ? '<div class="note warn">URL Apps Script berkas belum diatur (aplikasi marketing → Pengaturan).</div>' : ''}</div></div>`;
+}
+async function salin(t) {
+  try { await navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (er) { } a.remove(); }
+}
+const ekst = mime => /pdf/.test(mime) ? 'pdf' : /png/.test(mime) ? 'png' : 'jpg';
+document.addEventListener('input', e => { const t = e.target; if (t.dataset.a2 === 'q') { S.q = t.value; render(); } });
+document.addEventListener('change', e => { const t = e.target; if (t.dataset.a2 === 'fMk') { S.fMk = t.value; render(); } });
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'fLogin') return; e.preventDefault();
+  const raw = $('#lUser').value.trim().toLowerCase(), pw = $('#lPw').value, email = raw.includes('@') ? raw : `${raw}@${M.DOMAIN}`;
+  $('#lBtn').disabled = true; $('#lBtn').textContent = 'Masuk…';
+  try { await M.withTimeout(signInWithEmailAndPassword(auth, email, pw)); S.err = ''; }
+  catch (er) { const c = er.code || ''; S.err = /invalid-credential|wrong-password|user-not-found|invalid-email/.test(c) ? 'Email/username atau kata sandi salah.' : M.ramahErr(er); render(); }
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a; e.stopPropagation();
+  try {
+    if (a === 'keluar') { await signOut(auth); S.v = 'keg'; S.err = ''; render(); }
+    else if (a === 'buka') { S.jid = b.dataset.jid; S.v = 'pes'; S.q = ''; S.fMk = ''; render(); scrollTo(0, 0); }
+    else if (a === 'keKeg') { S.v = 'keg'; S.q = ''; render(); }
+    else if (a === 'kePes') { S.v = 'pes'; render(); }
+    else if (a === 'detail') { S.key = b.dataset.k; S.pid = b.dataset.pid; S.v = 'det'; render(); scrollTo(0, 0); }
+    else if (a === 'salin' || a === 'salinSemua') {
+      const l = S.links[S.key], x = { ...(l.peserta || {})[S.pid], id: S.pid, l: { ...l, key: S.key } }, d = dataP(x, S.jadwal[S.jid] || l.jadwal || {});
+      if (a === 'salin') { const [k, v] = d[+b.dataset.i]; await salin(v); toastMsg(`${k} disalin.`); }
+      else { await salin(d.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n')); toastMsg('Semua data peserta disalin. Tempel (Ctrl+V) di tempat tujuan.'); }
+    }
+    else if (a === 'unduh') {
+      const l = S.links[S.key], x = (l.peserta || {})[S.pid], k = b.dataset.j, f = (x.berkas || {})[k]; if (!f) return;
+      S.sibuk = k; S.err = ''; render();
+      try {
+        const r = await M.api(S.drive, { action: 'lihat', key: S.key, id: f.id, idToken: await auth.currentUser.getIdToken() });
+        const blob = await (await fetch(r.dataUrl)).blob();
+        M.unduh(blob, `${M.labelBerkas(k, x)} - ${x.nama || 'PESERTA'}.${ekst(blob.type)}`.replace(/[\\/:*?"<>|]+/g, ' '));
+      } catch (er) { S.err = M.ramahErr(er); }
+      S.sibuk = ''; render();
+    }
+    else if (a === 'unduhX') { const j = S.jadwal[S.jid]; M.unduh(M.xlsx('Peserta', M.barisPeserta(linksJ(S.jid), true)), `Peserta ${j.nama} ${j.mulai}.xlsx`.replace(/[\\/:*?"<>|]+/g, ' ')); }
+  } catch (er) { S.err = M.ramahErr(er); render(); }
+});
+render();
+</script>
+</body>
+</html>

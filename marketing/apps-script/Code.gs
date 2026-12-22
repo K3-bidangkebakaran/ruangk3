@@ -14,7 +14,7 @@
  *  - marketing / koordinator mengirim idToken Firebase; akun harus terdaftar & aktif di `mk_akun`,
  *    marketing hanya untuk link miliknya, koordinator untuk semua link.
  */
-const API_VER = 1;
+const API_VER = 2;
 const FB_API_KEY = 'AIzaSyA2ow2lR4Z3lX7zBcZC5Xg3eWlDm7KNAAg'; // kunci web Firebase (publik, sama dengan yang ada di aplikasi)
 const FB_DB = 'https://portal-k3-bidang-kebakaran-default-rtdb.asia-southeast1.firebasedatabase.app';
 const FB_ROOT = 'artifacts/k3-kebakaran-app-v5/public/data';
@@ -22,7 +22,10 @@ const FB_HDR = { Referer: 'https://ruangk3.com/' };
 const ROOT_NAME = 'Data Marketing'; // folder berkas marketing, sejajar folder Daftar Hadir di Drive yang sama
 const DH_NAME = 'Daftar Hadir & Dokumentasi - LPMI', PARENT_NAME = 'Ruangk3.com'; // dicari lewat nama (ID tidak disimpan di repo)
 const MAX_BYTES = 6 * 1024 * 1024;
-const JENIS = { ktp: 'KTP', foto: 'Pas Foto', ijazah: 'Ijazah', surat: 'Surat Pernyataan Tanggung Jawab Mutlak', sk: 'Surat Keterangan Aktif Bekerja', pakta: 'Pakta Integritas' };
+const JENIS = { ktp: 'KTP', foto: 'Pas Foto', ijazah: 'Ijazah', surat: 'SPTJM', sk: 'Surat Keterangan Aktif Bekerja', pakta: 'Pakta Integritas', sehat: 'Surat Keterangan Sehat', cv: 'CV' };
+/* format yang diterima per jenis: pas foto JPG/PNG, KTP PDF/JPG/PNG, lainnya PDF (aplikasi mengubah foto menjadi PDF sebelum dikirim) */
+const FORMAT = { foto: /^image\/(jpeg|png)$/, ktp: /^(application\/pdf|image\/(jpeg|png))$/, ijazah: /^application\/pdf$/, surat: /^application\/pdf$/, sk: /^application\/pdf$/, pakta: /^application\/pdf$/, sehat: /^application\/pdf$/, cv: /^application\/pdf$/ };
+const FORMAT_TXT = { foto: 'JPG/PNG', ktp: 'PDF/JPG/PNG' };
 
 function setup() {
   PropertiesService.getScriptProperties().deleteProperty('ROOT_ID'); // cari ulang letak folder (sejajar Daftar Hadir)
@@ -145,8 +148,8 @@ function folderPeserta_(l, p) {
 function decode_(req) {
   const m = /^data:([^;]+);base64,(.*)$/.exec(String(req.data || ''));
   if (!m) throw new Error('Berkas tidak valid');
-  const mime = m[1];
-  if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(mime)) throw new Error('Hanya foto (JPG/PNG) atau PDF');
+  const mime = m[1], jenis = String(req.jenis || '');
+  if (!(FORMAT[jenis] || /^$/).test(mime)) throw new Error(JENIS[jenis] + ' harus ' + (FORMAT_TXT[jenis] || 'PDF'));
   const bytes = Utilities.base64Decode(m[2]);
   if (bytes.length > MAX_BYTES) throw new Error('Berkas terlalu besar (maks. 5 MB)');
   return { mime: mime, bytes: bytes, ext: mime === 'application/pdf' ? 'pdf' : mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg' };

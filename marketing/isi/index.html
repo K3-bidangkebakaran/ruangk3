@@ -9,7 +9,7 @@
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../mk.css?v=1">
+<link rel="stylesheet" href="../mk.css?v=2">
 <style>
 /* Link client (tanpa login): ruangk3.com/marketing/isi/?k=<kode>. Data hanya bisa dibaca dengan kode di link. */
 .intro{padding:28px 20px 24px;display:flex;flex-direction:column;gap:22px;background:#fff}
@@ -155,7 +155,7 @@ document.addEventListener('change', async e => {
     const jenis = t.dataset.up, f = t.files && t.files[0]; t.value = ''; if (!f) return;
     ST.err = ''; ST.sibuk = jenis; render();
     try {
-      const d = await M.siapkanBerkas(f);
+      const d = await M.siapkanBerkas(f, jenis);
       if (!(L.peserta || {})[ST.pid]) await simpanP(ST.p);
       const r = await M.api(DRIVE, { action: 'upload', key: KEY, pid: ST.pid, jenis, data: d.data, name: d.name });
       await M.withTimeout(set(P(`mk_link/${KEY}/peserta/${ST.pid}/berkas/${jenis}`), { id: r.id, name: r.name, t: Date.now() }));

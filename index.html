@@ -1826,6 +1826,10 @@
                 <button id="nav-btn-riksa-petugas" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-riksa-petugas"><span>Petugas Riksa Uji</span></button>
                 <div class="admin-utama-only text-[10px] font-bold text-slate-500 uppercase tracking-wider pt-6 pb-2 px-4">PT Lintas Pengembangan Manajemen Indonesia</div>
                 <button id="nav-btn-marketing" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-marketing"><span>Akun Marketing</span></button>
+                <div id="mk-subnav" class="admin-utama-only dh-subnav" role="group" aria-label="Sub menu Akun Marketing">
+                    <button type="button" class="dh-sub" data-mkv="akun">Akun Marketing</button>
+                    <button type="button" class="dh-sub" data-mkv="rekap">Rekap Kegiatan Marketing</button>
+                </div>
                 <button id="nav-btn-daftarhadir" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-daftarhadir"><span>Daftar Hadir &amp; Dokumentasi</span></button>
                 <div id="dh-subnav" class="admin-utama-only dh-subnav" role="group" aria-label="Sub menu Daftar Hadir &amp; Dokumentasi">
                     <button type="button" class="dh-sub" data-dhv="rekap">Rekap Kegiatan</button>
@@ -2629,7 +2633,7 @@
                 <!-- KPI PIC (Admin Utama & Admin LPMI): dihitung dari data menu Daftar Hadir (kpiRender) -->
                 <div id="admin-panel-marketing" class="admin-panel hidden">
                     <div class="mk-wrap">
-                        <div class="mk-bar"><p>Akun aplikasi marketing: <b>Marketing</b> dan <b>Koordinator marketing</b>.</p><button type="button" id="btn-mk-muat" class="mk-btn">Muat ulang</button></div>
+                        <div class="mk-bar"><p id="mk-bar-teks">Akun aplikasi marketing: <b>Marketing</b> dan <b>Koordinator marketing</b>.</p><button type="button" id="btn-mk-muat" class="mk-btn">Muat ulang</button></div>
                         <iframe id="mk-frame" title="Akun Marketing" class="block w-full border-0 bg-white" style="height:calc(100vh - 12rem);min-height:560px"></iframe>
                     </div>
                 </div>
@@ -4821,7 +4825,7 @@
             
             document.querySelectorAll('.admin-utama-only').forEach(el => {
                 if (isUtama) { el.classList.remove('hidden'); } 
-                else if (isLpmi) { if (['nav-btn-marketing', 'admin-panel-marketing', 'nav-btn-daftarhadir', 'admin-panel-daftarhadir', 'nav-btn-timeline', 'nav-btn-kpipic', 'dh-subnav'].includes(el.id)) el.classList.remove('hidden'); else el.classList.add('hidden'); }
+                else if (isLpmi) { if (['nav-btn-marketing', 'admin-panel-marketing', 'mk-subnav', 'nav-btn-daftarhadir', 'admin-panel-daftarhadir', 'nav-btn-timeline', 'nav-btn-kpipic', 'dh-subnav'].includes(el.id)) el.classList.remove('hidden'); else el.classList.add('hidden'); }
                 else if (isBidang && el.classList.contains('bidang-access')) { el.classList.remove('hidden'); } 
                 else if (isEldi && el.classList.contains('eldi-access')) { el.classList.remove('hidden'); } 
                 else if (isViewer && el.closest('#admin-panel-pendapatan')) { el.classList.remove('hidden'); } 
@@ -10698,8 +10702,23 @@
         });
         document.getElementById('btn-dh-segarkan')?.addEventListener('click', () => window.dhMuat(true));
         /* Akun Marketing: halaman marketing/admin.html (akun Marketing & Koordinator marketing, node mk_akun) dimuat saat menu dibuka, pola sama dengan Portal PIC. */
-        window.mkBuka = function (ulang) { if (!dhIsAdmin()) return; const f = document.getElementById('mk-frame'); if (!f) return; try { localStorage.setItem('rk3_admin_at', String(Date.now())); } catch (e) {} if (ulang || !f.getAttribute('src') || f.getAttribute('src') === 'about:blank') f.src = '/marketing/admin.html'; };
-        document.getElementById('btn-mk-muat')?.addEventListener('click', () => window.mkBuka(true));
+        window.mkBuka = function (ulang, v) { // sub menu: akun (marketing/admin.html) | rekap (marketing/rekap.html)
+            if (!dhIsAdmin()) return; const f = document.getElementById('mk-frame'); if (!f) return;
+            try { localStorage.setItem('rk3_admin_at', String(Date.now())); if (v) localStorage.setItem('rk3_mk_view', v); else v = localStorage.getItem('rk3_mk_view') || 'akun'; } catch (e) { v = v || 'akun'; }
+            const src = v === 'rekap' ? '/marketing/rekap.html' : '/marketing/admin.html';
+            if (ulang || f.dataset.v !== v || !f.getAttribute('src') || f.getAttribute('src') === 'about:blank') { f.src = src; f.dataset.v = v; }
+            const t = document.getElementById('mk-bar-teks'); if (t) t.innerHTML = v === 'rekap' ? 'Rekap kegiatan dari koordinator marketing: peserta, data lengkap, dan berkas. Masuk dengan akun <b>Koordinator marketing</b>.' : 'Akun aplikasi marketing: <b>Marketing</b> dan <b>Koordinator marketing</b>.';
+            f.title = v === 'rekap' ? 'Rekap Kegiatan Marketing' : 'Akun Marketing';
+            document.querySelectorAll('#mk-subnav .dh-sub').forEach(b => { const on = b.dataset.mkv === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+            const ht = document.getElementById('admin-header-title'); if (ht) ht.innerText = v === 'rekap' ? 'Akun Marketing · Rekap Kegiatan Marketing' : 'Akun Marketing';
+        };
+        document.getElementById('mk-subnav')?.addEventListener('click', (e) => {
+            const b = e.target.closest('.dh-sub[data-mkv]'); if (!b) return; const v = b.dataset.mkv, pn = document.getElementById('admin-panel-marketing');
+            try { localStorage.setItem('rk3_mk_view', v); } catch (er) {}
+            if (!pn || pn.classList.contains('hidden')) document.getElementById('nav-btn-marketing')?.click(); // membuka panel (mkBuka memakai pilihan yang baru disimpan)
+            setTimeout(() => { window.mkBuka(false, v); if (window.innerWidth < 768) { const sb = document.getElementById('admin-sidebar'), ov = document.getElementById('admin-sidebar-overlay'); sb?.classList.add('-translate-x-full'); ov?.classList.add('hidden'); } }, 0);
+        });
+        document.getElementById('btn-mk-muat')?.addEventListener('click', () => window.mkBuka(true, document.getElementById('mk-frame')?.dataset.v));
         /* Database Peserta: aplikasi Daftar Hadir (iframe #dh-frame, window.dhDatabase.keDrive) mengumpulkan peserta semua kegiatan lalu
            menulisnya ke SATU Google Spreadsheet di Drive (Code.gs aksi saveDatabase, sheet Lulus/Cancel/Remedial); spreadsheet dibuka di tab baru. */
         let dhDbJalan = false;
