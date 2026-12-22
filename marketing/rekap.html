@@ -81,37 +81,19 @@ table.t{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
 <body>
 <div class="stack" id="root"><div id="view"><div class="empty">Memuat…</div></div></div>
 <script type="module">
-import { signInWithEmailAndPassword, signInAnonymously, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-import { onValue, get } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
+import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+import { onValue } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
 import * as M from './mk.js';
 const { $, esc } = M;
 const { auth, P } = M.fb('mk-rekap');
-const anon = M.fb('mk-rekap-web'); // pengguna anonim: hanya untuk membaca URL Apps Script (mk_pengaturan/drive)
-const S = { mode: '', adminErr: '', adminSibuk: (() => { try { return !!JSON.parse(localStorage.getItem('rk3_dh_cfg') || 'null') && !!localStorage.getItem('rk3_admin_at'); } catch (e) { return false; } })(), kode: '', user: null, me: null, meErr: '', jadwal: {}, links: {}, ok: { j: false, l: false }, drive: '', err: '', msg: '', v: 'keg', jid: '', key: '', pid: '', q: '', fMk: '', sibuk: '' };
+const S = { user: null, me: null, meErr: '', jadwal: {}, links: {}, ok: { j: false, l: false }, drive: '', err: '', msg: '', v: 'keg', jid: '', key: '', pid: '', q: '', fMk: '', sibuk: '' };
 const unsub = [];
 const jadwalList = () => Object.entries(S.jadwal).map(([id, j]) => ({ id, ...j })).sort((a, b) => String(b.mulai).localeCompare(String(a.mulai)) || String(a.nama).localeCompare(String(b.nama)));
 const linksJ = jid => Object.entries(S.links).filter(([, l]) => l && l.jid === jid).map(([k, l]) => ({ ...l, key: k })).sort((a, b) => String(a.pt).localeCompare(String(b.pt)));
 const pesertaJ = jid => linksJ(jid).flatMap(l => M.pesertaList(l).map(p => ({ ...p, l })));
 const toastMsg = m => { S.msg = m; render(); clearTimeout(S._t); S._t = setTimeout(() => { S.msg = ''; render(); }, 3500); };
 
-/* Admin web (panel admin, penanda rk3_admin_at 12 jam): data diambil lewat Apps Script marketing (aksi rekapAdmin) dengan Kode Akses Daftar Hadir
-   yang tersimpan di perangkat admin (rk3_dh_cfg.token). Apps Script membaca Firebase sebagai pemilik, jadi admin tidak perlu login koordinator. */
-function adminKode() {
-  try { const at = +localStorage.getItem('rk3_admin_at') || 0; if (!at || Date.now() - at > 12 * 3600e3) return ''; const c = JSON.parse(localStorage.getItem('rk3_dh_cfg') || 'null'); return (c && c.token) || ''; } catch (e) { return ''; }
-}
-async function muatAdmin() {
-  S.kode = adminKode(); if (!S.kode) return false;
-  S.adminSibuk = true; S.adminErr = ''; render();
-  try {
-    if (!S.drive) { if (!anon.auth.currentUser) await M.withTimeout(signInAnonymously(anon.auth)); S.drive = ((await M.withTimeout(get(anon.P('mk_pengaturan/drive')))).val() || {}).url || ''; }
-    if (!S.drive) throw new Error('URL Apps Script marketing belum diatur (aplikasi marketing → akun Koordinator → Pengaturan).');
-    const r = await M.api(S.drive, { action: 'rekapAdmin', kode: S.kode });
-    S.jadwal = r.jadwal || {}; S.links = r.link || {}; S.ok = { j: true, l: true }; S.mode = 'admin'; S.me = { nama: 'Admin web' }; S.dimuat = r.t || Date.now();
-  } catch (er) { S.adminErr = /Aksi tidak dikenal/.test(er.message) ? 'Apps Script marketing belum diperbarui (versi 3). Tempel ulang Code.gs + appsscript.json lalu Deploy versi baru.' : M.ramahErr(er); }
-  S.adminSibuk = false; render(); return S.mode === 'admin';
-}
 onAuthStateChanged(auth, u => {
-  if (S.mode === 'admin') return;
   unsub.splice(0).forEach(f => f()); S.user = u && !u.isAnonymous ? u : null; S.me = null; S.meErr = '';
   if (!S.user) { render(); return; }
   unsub.push(onValue(P('mk_akun/' + u.uid), s => {
@@ -135,9 +117,7 @@ function render() {
 }
 const atas = () => `${S.msg ? `<div class="note ok" role="status">${esc(S.msg)}</div>` : ''}${S.err ? `<div class="note bad" role="alert">${esc(S.err)}</div>` : ''}`;
 function view() {
-  if (S.adminSibuk) return '<div class="empty">Memuat rekap marketing…</div>';
-  if (S.mode === 'admin') return S.v === 'det' ? vDet() : S.v === 'pes' ? vPes() : vKeg();
-  if (!S.user) return (S.adminErr ? `<div class="note bad" role="alert">${esc(S.adminErr)}</div><div class="row"><button class="btn" data-a="cobaAdmin">Coba lagi</button></div><p class="muted">Sementara bisa masuk dengan akun Koordinator marketing:</p>` : '') + `<form class="card stack" id="fLogin" style="max-width:460px"><h3>Rekap Kegiatan Marketing</h3>
+  if (!S.user) return `<form class="card stack" id="fLogin" style="max-width:460px"><h3>Rekap Kegiatan Marketing</h3>
     <p class="muted">Data peserta berisi NIK dan berkas pribadi, jadi rekap dibuka dengan <b>akun Koordinator marketing</b> (dibuat di sub menu Akun Marketing). Cukup sekali di perangkat ini.</p>
     <div class="field"><label for="lUser">Email atau username koordinator</label><input id="lUser" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
     <div class="field"><label for="lPw">Kata sandi</label><input id="lPw" type="password" autocomplete="current-password" required></div>
@@ -146,7 +126,7 @@ function view() {
   if (!S.me || !S.ok.j || !S.ok.l) return '<div class="empty">Memuat data marketing…</div>';
   return S.v === 'det' ? vDet() : S.v === 'pes' ? vPes() : vKeg();
 }
-const kepala = (crumbs) => `<div class="row between"><nav class="crumb" aria-label="Lokasi">${crumbs}</nav><div class="row">${S.mode === 'admin' ? `<small>Diperbarui ${new Date(S.dimuat).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</small><button class="btn sm" data-a="muatUlang">Muat ulang data</button>` : `<small>${esc(S.me.nama)} · Koordinator</small><button class="btn sm" data-a="keluar">Keluar</button>`}</div></div>`;
+const kepala = (crumbs) => `<div class="row between"><nav class="crumb" aria-label="Lokasi">${crumbs}</nav><div class="row"><small>${esc(S.me.nama)} · Koordinator</small><button class="btn sm" data-a="keluar">Keluar</button></div></div>`;
 
 function vKeg() {
   const q = S.q.trim().toLowerCase(), js = jadwalList().filter(j => !q || `${j.nama} ${j.tempat || ''}`.toLowerCase().includes(q));
@@ -209,8 +189,7 @@ document.addEventListener('submit', async e => {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a; e.stopPropagation();
   try {
-    if (a === 'muatUlang' || a === 'cobaAdmin') { await muatAdmin(); }
-    else if (a === 'keluar') { await signOut(auth); S.v = 'keg'; S.err = ''; render(); }
+    if (a === 'keluar') { await signOut(auth); S.v = 'keg'; S.err = ''; render(); }
     else if (a === 'buka') { S.jid = b.dataset.jid; S.v = 'pes'; S.q = ''; S.fMk = ''; render(); scrollTo(0, 0); }
     else if (a === 'keKeg') { S.v = 'keg'; S.q = ''; render(); }
     else if (a === 'kePes') { S.v = 'pes'; render(); }
@@ -224,7 +203,7 @@ document.addEventListener('click', async e => {
       const l = S.links[S.key], x = (l.peserta || {})[S.pid], k = b.dataset.j, f = (x.berkas || {})[k]; if (!f) return;
       S.sibuk = k; S.err = ''; render();
       try {
-        const r = await M.api(S.drive, S.mode === 'admin' ? { action: 'lihat', key: S.key, id: f.id, kode: S.kode } : { action: 'lihat', key: S.key, id: f.id, idToken: await auth.currentUser.getIdToken() });
+        const r = await M.api(S.drive, { action: 'lihat', key: S.key, id: f.id, idToken: await auth.currentUser.getIdToken() });
         const blob = await (await fetch(r.dataUrl)).blob();
         M.unduh(blob, `${M.labelBerkas(k, x)} - ${x.nama || 'PESERTA'}.${ekst(blob.type)}`.replace(/[\\/:*?"<>|]+/g, ' '));
       } catch (er) { S.err = M.ramahErr(er); }
@@ -234,7 +213,6 @@ document.addEventListener('click', async e => {
   } catch (er) { S.err = M.ramahErr(er); render(); }
 });
 render();
-muatAdmin();
 </script>
 </body>
 </html>
