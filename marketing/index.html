@@ -212,13 +212,19 @@ function vMatriks() {
         <div class="row"><button class="btn out sm" type="button" data-a="ubahJ" data-id="${j.id}">Ubah jadwal</button><button class="btn sm" type="button" data-a="go" data-s="peserta" data-jid="${j.id}">Lihat peserta</button></div></section>` : ''}
     </main><div class="foot"><button class="btn" type="button" data-a="baruJ">Buat jadwal</button></div>`;
 }
+const kurangJ = e => { const t = e.jenis || ''; return !t ? 'Pilih nama kegiatan dulu' : t === 'damkar' && !e.kelasDamkar ? 'Pilih kelas Damkar dulu' : M.PROG_BID[t] && t !== 'ptp' && !(e.prog || []).length ? 'Centang minimal satu program' : t === 'lain' && !String(e.nama || '').trim() ? 'Ketik nama kegiatan dulu' : !e.mulai || !e.selesai ? 'Isi tanggal mulai dan selesai' : e.selesai < e.mulai ? 'Tanggal selesai sebelum tanggal mulai' : ''; };
 function vJadwal() {
-  const e = S.ed, on = M.syaratOn(e), banyak = M.SYARAT.filter(([k]) => on[k]).length, tglSalah = e.mulai && e.selesai && e.selesai < e.mulai, siap = e.nama.trim() && e.mulai && e.selesai && !tglSalah;
+  const e = S.ed, on = M.syaratOn(e), banyak = M.SYARAT.filter(([k]) => on[k]).length, tglSalah = e.mulai && e.selesai && e.selesai < e.mulai, siap = !kurangJ(e);
   const tut = e.mulai ? M.batasTxt(M.tutupDari(e.mulai, e.zona), e.zona) : '', nama = [...new Set(jadwalList().map(j => j.nama))];
   const tf = (k, ket) => `<div class="tpl"><span class="muted" style="color:#2A3950">${ket}</span><label class="f">${'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1565C0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7zM14 3v4h4"/></svg>'}<span>${S.sibuk === 'tpl-' + k ? 'Mengunggah…' : esc((e.tpl && e.tpl[k] && e.tpl[k].name) || 'Belum ada, pilih berkas')}</span><b>${e.tpl && e.tpl[k] ? 'Ganti' : 'Pilih'}</b><input type="file" accept=".pdf,.doc,.docx,image/*" data-tpl="${k}" aria-label="Format ${k === 'pakta' ? 'pakta integritas' : 'surat pernyataan'}"></label></div>`;
   return `${hd(e.id ? 'Ubah jadwal' : 'Buat jadwal', 'Koordinator', 'Kembali ke matriks jadwal')}
     <main class="main" style="gap:24px">${errBox()}
-      <div class="fl"><label class="lb" for="jNama">Nama kegiatan</label><input class="in up" id="jNama" data-j="nama" list="dlNama" autocomplete="off" autocapitalize="characters" placeholder="CONTOH: AHLI K3 UMUM" value="${esc(e.nama)}"><datalist id="dlNama">${nama.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+      <div class="fl"><label class="lb" for="jJenis">Nama kegiatan</label><select class="in" id="jJenis" data-j="jenis">${['<option value="">— Pilih kegiatan —</option>'].concat(M.JENIS.map(([v, l]) => `<option value="${v}"${e.jenis === v ? ' selected' : ''}>${esc(l)}</option>`)).join('')}</select>
+        ${e.jenis === 'lain' ? `<input class="in up" id="jNama" data-j="nama" list="dlNama" autocomplete="off" autocapitalize="characters" placeholder="KETIK NAMA KEGIATAN" value="${esc(e.nama)}" aria-label="Nama kegiatan lainnya"><datalist id="dlNama">${nama.map(n => `<option value="${esc(n)}">`).join('')}</datalist>` : ''}
+        ${e.jenis === 'damkar' ? `<label class="lb" for="jKd" style="margin-top:6px">Kelas</label><select class="in" id="jKd" data-j="kelasDamkar"><option value="">— Pilih kelas —</option>${M.KELAS_DAMKAR.map(k => `<option value="${k}"${e.kelasDamkar === k ? ' selected' : ''}>Kelas ${k}</option>`).join('')}</select>` : ''}
+        ${e.jenis === 'angkat' || e.jenis === 'ptp' ? `<p class="ok-note">${e.jenis === 'angkat' ? 'Jenis alat dan kelas' : 'Program (Ahli K3, Teknisi, Operator alat)'} dipilih per peserta saat client / marketing mengisi data peserta.</p>` : ''}
+        ${M.PROG_BID[e.jenis] && e.jenis !== 'ptp' ? `<fieldset style="margin:6px 0 0;padding:0;border:0;min-width:0"><legend class="lb" style="padding:0">Program / kelas</legend><p class="muted" style="margin:2px 0 8px">Sama dengan pilihan di Input Kegiatan Daftar Hadir. Lebih dari satu program: peserta memilih programnya.</p><div class="card">${M.PROG_BID[e.jenis].prog.map(p => `<label class="syl"><input type="checkbox" data-pg="${esc(p)}"${(e.prog || []).includes(p) ? ' checked' : ''}><span>${esc(p)}</span></label>`).join('')}</div></fieldset>` : ''}
+        ${e.jenis ? `<p class="muted">Judul: <b>${esc(M.judulJadwal(e) || '–')}</b></p>` : ''}</div>
       <div><div class="g2"><div class="fl"><label class="lb" for="jA">Mulai</label><input class="in" id="jA" type="date" data-j="mulai" value="${esc(e.mulai)}"></div><div class="fl"><label class="lb" for="jB">Selesai</label><input class="in" id="jB" type="date" data-j="selesai" value="${esc(e.selesai)}"></div></div>
         ${tglSalah ? '<p class="err" role="alert" style="margin-top:8px">Tanggal selesai harus sama atau setelah tanggal mulai.</p>' : ''}${tut ? `<p class="muted" style="margin-top:8px">Link client tertutup otomatis di H-1. Batas pengisian: ${esc(tut)}.</p>` : ''}</div>
       <div class="g2"><div class="fl"><label class="lb" for="jT">Tempat</label><input class="in up" id="jT" data-j="tempat" autocomplete="off" placeholder="KOTA / LOKASI" value="${esc(e.tempat)}"></div><div class="fl"><label class="lb" for="jZ">Zona waktu</label><select class="in" id="jZ" data-j="zona">${Object.keys(M.ZONA).map(z => `<option${e.zona === z ? ' selected' : ''}>${z}</option>`).join('')}</select></div></div>
@@ -228,7 +234,7 @@ function vJadwal() {
         ${on.pakta ? tf('pakta', 'Format pakta integritas dari LPMI. Client mengunduh, menandatangani, lalu mengunggahnya kembali.') : ''}${on.ijazah ? tf('surat', 'Contoh surat pernyataan tanggung jawab mutlak, untuk peserta yang hanya punya fotokopi ijazah.') : ''}</div></fieldset>
       ${e.id ? '<button class="btn link bad" type="button" data-a="hapusJ">Hapus jadwal ini</button>' : ''}
     </main>
-    <div class="foot"><span class="muted c" aria-live="polite">${siap ? (banyak ? banyak + ' berkas wajib per peserta' : 'Tanpa berkas persyaratan') : 'Isi nama kegiatan dan tanggal dulu'}</span><button class="btn" type="button" data-a="simpanJ"${siap && !S.sibuk ? '' : ' disabled'}>${e.id ? 'Simpan perubahan' : 'Simpan ke matriks'}</button></div>`;
+    <div class="foot"><span class="muted c" aria-live="polite">${siap ? (banyak ? banyak + ' berkas wajib per peserta' : 'Tanpa berkas persyaratan') : esc(kurangJ(e))}</span><button class="btn" type="button" data-a="simpanJ"${siap && !S.sibuk ? '' : ' disabled'}>${e.id ? 'Simpan perubahan' : 'Simpan ke matriks'}</button></div>`;
 }
 function vSet() {
   return `${hd('Pengaturan', 'Koordinator')}<main class="main">${errBox()}${S.msg ? `<div class="ok-note">${esc(S.msg)}</div>` : ''}
@@ -294,8 +300,8 @@ function vPeserta(c) {
   const total = mine.concat(lain).reduce((a, g) => a + g.ps.length, 0), nPt = mine.concat(lain).filter(g => g.ps.length).length;
   const isiG = g => { const penuh = S.buka[g.pt + g.mk] || g.ps.length <= 4, ps = penuh ? g.ps : g.ps.slice(0, 3), bukaNik = K || g.saya;
     return `<section class="gp"><div class="gh${g.saya && !K ? ' saya' : ''}"><div><h2>${esc(g.pt)}</h2><span style="font-weight:600;white-space:nowrap">${g.ps.length} peserta</span></div><span>Marketing: <strong style="color:var(--ink)">${esc(g.mk)}</strong></span></div>
-      ${ps.map(p => { const ok = g.l ? M.lengkap(p, j) : !!p.ok, kur = g.l ? M.kurangData(p).concat(M.kurangBerkas(p, j).map(k => M.labelBerkas(k, p))) : [];
-        return `<div class="pp"><div class="t"><button type="button" class="tx" ${g.l ? `data-a="go" data-s="pdetail" data-k="${g.l.key}" data-pid="${p.id}"` : 'disabled'}><b>${esc(p.nama || '(tanpa nama)')}</b>${bukaNik ? `<span>NIK ${esc(p.nik || '–')}</span>` : `<span class="kunci">${ic.lock}NIK disembunyikan</span>`}</button><span class="pill${ok ? '' : ' kurang'}">${ok ? 'Lengkap' : 'Belum lengkap'}</span></div>
+      ${ps.map(p => { const ok = g.l ? M.lengkap(p, j) : !!p.ok, kur = g.l ? M.kurangData(p, j).concat(M.kurangBerkas(p, j).map(k => M.labelBerkas(k, p))) : [];
+        return `<div class="pp"><div class="t"><button type="button" class="tx" ${g.l ? `data-a="go" data-s="pdetail" data-k="${g.l.key}" data-pid="${p.id}"` : 'disabled'}><b>${esc(p.nama || '(tanpa nama)')}</b>${g.l && M.kelasPeserta(p, j) && M.pilihanKelas(j) ? `<span>${esc(M.kelasPeserta(p, j))}</span>` : ''}${bukaNik ? `<span>NIK ${esc(p.nik || '–')}</span>` : `<span class="kunci">${ic.lock}NIK disembunyikan</span>`}</button><span class="pill${ok ? '' : ' kurang'}">${ok ? 'Lengkap' : 'Belum lengkap'}</span></div>
           ${!ok && g.l ? `<div class="mt"><span>${esc(kur.join(', '))}</span>${tut || K ? `<button type="button" class="btn dark sm" data-a="go" data-s="pberkas" data-k="${g.l.key}" data-pid="${p.id}" style="height:44px">Lengkapi</button>` : `<a class="btn dark sm" style="height:44px" href="${esc(M.waUrl(M.pesanKurang(g.l, p)))}" target="_blank" rel="noopener">Minta kekurangan</a>`}</div>` : ''}</div>`; }).join('')}
       ${g.ps.length > 4 ? `<button type="button" class="more" data-a="lebih" data-g="${esc(g.pt + g.mk)}">${penuh ? 'Tampilkan lebih sedikit' : `Tampilkan ${g.ps.length - 3} peserta lagi`}</button>` : ''}${!g.ps.length ? '<div class="pp"><span class="muted">Belum ada peserta</span></div>' : ''}</section>`; };
   return `<header class="hd tinggi"><div class="row1"><button class="ikon" type="button" data-a="back" aria-label="Kembali">${ic.back}</button><h1>Semua peserta</h1><span class="r">${peranTxt().split(' ')[0]}</span></div>
@@ -313,7 +319,7 @@ function vPDetail(c) {
   const l = S.links[c.k], p = l && (l.peserta || {})[c.pid]; if (!p) return `${hd('Peserta')}<main class="main"><p class="muted">Peserta tidak ditemukan.</p></main>`;
   const j = l.jadwal || {}, b = p.berkas || {}, w = M.wajib(p, j);
   return `${hd('Data peserta', l.pt)}<main class="main">${errBox()}
-    <dl class="dl"><div><dt>Nama</dt><dd>${esc(p.nama)}</dd></div><div><dt>NIK</dt><dd>${esc(p.nik)}</dd></div><div><dt>Tempat, tgl lahir</dt><dd>${esc(p.tempat)}, ${esc(p.tgl)}</dd></div><div><dt>Perusahaan</dt><dd>${esc(p.pt || l.pt)}</dd></div><div><dt>Alamat</dt><dd>${esc(p.alamat)}</dd></div><div><dt>Ijazah</dt><dd>${p.ijazah === 'kopi' ? 'Fotokopi legalisir' : 'Asli'}</dd></div><div><dt>Diisi oleh</dt><dd>${p.by === 'client' ? 'Client (link)' : 'Marketing'}</dd></div></dl>
+    <dl class="dl"><div><dt>Nama</dt><dd>${esc(p.nama)}</dd></div>${M.kelasPeserta(p, j) ? `<div><dt>${j.jenis === 'angkat' ? 'Jenis alat' : 'Program / kelas'}</dt><dd>${esc(M.kelasPeserta(p, j))}</dd></div>` : ''}<div><dt>NIK</dt><dd>${esc(p.nik)}</dd></div><div><dt>Tempat, tgl lahir</dt><dd>${esc(p.tempat)}, ${esc(p.tgl)}</dd></div><div><dt>Perusahaan</dt><dd>${esc(p.pt || l.pt)}</dd></div><div><dt>Alamat</dt><dd>${esc(p.alamat)}</dd></div><div><dt>Ijazah</dt><dd>${p.ijazah === 'kopi' ? 'Fotokopi legalisir' : 'Asli'}</dd></div><div><dt>Diisi oleh</dt><dd>${p.by === 'client' ? 'Client (link)' : 'Marketing'}</dd></div></dl>
     <h2 style="font-size:16px">Berkas</h2><div class="bklist">${w.map(k => `<div class="bk${b[k] ? ' ada' : ''}"><div class="bk-t"><b>${esc(M.labelBerkas(k, p))}</b><span class="${b[k] ? 'okc' : 'muted'}">${b[k] ? esc(b[k].name || 'Terunggah') : 'Belum ada'}</span></div>${b[k] ? `<button type="button" class="btn sec sm" data-a="lihat" data-k="${c.k}" data-id="${esc(b[k].id)}" aria-label="Lihat ${esc(M.labelBerkas(k, p))}">Lihat</button>` : ''}</div>`).join('')}</div></main>
     <div class="foot"><button class="btn out" type="button" data-a="go" data-s="pform" data-k="${c.k}" data-pid="${c.pid}">Ubah data</button><button class="btn" type="button" data-a="go" data-s="pberkas" data-k="${c.k}" data-pid="${c.pid}">Unggah / ganti berkas</button></div>`;
 }
@@ -326,7 +332,7 @@ function siapP(c) { // salinan kerja peserta untuk formulir marketing
 function vPForm(c) {
   const l = S.links[c.k]; if (!l) return `${hd('Tambah peserta')}<main class="main"><p class="muted">Client tidak ditemukan.</p></main>`;
   const p = siapP(c), dob = p.nik && p.nik.length === 16 && M.pesertaList(l).find(x => x.id !== c.pid && x.nik === p.nik), baru = !(l.peserta || {})[c.pid];
-  return `${hd(baru ? 'Tambah peserta' : 'Ubah peserta', baru ? 'Langkah 1 dari 2' : '')}${errBox()}<div id="form" style="background:#fff;display:flex;flex-direction:column;flex:1">${M.formHtml(p, { ptKunci: true, alamatKet: 'Perusahaan mengikuti client. Alamat disalin dari peserta sebelumnya.', nikDobel: dob ? `NIK ini sudah dipakai ${dob.nama}.` : '', hapus: !baru })}</div>`;
+  return `${hd(baru ? 'Tambah peserta' : 'Ubah peserta', baru ? 'Langkah 1 dari 2' : '')}${errBox()}<div id="form" style="background:#fff;display:flex;flex-direction:column;flex:1">${M.formHtml(p, { jadwal: l.jadwal || {}, ptKunci: true, alamatKet: 'Perusahaan mengikuti client. Alamat disalin dari peserta sebelumnya.', nikDobel: dob ? `NIK ini sudah dipakai ${dob.nama}.` : '', hapus: !baru })}</div>`;
 }
 function vPBerkas(c) {
   const l = S.links[c.k], p0 = l && (l.peserta || {})[c.pid]; if (!p0) return `${hd('Berkas')}<main class="main"><p class="muted">Simpan data peserta dulu.</p></main>`;
@@ -342,18 +348,19 @@ async function ringkasSimpan(k) { const l = S.links[k]; if (!l || !l.rid) return
 /* ringkasan tanpa NIK (mk_ringkas/{jid}/{rid}) disegarkan oleh pemilik link (marketing) / koordinator setiap data link berubah, termasuk isian client */
 const RK_H = {}, rkSig = r => JSON.stringify([r.pt, r.mkNama, r.peserta]);
 let rkT = 0; function ringkasSemua() { clearTimeout(rkT); rkT = setTimeout(async () => { for (const [k, l] of Object.entries(S.links)) { if (!l || !l.rid || !l.jid || (!koor() && l.mk !== S.me.uid)) continue; const r = M.ringkas({ ...l, key: k }), h = rkSig(r); if (RK_H[k] === h) continue; try { await M.withTimeout(set(P(`mk_ringkas/${l.jid}/${l.rid}`), r)); RK_H[k] = h; } catch (e) { } } }, 1500); }
-function edBaru(o = {}) { S.ed = { id: '', nama: o.nama || '', mulai: o.mulai || '', selesai: o.selesai || '', tempat: '', zona: 'WITA', syarat: { ...M.SYARAT_AWAL }, tpl: {} }; go('jadwal'); }
+function edBaru(o = {}) { const sm = o.nama ? jadwalList().find(j => j.nama === o.nama) : null; S.ed = { id: '', jenis: sm ? (sm.jenis || 'lain') : '', kelasDamkar: sm ? sm.kelasDamkar || '' : '', prog: sm ? [...(sm.prog || [])] : [], nama: o.nama || '', mulai: o.mulai || '', selesai: o.selesai || '', tempat: '', zona: 'WITA', syarat: { ...M.SYARAT_AWAL }, tpl: {} }; go('jadwal'); }
 async function simpanJadwal() {
   const e = S.ed, jid = e.id || push(P('mk_jadwal')).key, now = Date.now();
-  const obj = { nama: e.nama.trim().toUpperCase(), mulai: e.mulai, selesai: e.selesai, tempat: (e.tempat || '').trim().toUpperCase(), zona: e.zona || 'WITA', syarat: M.syaratOn(e), tpl: e.tpl || {}, t: now, by: S.me.uid, dibuat: (S.jadwal[jid] || {}).dibuat || now };
-  const up = { [`mk_jadwal/${jid}`]: obj }, snap = { nama: obj.nama, mulai: obj.mulai, selesai: obj.selesai, tempat: obj.tempat, zona: obj.zona, syarat: obj.syarat, tpl: obj.tpl }, tutup = M.tutupDari(obj.mulai, obj.zona);
+  const jenis = e.jenis || 'lain', prog = M.PROG_BID[jenis] && jenis !== 'ptp' ? M.PROG_BID[jenis].prog.filter(p => (e.prog || []).includes(p)) : [];
+  const obj = { jenis, kelasDamkar: jenis === 'damkar' ? e.kelasDamkar || '' : '', prog, nama: M.judulJadwal({ ...e, jenis, prog }), mulai: e.mulai, selesai: e.selesai, tempat: (e.tempat || '').trim().toUpperCase(), zona: e.zona || 'WITA', syarat: M.syaratOn(e), tpl: e.tpl || {}, t: now, by: S.me.uid, dibuat: (S.jadwal[jid] || {}).dibuat || now };
+  const up = { [`mk_jadwal/${jid}`]: obj }, snap = { nama: obj.nama, jenis: obj.jenis, kelasDamkar: obj.kelasDamkar, prog: obj.prog, mulai: obj.mulai, selesai: obj.selesai, tempat: obj.tempat, zona: obj.zona, syarat: obj.syarat, tpl: obj.tpl }, tutup = M.tutupDari(obj.mulai, obj.zona);
   linksJ(jid).forEach(l => { up[`mk_link/${l.key}/jadwal`] = snap; up[`mk_link/${l.key}/tutup`] = tutup; }); // link client ikut jadwal terbaru
   await M.withTimeout(update(P(''), up));
   S.sel = jid; S.yr = +obj.mulai.slice(0, 4); S.q = Math.floor((+obj.mulai.slice(5, 7) - 1) / 3);
 }
 async function buatLinks(jid) {
   const j = S.jadwal[jid], dr = S.draft[jid] || []; if (!dr.length) return;
-  const snap = { nama: j.nama, mulai: j.mulai, selesai: j.selesai, tempat: j.tempat || '', zona: j.zona || 'WITA', syarat: M.syaratOn(j), tpl: j.tpl || {} }, up = {}, now = Date.now();
+  const snap = { nama: j.nama, jenis: j.jenis || 'lain', kelasDamkar: j.kelasDamkar || '', prog: j.prog || [], mulai: j.mulai, selesai: j.selesai, tempat: j.tempat || '', zona: j.zona || 'WITA', syarat: M.syaratOn(j), tpl: j.tpl || {} }, up = {}, now = Date.now();
   dr.forEach(pt => { const k = M.kode(10), rid = M.kode(12); const l = { jid, pt, alamat: '', mk: S.me.uid, mkNama: S.me.nama, mkHp: S.me.hp || '', jadwal: snap, tutup: M.tutupDari(j.mulai, j.zona), dibuat: now, rid }; up[`mk_link/${k}`] = l; up[`mk_ringkas/${jid}/${rid}`] = M.ringkas(l); });
   await M.withTimeout(update(P(''), up)); S.draft[jid] = [];
 }
@@ -384,22 +391,17 @@ document.addEventListener('input', e => {
   const t = e.target, c = cur();
   if (t.dataset.j && S.ed) { if (t.type === 'date' || t.tagName === 'SELECT') return; const pos = t.selectionStart, v = t.value.toUpperCase(); if (v !== t.value) { t.value = v; try { t.setSelectionRange(pos, pos); } catch (er) { } } S.ed[t.dataset.j] = v; footJ(); return; }
   if (t.id === 'cTempel') { S.teks = t.value; return; }
-  if (c.s === 'pform' && t.dataset.f && S.p) {
-    const f = t.dataset.f;
-    if (f === 'nik') S.p.nik = t.value.replace(/\D/g, '').slice(0, 16);
-    else if (f === 'tgl') { const d = t.value.replace(/\D/g, '').slice(0, 8); S.p.tgl = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/'); }
-    else S.p[f] = t.value.toUpperCase();
-    render();
-  }
+  if (c.s === 'pform' && t.dataset.f && S.p) { M.isiKolom(S.p, t.dataset.f, t.value); render(); }
 });
 function footJ() { // perbarui tombol Simpan & ringkasan formulir jadwal tanpa render ulang (kolom yang sedang diketik/diketuk tidak diganti)
   const e = S.ed, b = $('[data-a=simpanJ]'), sp = b && b.previousElementSibling; if (!e || !b) return;
-  const siap = e.nama.trim() && e.mulai && e.selesai && !(e.selesai < e.mulai), n = M.SYARAT.filter(([k]) => M.syaratOn(e)[k]).length;
-  b.disabled = !siap || !!S.sibuk; if (sp) sp.textContent = siap ? (n ? n + ' berkas wajib per peserta' : 'Tanpa berkas persyaratan') : 'Isi nama kegiatan dan tanggal dulu';
+  const siap = !kurangJ(e), n = M.SYARAT.filter(([k]) => M.syaratOn(e)[k]).length;
+  b.disabled = !siap || !!S.sibuk; if (sp) sp.textContent = siap ? (n ? n + ' berkas wajib per peserta' : 'Tanpa berkas persyaratan') : kurangJ(e);
 }
 document.addEventListener('change', async e => {
   const t = e.target, c = cur();
-  if (t.dataset.j && S.ed) { if (t.type === 'date' || t.tagName === 'SELECT') { S.ed[t.dataset.j] = t.value; render(); } return; } // kolom teks: sudah lewat 'input' (render ulang di sini mengganti kolom yang baru diketuk)
+  if (t.dataset.j && S.ed) { if (t.type === 'date' || t.tagName === 'SELECT') { S.ed[t.dataset.j] = t.value; if (t.dataset.j === 'jenis') { S.ed.prog = []; S.ed.kelasDamkar = ''; if (t.value !== 'lain') S.ed.nama = ''; } render(); } return; } // kolom teks: sudah lewat 'input' (render ulang di sini mengganti kolom yang baru diketuk)
+  if (t.dataset.pg && S.ed) { const pg = t.dataset.pg, cur = S.ed.prog || []; S.ed.prog = t.checked ? cur.concat(pg) : cur.filter(x => x !== pg); render(); return; }
   if (t.dataset.sy && S.ed) { S.ed.syarat = { ...M.syaratOn(S.ed), [t.dataset.sy]: t.checked }; render(); return; }
   if (t.dataset.a2 === 'salin' && S.ed) { const j = S.jadwal[t.value]; if (j) { S.ed.syarat = M.syaratOn(j); S.ed.tpl = { ...(j.tpl || {}) }; } render(); return; }
   if (t.dataset.a2 === 'fMk') { S.fMk = t.value; render(); return; }
@@ -438,7 +440,7 @@ document.addEventListener('click', async e => {
     else if (a === 'yr') { S.yr += +b.dataset.d; S.sel = ''; render(); }
     else if (a === 'pilihJ') { S.sel = S.sel === b.dataset.id ? '' : b.dataset.id; render(); }
     else if (a === 'baruJ') { const m = b.dataset.m; edBaru(m !== undefined ? { nama: b.dataset.nama, mulai: `${S.yr}-${String(+m + 1).padStart(2, '0')}-01` } : {}); }
-    else if (a === 'ubahJ') { const j = S.jadwal[b.dataset.id]; S.ed = { id: b.dataset.id, ...JSON.parse(JSON.stringify(j)), syarat: M.syaratOn(j), tpl: { ...(j.tpl || {}) }, zona: j.zona || 'WITA', tempat: j.tempat || '' }; go('jadwal'); }
+    else if (a === 'ubahJ') { const j = S.jadwal[b.dataset.id]; S.ed = { id: b.dataset.id, ...JSON.parse(JSON.stringify(j)), jenis: j.jenis || 'lain', prog: [...(j.prog || [])], kelasDamkar: j.kelasDamkar || '', syarat: M.syaratOn(j), tpl: { ...(j.tpl || {}) }, zona: j.zona || 'WITA', tempat: j.tempat || '' }; go('jadwal'); }
     else if (a === 'simpanJ') { b.disabled = true; b.textContent = 'Menyimpan…'; await simpanJadwal(); toast('Jadwal tersimpan. Tampil di semua akun marketing.'); S.ed = null; back(); }
     else if (a === 'hapusJ') {
       const ls = linksJ(S.ed.id), np = ls.reduce((x, l) => x + M.pesertaList(l).length, 0);
@@ -471,7 +473,7 @@ document.addEventListener('click', async e => {
     else if (a === 'lanjut' && c.s === 'pform') {
       const l = S.links[c.k], lama = (l.peserta || {})[c.pid] || {}, p = S.p, now = Date.now();
       b.disabled = true; b.textContent = 'Menyimpan…';
-      const ob = { nik: p.nik, nama: p.nama, tempat: p.tempat, tgl: p.tgl, pt: l.pt, alamat: p.alamat, ijazah: p.ijazah === 'kopi' ? 'kopi' : 'asli', berkas: lama.berkas || {}, t0: lama.t0 || now, t: now, by: lama.by || S.me.uid };
+      const ob = { nik: p.nik, nama: p.nama, tempat: p.tempat, tgl: p.tgl, pt: l.pt, alamat: p.alamat, alat: p.alat || '', kls: p.kls || '', kelas: M.kelasPeserta(p, l.jadwal || {}), ijazah: p.ijazah === 'kopi' ? 'kopi' : 'asli', berkas: lama.berkas || {}, t0: lama.t0 || now, t: now, by: lama.by || S.me.uid };
       await M.withTimeout(set(P(`mk_link/${c.k}/peserta/${c.pid}`), ob)); tambal(c.k, c.pid, ob);
       await ringkasSimpan(c.k); S.p = null; S.nav[S.nav.length - 1] = { s: 'pberkas', k: c.k, pid: c.pid }; render(); window.scrollTo(0, 0);
     }

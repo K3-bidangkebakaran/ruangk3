@@ -101,8 +101,8 @@ function view() {
   if (ST.scr === 'daftar') {
     const ps = M.pesertaList(L);
     return `<div class="top"><span class="pt">${esc(L.pt)}</span><h1>${ps.length} peserta terdaftar</h1><p>Bisa diisi atau dilengkapi sampai ${esc(batas())}.</p></div>
-      <main class="main" style="background:#fff;padding-top:0">${ps.length ? `<ol class="ps">${ps.map((p, i) => { const k = M.kurangBerkas(p, j).length + M.kurangData(p).length;
-        return `<li><span class="no">${i + 1}</span><button type="button" class="nm" data-a="ubah" data-pid="${p.id}" aria-label="Ubah data ${esc(p.nama)}">${esc(p.nama || '(tanpa nama)')}${k ? `<small>Kurang ${k} ${M.kurangData(p).length ? 'isian/berkas' : 'berkas'}</small>` : ''}</button>${k ? `<button type="button" class="btn dark sm" data-a="lengkapi" data-pid="${p.id}">Lengkapi</button>` : '<span class="okt">Lengkap</span>'}</li>`; }).join('')}</ol>` : '<p class="muted">Belum ada peserta. Tekan Tambah peserta.</p>'}
+      <main class="main" style="background:#fff;padding-top:0">${ps.length ? `<ol class="ps">${ps.map((p, i) => { const k = M.kurangBerkas(p, j).length + M.kurangData(p, j).length;
+        return `<li><span class="no">${i + 1}</span><button type="button" class="nm" data-a="ubah" data-pid="${p.id}" aria-label="Ubah data ${esc(p.nama)}">${esc(p.nama || '(tanpa nama)')}${k ? `<small>Kurang ${k} ${M.kurangData(p, j).length ? 'isian/berkas' : 'berkas'}</small>` : ''}</button>${k ? `<button type="button" class="btn dark sm" data-a="lengkapi" data-pid="${p.id}">Lengkapi</button>` : '<span class="okt">Lengkap</span>'}</li>`; }).join('')}</ol>` : '<p class="muted">Belum ada peserta. Tekan Tambah peserta.</p>'}
       <span class="muted" aria-live="polite">${L.selesai ? 'Marketing sudah diberi tahu. Anda masih bisa menambah peserta lewat link ini.' : 'Tekan "Semua peserta sudah diisi" jika tidak ada peserta lain.'}</span></main>
       <div class="foot"><button class="btn" type="button" data-a="tambah">Tambah peserta</button><button class="btn sec" type="button" data-a="selesai"${ps.length ? '' : ' disabled'}>${L.selesai ? 'Marketing sudah diberi tahu' : 'Semua peserta sudah diisi'}</button></div>`;
   }
@@ -110,7 +110,7 @@ function view() {
   if (ST.scr === 'form') {
     const dob = ST.p.nik && ST.p.nik.length === 16 && M.pesertaList(L).find(x => x.id !== ST.pid && x.nik === ST.p.nik);
     return `<header class="hd"><button class="ikon" type="button" data-a="kembali" aria-label="Kembali ke daftar peserta">${ic.back}</button><h1>Data peserta ${no()}</h1><span class="r">Langkah 1 dari 2</span></header>
-      <div id="form" style="background:#fff;display:flex;flex-direction:column;flex:1">${M.formHtml(ST.p, { ptKunci: true, alamatKet: 'Nama perusahaan terisi otomatis. Alamat disalin dari peserta sebelumnya.', nikDobel: dob ? `NIK ini sudah dipakai ${dob.nama}.` : '', hapus: !!(L.peserta || {})[ST.pid] })}</div>`;
+      <div id="form" style="background:#fff;display:flex;flex-direction:column;flex:1">${M.formHtml(ST.p, { jadwal: J(), ptKunci: true, alamatKet: 'Nama perusahaan terisi otomatis. Alamat disalin dari peserta sebelumnya.', nikDobel: dob ? `NIK ini sudah dipakai ${dob.nama}.` : '', hapus: !!(L.peserta || {})[ST.pid] })}</div>`;
   }
   if (ST.scr === 'berkas') {
     const p = ST.p, b = M.berkasHtml(p, j, { sibuk: ST.sibuk, err: ST.err }), lengkap = M.lengkap(p, j), sudah = M.wajib(p, j).filter(k => p.berkas && p.berkas[k] && p.berkas[k].id).length;
@@ -127,7 +127,7 @@ function view() {
 /* ---------- simpan ---------- */
 async function simpanP(p) {
   const now = Date.now(), lama = (L.peserta || {})[ST.pid] || {};
-  const obj = { nik: p.nik || '', nama: p.nama || '', tempat: p.tempat || '', tgl: p.tgl || '', pt: L.pt, alamat: p.alamat || '', ijazah: p.ijazah === 'kopi' ? 'kopi' : 'asli', berkas: lama.berkas || p.berkas || {}, t0: lama.t0 || now, t: now, by: lama.by || 'client' };
+  const obj = { nik: p.nik || '', nama: p.nama || '', tempat: p.tempat || '', tgl: p.tgl || '', pt: L.pt, alamat: p.alamat || '', alat: p.alat || '', kls: p.kls || '', kelas: M.kelasPeserta(p, J()), ijazah: p.ijazah === 'kopi' ? 'kopi' : 'asli', berkas: lama.berkas || p.berkas || {}, t0: lama.t0 || now, t: now, by: lama.by || 'client' };
   await M.withTimeout(set(P(`mk_link/${KEY}/peserta/${ST.pid}`), obj));
   L.peserta = { ...(L.peserta || {}), [ST.pid]: obj }; // ringkasan dihitung dari data terbaru (tidak menunggu pendengar)
   await ringkasSimpan();
@@ -142,10 +142,7 @@ function bukaForm(pid) {
 
 document.addEventListener('input', e => {
   if (ST.scr !== 'form' || !e.target.dataset.f) return;
-  const el = e.target, f = el.dataset.f;
-  if (f === 'nik') { const a = el.value.replace(/\D/g, '').slice(0, 16); ST.p.nik = a; }
-  else if (f === 'tgl') { const d = el.value.replace(/\D/g, '').slice(0, 8); ST.p.tgl = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/'); }
-  else ST.p[f] = el.value.toUpperCase();
+  M.isiKolom(ST.p, e.target.dataset.f, e.target.value);
   render();
 });
 document.addEventListener('change', async e => {
@@ -174,7 +171,7 @@ document.addEventListener('click', async e => {
   if (a === 'mulai') { try { localStorage.setItem(LS, '1'); } catch (er) { } if (M.pesertaList(L).length) { ST.scr = 'daftar'; render(); } else bukaForm(''); }
   else if (a === 'tambah') { if (M.tertutup(L)) { ST.scr = 'tutup'; render(); return; } bukaForm(''); }
   else if (a === 'ubah') bukaForm(b.dataset.pid);
-  else if (a === 'lengkapi') { const p = (L.peserta || {})[b.dataset.pid]; ST.pid = b.dataset.pid; ST.p = JSON.parse(JSON.stringify(p)); ST.err = ''; if (M.kurangData(ST.p).length) { ST.scr = 'form'; } else { ST.scr = 'berkas'; ST.kurang = true; } render(); window.scrollTo(0, 0); }
+  else if (a === 'lengkapi') { const p = (L.peserta || {})[b.dataset.pid]; ST.pid = b.dataset.pid; ST.p = JSON.parse(JSON.stringify(p)); ST.err = ''; if (M.kurangData(ST.p, J()).length) { ST.scr = 'form'; } else { ST.scr = 'berkas'; ST.kurang = true; } render(); window.scrollTo(0, 0); }
   else if (a === 'kembali' || a === 'daftar' || a === 'nanti') { ST.scr = 'daftar'; ST.p = null; render(); window.scrollTo(0, 0); }
   else if (a === 'keForm') { ST.scr = 'form'; render(); }
   else if (a === 'lanjut') {
