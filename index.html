@@ -797,6 +797,12 @@
         #view-admin.dh-picv #admin-panel-daftarhadir{flex:1;min-height:0;display:flex;flex-direction:column}
         #view-admin.dh-picv #dh-view-pic{flex:1;min-height:0;display:flex;flex-direction:column;border:0!important;border-radius:0!important;box-shadow:none!important}
         #view-admin.dh-picv #dh-pic-frame{flex:1;height:auto!important;min-height:0!important}
+        .mk-wrap{display:flex;flex-direction:column;gap:10px}
+        .mk-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+        .mk-bar p{margin:0;font-size:13.5px;color:#475569}
+        .mk-btn{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:600;color:#0f172a;cursor:pointer}
+        .mk-btn:hover{background:#f1f5f9}
+        #mk-frame{border:1px solid #e2e8f0;border-radius:12px}
         #admin-panel-daftarhadir .dh-offscreen{position:absolute;left:-10000px;top:0;width:1100px;height:700px;overflow:hidden;visibility:hidden;pointer-events:none}
 
         @media (prefers-reduced-motion: reduce){
@@ -1819,6 +1825,7 @@
                 <button id="nav-btn-riksa" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium relative" data-target="admin-panel-riksa"><span>Laporan Riksa Uji</span><span id="badge-riksa" class="absolute right-3 top-3 bg-red-500 text-white text-[10px] font-bold px-1.5 rounded-full hidden">0</span></button>
                 <button id="nav-btn-riksa-petugas" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-riksa-petugas"><span>Petugas Riksa Uji</span></button>
                 <div class="admin-utama-only text-[10px] font-bold text-slate-500 uppercase tracking-wider pt-6 pb-2 px-4">PT Lintas Pengembangan Manajemen Indonesia</div>
+                <button id="nav-btn-marketing" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-marketing"><span>Akun Marketing</span></button>
                 <button id="nav-btn-daftarhadir" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-daftarhadir"><span>Daftar Hadir &amp; Dokumentasi</span></button>
                 <div id="dh-subnav" class="admin-utama-only dh-subnav" role="group" aria-label="Sub menu Daftar Hadir &amp; Dokumentasi">
                     <button type="button" class="dh-sub" data-dhv="rekap">Rekap Kegiatan</button>
@@ -2620,6 +2627,12 @@
                 </div>
 
                 <!-- KPI PIC (Admin Utama & Admin LPMI): dihitung dari data menu Daftar Hadir (kpiRender) -->
+                <div id="admin-panel-marketing" class="admin-panel hidden">
+                    <div class="mk-wrap">
+                        <div class="mk-bar"><p>Akun aplikasi marketing: <b>Marketing</b> dan <b>Koordinator marketing</b>.</p><button type="button" id="btn-mk-muat" class="mk-btn">Muat ulang</button></div>
+                        <iframe id="mk-frame" title="Akun Marketing" class="block w-full border-0 bg-white" style="height:calc(100vh - 12rem);min-height:560px"></iframe>
+                    </div>
+                </div>
                 <div id="admin-panel-kpipic" class="admin-panel hidden">
                     <div class="kp">
                         <div class="kp-top">
@@ -4808,7 +4821,7 @@
             
             document.querySelectorAll('.admin-utama-only').forEach(el => {
                 if (isUtama) { el.classList.remove('hidden'); } 
-                else if (isLpmi) { if (['nav-btn-daftarhadir', 'admin-panel-daftarhadir', 'nav-btn-timeline', 'nav-btn-kpipic', 'dh-subnav'].includes(el.id)) el.classList.remove('hidden'); else el.classList.add('hidden'); }
+                else if (isLpmi) { if (['nav-btn-marketing', 'admin-panel-marketing', 'nav-btn-daftarhadir', 'admin-panel-daftarhadir', 'nav-btn-timeline', 'nav-btn-kpipic', 'dh-subnav'].includes(el.id)) el.classList.remove('hidden'); else el.classList.add('hidden'); }
                 else if (isBidang && el.classList.contains('bidang-access')) { el.classList.remove('hidden'); } 
                 else if (isEldi && el.classList.contains('eldi-access')) { el.classList.remove('hidden'); } 
                 else if (isViewer && el.closest('#admin-panel-pendapatan')) { el.classList.remove('hidden'); } 
@@ -4868,7 +4881,7 @@
             }
 
             if (isLpmi) { // Admin LPMI: hanya menu Daftar Hadir & Dokumentasi (seluruh tab: Rekap, Input Kegiatan, Portal PIC)
-                document.querySelectorAll('.admin-nav-btn').forEach(b => { if (b.id !== 'nav-btn-daftarhadir' && b.id !== 'nav-btn-kpipic' && b.id !== 'nav-btn-timeline' && !b.classList.contains('hidden')) { b.classList.add('hidden'); b.setAttribute('data-lpmi-hid', '1'); } });
+                document.querySelectorAll('.admin-nav-btn').forEach(b => { if (b.id !== 'nav-btn-daftarhadir' && b.id !== 'nav-btn-kpipic' && b.id !== 'nav-btn-timeline' && b.id !== 'nav-btn-marketing' && !b.classList.contains('hidden')) { b.classList.add('hidden'); b.setAttribute('data-lpmi-hid', '1'); } });
                 document.querySelectorAll('.admin-panel').forEach(pn => { if (pn.id !== 'admin-panel-daftarhadir') pn.classList.add('hidden'); });
             }
             document.getElementById('admin-name-display').innerText = currentUser.nama;
@@ -6304,7 +6317,7 @@
         document.getElementById('btn-admin-logout')?.addEventListener('click', async () => {
             currentUser = null; try { window.adminSesiHapus && window.adminSesiHapus(); } catch (e) {}
             try { localStorage.removeItem('rk3_admin_at'); localStorage.removeItem('rk3_dh_cache'); /* rk3_dh_cfg sengaja dipertahankan: koneksi Drive permanen, hanya tombol Putuskan yang menghapus */ localStorage.removeItem('rk3_dh_view'); } catch (e) {}
-            try { ['dh-frame', 'dh-pic-frame'].forEach(id => { const fr = document.getElementById(id); if (fr && fr.getAttribute('src')) fr.src = 'about:blank'; }); } catch (e) {}
+            try { ['dh-frame', 'dh-pic-frame', 'mk-frame'].forEach(id => { const fr = document.getElementById(id); if (fr && fr.getAttribute('src')) fr.src = 'about:blank'; }); } catch (e) {}
             try { await window.withTimeout(signInAnonymously(auth), TIMEOUT_JARINGAN_MS); } catch(e){}
             window.location.reload();
         });
@@ -10680,9 +10693,13 @@
         document.getElementById('admin-sidebar-nav')?.addEventListener('click', (e) => {
             if (e.target.closest('[data-target="admin-panel-daftarhadir"]')) window.dhBukaPanel();
             if (e.target.closest('[data-target="admin-panel-kpipic"]')) window.kpiBuka();
+            if (e.target.closest('[data-target="admin-panel-marketing"]')) window.mkBuka();
             if (e.target.closest('[data-target="admin-panel-timeline"]')) window.tlBuka();
         });
         document.getElementById('btn-dh-segarkan')?.addEventListener('click', () => window.dhMuat(true));
+        /* Akun Marketing: halaman marketing/admin.html (akun Marketing & Koordinator marketing, node mk_akun) dimuat saat menu dibuka, pola sama dengan Portal PIC. */
+        window.mkBuka = function (ulang) { if (!dhIsAdmin()) return; const f = document.getElementById('mk-frame'); if (!f) return; try { localStorage.setItem('rk3_admin_at', String(Date.now())); } catch (e) {} if (ulang || !f.getAttribute('src') || f.getAttribute('src') === 'about:blank') f.src = '/marketing/admin.html'; };
+        document.getElementById('btn-mk-muat')?.addEventListener('click', () => window.mkBuka(true));
         /* Database Peserta: aplikasi Daftar Hadir (iframe #dh-frame, window.dhDatabase.keDrive) mengumpulkan peserta semua kegiatan lalu
            menulisnya ke SATU Google Spreadsheet di Drive (Code.gs aksi saveDatabase, sheet Lulus/Cancel/Remedial); spreadsheet dibuka di tab baru. */
         let dhDbJalan = false;
