@@ -31,7 +31,7 @@ Sub menu **Akun Marketing → Rekap Kegiatan Marketing** (`marketing/rekap.html`
 
 Pemasangan (sekali, Apps Script marketing versi 3):
 1. Project Settings → centang **Show "appsscript.json" manifest file in editor** → buka `appsscript.json`, ganti isinya dengan `marketing/apps-script/appsscript.json`.
-2. Tempel `Code.gs` terbaru. Di fungsi `aturKodeAdmin`, ganti `TEMPEL_KODE_AKSES_DAFTAR_HADIR` dengan Kode Akses Daftar Hadir, pilih `aturKodeAdmin` → Run (izinkan akses). Log "Firebase terbaca" = berhasil. Akun Google Apps Script harus pemilik/editor proyek Firebase.
+2. Tempel `Code.gs` terbaru. Di fungsi `aturKodeAdmin` ganti `TEMPEL_KODE_AKSES_DAFTAR_HADIR` dengan Kode Akses Daftar Hadir (Script Property `TOKEN` Apps Script Daftar Hadir), serta `TEMPEL_USERNAME_KOORDINATOR` / `TEMPEL_KATA_SANDI_KOORDINATOR` dengan satu akun **Koordinator marketing** (Apps Script masuk Firebase memakai akun ini; disimpan di Script Property `KOOR_EMAIL`/`KOOR_PW`). Pilih `aturKodeAdmin` → Run. Log "Firebase terbaca" = berhasil. Cadangan bila akun koordinator tidak diisi: akses Google pemilik proyek Firebase (scope appsscript.json) atau Script Property `FB_SECRET`.
 3. Deploy → Manage deployments → Edit → New version → Deploy.
 
 ## Data Firebase (ROOT `artifacts/k3-kebakaran-app-v5/public/data`)
