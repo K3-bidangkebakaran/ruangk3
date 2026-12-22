@@ -38,9 +38,17 @@ function setup() {
  *  Isi SAMA dengan Kode Akses Daftar Hadir (yang sudah tersimpan di perangkat admin), lalu Run. JANGAN di-commit dengan kode asli. */
 function aturKodeAdmin() {
   const KODE = 'TEMPEL_KODE_AKSES_DAFTAR_HADIR';
+  // Akun Koordinator marketing yang dipakai Apps Script untuk membaca data (buat di panel admin → Akun Marketing, peran Koordinator).
+  const KOOR_USER = 'TEMPEL_USERNAME_KOORDINATOR', KOOR_PW = 'TEMPEL_KATA_SANDI_KOORDINATOR';
   if (/^TEMPEL_/.test(KODE) || KODE.length < 6) throw new Error('Ganti TEMPEL_KODE_AKSES_DAFTAR_HADIR dengan Kode Akses Daftar Hadir dulu');
-  PropertiesService.getScriptProperties().setProperty('KODE_ADMIN', KODE);
-  fbAdmin_('mk_jadwal'); // uji baca Firebase sebagai pemilik
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty('KODE_ADMIN', KODE);
+  if (!/^TEMPEL_/.test(KOOR_USER) && !/^TEMPEL_/.test(KOOR_PW)) {
+    props.setProperty('KOOR_EMAIL', KOOR_USER.indexOf('@') > 0 ? KOOR_USER.trim().toLowerCase() : KOOR_USER.trim().toLowerCase() + '@marketing.ruangk3.com');
+    props.setProperty('KOOR_PW', KOOR_PW);
+    CacheService.getScriptCache().remove('KOOR_TOKEN');
+  }
+  fbAdmin_('mk_jadwal'); // uji baca Firebase
   Logger.log('Kode Akses admin tersimpan & Firebase terbaca. Rekap Kegiatan Marketing di panel admin siap.');
 }
 
@@ -107,15 +115,35 @@ function fbGet_(path) {
 }
 /** Baca Firebase sebagai pemilik Apps Script (melewati aturan; hanya untuk admin web yang memberi Kode Akses admin).
  *  Akses OAuth Google pemilik proyek Firebase (scope di appsscript.json); cadangan Script Property FB_SECRET (Database secret lama). */
+/** idToken akun Koordinator (Script Property KOOR_EMAIL/KOOR_PW), disimpan di cache 50 menit */
+function koorToken_(force) {
+  const props = PropertiesService.getScriptProperties(), em = props.getProperty('KOOR_EMAIL'), pw = props.getProperty('KOOR_PW');
+  if (!em || !pw) return '';
+  const cache = CacheService.getScriptCache(); let t = force ? '' : cache.get('KOOR_TOKEN');
+  if (t) return t;
+  const r = UrlFetchApp.fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=' + FB_API_KEY, {
+    method: 'post', contentType: 'application/json', headers: FB_HDR, muteHttpExceptions: true, payload: JSON.stringify({ email: em, password: pw, returnSecureToken: true })
+  });
+  if (r.getResponseCode() !== 200) throw new Error('Akun Koordinator untuk Apps Script tidak bisa masuk (username / kata sandi salah). Perbaiki di aturKodeAdmin lalu Run lagi.');
+  t = JSON.parse(r.getContentText()).idToken; cache.put('KOOR_TOKEN', t, 3000); return t;
+}
 function fbAdmin_(path) {
   const url = FB_DB + '/' + FB_ROOT + '/' + path + '.json';
-  let r = UrlFetchApp.fetch(url + '?access_token=' + encodeURIComponent(ScriptApp.getOAuthToken()), { muteHttpExceptions: true, headers: FB_HDR });
+  let r;
+  for (let i = 0; i < 2; i++) { // 1) akun Koordinator
+    const t = koorToken_(i > 0); if (!t) break;
+    r = UrlFetchApp.fetch(url + '?auth=' + encodeURIComponent(t), { muteHttpExceptions: true, headers: FB_HDR });
+    if (r.getResponseCode() === 200) return JSON.parse(r.getContentText());
+    if (r.getResponseCode() !== 401) break;
+  }
+  if (r && r.getResponseCode() === 401) throw new Error('Akun Koordinator untuk Apps Script ditolak Firebase. Pastikan akun itu berperan Koordinator dan aktif di Akun Marketing.');
+  r = UrlFetchApp.fetch(url + '?access_token=' + encodeURIComponent(ScriptApp.getOAuthToken()), { muteHttpExceptions: true, headers: FB_HDR }); // 2) Google pemilik proyek Firebase
   if (r.getResponseCode() !== 200) {
     const sec = PropertiesService.getScriptProperties().getProperty('FB_SECRET');
     if (sec) r = UrlFetchApp.fetch(url + '?auth=' + encodeURIComponent(sec), { muteHttpExceptions: true, headers: FB_HDR });
   }
   if (r.getResponseCode() === 200) return JSON.parse(r.getContentText());
-  throw new Error('Apps Script tidak bisa membaca Firebase sebagai pemilik (' + r.getResponseCode() + '). Pastikan appsscript.json sudah ditempel dan akun Google ini pemilik/editor proyek Firebase.');
+  throw new Error('Apps Script belum bisa membaca data marketing (' + r.getResponseCode() + '). Isi KOOR_USER & KOOR_PW (akun Koordinator marketing) di aturKodeAdmin lalu Run lagi.');
 }
 function adminOk_(req) {
   const k = PropertiesService.getScriptProperties().getProperty('KODE_ADMIN');
