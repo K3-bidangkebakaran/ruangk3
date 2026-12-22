@@ -3,7 +3,7 @@
 - **Aplikasi** (marketing & koordinator, login): `https://ruangk3.com/marketing/` (PWA, bisa dipasang di HP lewat Chrome → Instal aplikasi).
 - **Link client** (tanpa login): `https://ruangk3.com/marketing/isi/?k=<kode>`. Dibuat marketing per perusahaan, tertutup otomatis H-1 pukul 00.00 waktu kegiatan.
 - **Akun** dibuat di panel admin ruangk3.com → menu **Akun Marketing** (`marketing/admin.html`).
-- **Berkas peserta** (KTP, pas foto, ijazah, surat pernyataan, surat aktif bekerja, pakta integritas) disimpan di **Google Drive** lewat Apps Script khusus marketing (`marketing/apps-script/Code.gs`), folder "Berkas Peserta Marketing LPMI" / `<tgl> <kegiatan>` / `<PT>` / `<NAMA - NIK>`.
+- **Berkas peserta** (KTP, pas foto, ijazah, surat pernyataan, surat aktif bekerja, pakta integritas) disimpan di **Google Drive** lewat Apps Script khusus marketing (`marketing/apps-script/Code.gs`), di **Google Drive yang sama dengan Daftar Hadir & Dokumentasi**: folder **"Data Marketing"** (sejajar folder "Daftar Hadir & Dokumentasi - LPMI", di dalam "Ruangk3.com") / `<tgl> <kegiatan>` / `<PT>` / `<NAMA - NIK>`, format dokumen di `Data Marketing/_Format Dokumen`.
 
 Alur (sesuai prototipe desain Adrian, artifact "Aplikasi marketing pendaftaran peserta"):
 1. Koordinator membuat jadwal di Matriks jadwal (nama, tanggal, tempat, zona, persyaratan berkas, format pakta integritas & surat pernyataan).
@@ -71,8 +71,8 @@ Penjelasan singkat:
 
 ## Apps Script berkas (sekali pasang)
 
-1. script.google.com → **Proyek baru** (TERPISAH dari Apps Script Daftar Hadir & Riksa Uji) → tempel isi `marketing/apps-script/Code.gs`.
-2. Jalankan fungsi **`setup`** sekali (izinkan akses Drive & layanan luar). Folder "Berkas Peserta Marketing LPMI" dibuat di Drive Anda.
+1. script.google.com → **Proyek baru** (proyek TERPISAH dari Apps Script Daftar Hadir & Riksa Uji, tetapi dibuat dengan **akun Google yang sama dengan Apps Script Daftar Hadir**, agar berkas masuk Drive yang sama) → tempel isi `marketing/apps-script/Code.gs`.
+2. Jalankan fungsi **`setup`** sekali (izinkan akses Drive & layanan luar). Folder **"Data Marketing"** dibuat sejajar folder Daftar Hadir; letaknya tertulis di Log eksekusi.
 3. **Deploy → New deployment → Web app**: Execute as **Me**, Who has access **Anyone** → salin URL Web App.
 4. Masuk aplikasi marketing dengan akun **Koordinator** → **Pengaturan** → tempel URL → Simpan.
 

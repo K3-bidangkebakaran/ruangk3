@@ -3,7 +3,8 @@
  * TERPISAH dari Apps Script Daftar Hadir & Riksa Uji: proyek, URL, dan folder sendiri.
  *
  * Pasang (sekali):
- *  1. script.google.com → Proyek baru → tempel seluruh berkas ini.
+ *  1. script.google.com → Proyek baru → tempel seluruh berkas ini. Buat dengan AKUN GOOGLE YANG SAMA dengan Apps Script Daftar Hadir,
+ *     karena berkas disimpan di Google Drive yang sama: folder "Data Marketing" sejajar folder "Daftar Hadir & Dokumentasi - LPMI".
  *  2. Jalankan fungsi `setup` sekali (izinkan akses Drive & layanan luar).
  *  3. Deploy → New deployment → Web app: Execute as "Me", Who has access "Anyone" → salin URL Web App.
  *  4. Di aplikasi marketing (akun Koordinator) → Pengaturan → tempel URL Web App.
@@ -18,13 +19,15 @@ const FB_API_KEY = 'AIzaSyA2ow2lR4Z3lX7zBcZC5Xg3eWlDm7KNAAg'; // kunci web Fireb
 const FB_DB = 'https://portal-k3-bidang-kebakaran-default-rtdb.asia-southeast1.firebasedatabase.app';
 const FB_ROOT = 'artifacts/k3-kebakaran-app-v5/public/data';
 const FB_HDR = { Referer: 'https://ruangk3.com/' };
-const ROOT_NAME = 'Berkas Peserta Marketing LPMI';
+const ROOT_NAME = 'Data Marketing'; // folder berkas marketing, sejajar folder Daftar Hadir di Drive yang sama
+const DH_NAME = 'Daftar Hadir & Dokumentasi - LPMI', PARENT_NAME = 'Ruangk3.com'; // dicari lewat nama (ID tidak disimpan di repo)
 const MAX_BYTES = 6 * 1024 * 1024;
 const JENIS = { ktp: 'KTP', foto: 'Pas Foto', ijazah: 'Ijazah', surat: 'Surat Pernyataan Tanggung Jawab Mutlak', sk: 'Surat Keterangan Aktif Bekerja', pakta: 'Pakta Integritas' };
 
 function setup() {
-  const root = root_();
-  Logger.log('Folder berkas: ' + root.getUrl());
+  PropertiesService.getScriptProperties().deleteProperty('ROOT_ID'); // cari ulang letak folder (sejajar Daftar Hadir)
+  const root = root_(), ps = root.getParents();
+  Logger.log('Folder berkas: ' + root.getName() + ' di dalam "' + (ps.hasNext() ? ps.next().getName() : '-') + '" → ' + root.getUrl());
   Logger.log('Siap. Deploy sebagai Web app lalu tempel URL-nya di aplikasi marketing (akun Koordinator → Pengaturan).');
 }
 
@@ -117,10 +120,17 @@ function bolehTulis_(l, req) {
 }
 
 /* ---------------- Drive ---------------- */
+/** Induk folder "Data Marketing" = induk folder Daftar Hadir (ikut bila folder Daftar Hadir dipindah), cadangan folder "Ruangk3.com", lalu My Drive. */
+function induk_() {
+  const pertama = nama => { const it = DriveApp.getFoldersByName(nama); while (it.hasNext()) { const f = it.next(); if (!f.isTrashed()) return f; } return null; };
+  const dh = pertama(DH_NAME);
+  if (dh) { const ps = dh.getParents(); if (ps.hasNext()) return ps.next(); }
+  return pertama(PARENT_NAME) || DriveApp.getRootFolder();
+}
 function root_() {
   const props = PropertiesService.getScriptProperties(), id = props.getProperty('ROOT_ID');
   if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) { } }
-  const it = DriveApp.getFoldersByName(ROOT_NAME), f = it.hasNext() ? it.next() : DriveApp.createFolder(ROOT_NAME);
+  const p = induk_(), it = p.getFoldersByName(ROOT_NAME), f = it.hasNext() ? it.next() : p.createFolder(ROOT_NAME);
   props.setProperty('ROOT_ID', f.getId());
   return f;
 }
