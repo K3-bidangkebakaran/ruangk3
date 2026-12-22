@@ -1131,6 +1131,7 @@ function kegDariNode_(kid, k) {
   const a = { kegiatan: k.kegiatan || k.nama || '', jenis: k.jenis || '', hari: hari, tanggal: hari[0] || '', tanggal2: hari[hari.length - 1] || '', tempat: k.tempat || '', kota: k.kota || '',
     zona: k.zona || 'WITA', jamMulai: k.jamMulai || '', jamSelesai: k.jamSelesai || '', papa: !!k.papa, damkar: !!k.damkar, kelas: kls, alat: [], kelasDamkar: '',
     tglTtd: k.tglTtd || hari[hari.length - 1] || '', jabatanTtd: k.jabTtd || 'PIC', namaTtd: k.namaTtd || '', barisKosong: +k.bk || 0, ttd: '', narasumber: '' };
+  if (+k.fmt >= 2) a.fmt = 2; // kegiatan format laporan baru (dibuat setelah 2026-12-22); kegiatan lama tanpa penanda tetap format lama
   if (a.jenis === 'angkat') a.alat = kls.map(function (l, i) { const m = /^(.*?)(?:\s+Kelas\s+(\d))?$/.exec(l); return { id: 'apk' + i, k: m[1], kls: m[2] || '' }; });
   if (a.jenis === 'damkar') { const m = /KELAS\s+([A-D])\)/i.exec(a.kegiatan); a.kelasDamkar = m ? m[1].toUpperCase() : ''; }
   const nrRow = function (r) { r = r || {}; return { kid: r.kid || '', nama: r.nama || '', nip: r.nip || '', inst: r.inst || '', mid: r.mid || '', mtxt: r.mtxt || '', ttd: '' }; };
