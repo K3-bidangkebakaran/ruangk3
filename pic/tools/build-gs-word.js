@@ -33,6 +33,7 @@ parts = parts.map(p => {
     + '  const toDataUrl = bytes => "data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64," + Utilities.base64Encode(Array.from(bytes, b => (b > 127 ? b - 256 : b)));\n' + p.slice(k2);
   p = ganti(p, 'async function lapFile(', 'function lapFile(');
   p = ganti(p, 'async function berkas(', 'function berkas(');
+  p = ganti(p, 'async function gabung(', 'function gabung(');
   p = ganti(p, 'const add = async (key, name, bytes) =>', 'const add = (key, name, bytes) =>');
   p = ganti(p, 'await Promise.all(', '(', true);
   p = ganti(p, 'await ', '', true);

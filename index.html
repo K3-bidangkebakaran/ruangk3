@@ -4711,6 +4711,7 @@
 
 
         window.setupAdminUI = function(role) {
+            try { window.adminSesiSimpan && window.adminSesiSimpan(window.__pinMasuk, role); } catch (e) {}
             const isUtama = role === 'admin_utama';
             window.__rk3AdminUtama = isUtama; window.__rk3AdminPeran = role; try { window.RK3Maint && window.RK3Maint.periksa(); } catch (e) {} // peran admin: pemberitahuan pemeliharaan terjadwal tampil untuk admin selain Admin Utama // Admin Utama tidak tertutup layar pemeliharaan
             setTimeout(() => { if (typeof window.siapkanKalenderKegiatan === 'function') window.siapkanKalenderKegiatan(); }, 1500); // kalender Input Kegiatan (pustaka dimuat sesuai kebutuhan)
@@ -6028,6 +6029,37 @@
             btnSubmit.innerText = oriText;
         });
 
+        /* ===== Sesi admin tetap masuk saat halaman dimuat ulang (Admin Utama, Admin LPMI, Instruktur) =====
+           Setelah login berhasil, PIN/password disimpan TERSAMAR di localStorage 'rk3_admin_sesi' {p, r, t} perangkat ini. Saat halaman dibuka lagi,
+           login diulang otomatis lewat form yang sama (semua pemeriksaan tetap berlaku, mis. password LPMI yang sudah diganti). Sesi berakhir bila
+           perangkat didiamkan 24 jam (t = aktivitas terakhir) atau tombol Keluar ditekan. */
+        {
+            const SESI = 'rk3_admin_sesi', SESI_MS = 864e5, PERAN_SESI = ['admin_utama', 'admin_lpmi', 'admin_eldi'];
+            const sesiBaca = () => { try { const v = JSON.parse(localStorage.getItem(SESI) || 'null'); return v && v.p && v.t ? v : null; } catch (e) { return null; } };
+            const sesiHapus = () => { try { localStorage.removeItem(SESI); } catch (e) {} };
+            const samar = (t) => btoa(unescape(encodeURIComponent(String(t)))).split('').reverse().join('');
+            const buka = (t) => decodeURIComponent(escape(atob(String(t).split('').reverse().join(''))));
+            window.adminSesiSimpan = (pin, role) => { if (!pin || !PERAN_SESI.includes(role)) return; try { localStorage.setItem(SESI, JSON.stringify({ p: samar(pin), r: role, t: Date.now() })); } catch (e) {} };
+            window.adminSesiHapus = sesiHapus;
+            let tAkt = 0; const aktif = () => { const n = Date.now(); if (n - tAkt < 60000) return; tAkt = n; const v = sesiBaca(); if (v && currentUser && PERAN_SESI.includes(currentUser.role)) { v.t = n; try { localStorage.setItem(SESI, JSON.stringify(v)); } catch (e) {} } };
+            ['click', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, aktif, { passive: true, capture: true }));
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) { const v = sesiBaca(); if (v && Date.now() - v.t > SESI_MS) { sesiHapus(); if (currentUser && PERAN_SESI.includes(currentUser.role)) document.getElementById('btn-admin-logout')?.click(); } else aktif(); } });
+            const v0 = sesiBaca();
+            if (v0 && Date.now() - v0.t > SESI_MS) sesiHapus();
+            else if (v0) {
+                let k = 0; const it = setInterval(() => {
+                    if (++k > 100) { clearInterval(it); return; }
+                    if (currentUser && currentUser.role && currentUser.role !== 'peserta') { clearInterval(it); return; } // sudah masuk sebagai admin
+                    if (currentUser && currentUser.role === 'peserta') { clearInterval(it); return; } // perangkat dipakai peserta: jangan diganti
+                    const inp = document.getElementById('input-pin-admin'), form = document.getElementById('form-login-admin');
+                    if (!inp || !form || !auth.currentUser) return;
+                    clearInterval(it); let pin = ''; try { pin = buka(v0.p); } catch (e) { sesiHapus(); return; }
+                    inp.value = pin; if (form.requestSubmit) form.requestSubmit(); else form.dispatchEvent(new Event('submit', { cancelable: true }));
+                    setTimeout(() => { inp.value = ''; if (!currentUser || !PERAN_SESI.includes(currentUser.role)) { const v = sesiBaca(); if (v && v.p === v0.p) sesiHapus(); } }, 20000); // gagal (mis. password diganti): sesi dibuang, login manual
+                }, 300);
+            }
+        }
+
         // ===== ADMIN LPMI (pemegang akun: Faros) =====
         // Panel admin hanya menu Daftar Hadir (semua tab), fitur sama dengan Admin Pusat. Data
         // Daftar Hadir tersimpan di Google Drive yang sama (lewat Apps Script), jadi data Admin
@@ -6193,7 +6225,7 @@
         })();
 
         document.getElementById('btn-admin-logout')?.addEventListener('click', async () => {
-            currentUser = null;
+            currentUser = null; try { window.adminSesiHapus && window.adminSesiHapus(); } catch (e) {}
             try { localStorage.removeItem('rk3_admin_at'); localStorage.removeItem('rk3_dh_cache'); /* rk3_dh_cfg sengaja dipertahankan: koneksi Drive permanen, hanya tombol Putuskan yang menghapus */ localStorage.removeItem('rk3_dh_view'); } catch (e) {}
             try { ['dh-frame', 'dh-pic-frame'].forEach(id => { const fr = document.getElementById(id); if (fr && fr.getAttribute('src')) fr.src = 'about:blank'; }); } catch (e) {}
             try { await window.withTimeout(signInAnonymously(auth), TIMEOUT_JARINGAN_MS); } catch(e){}
