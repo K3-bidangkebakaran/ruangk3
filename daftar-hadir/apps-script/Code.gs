@@ -1020,7 +1020,7 @@ function picKid_(kid, k, nodes, t0) {
   peserta.forEach(function (p) {
     if (batal[p.id]) return;
     const tag = ' [' + String(p.id).slice(0, 5) + ']', nm = safeName_(p.nama), kf = kfOf(p.kelas);
-    const klp = String(p.kelas || '').replace(/\s+/g, ' ').trim() || (kls.length === 1 ? kls[0] : ''), nf = fotoSatu ? 1 : (k.b3 && klp.toLowerCase() === 'ahli k3 muda lingkungan kerja') ? 5 : (k.b3 && klp.toLowerCase() === 'ahli k3 pesawat tenaga dan produksi') ? 6 : ((k.damkar || k.b3) ? 2 : 1);
+    const klp = String(p.kelas || '').replace(/\s+/g, ' ').trim() || (kls.length === 1 ? kls[0] : ''), nf = fotoSatu ? 1 : (k.b3 && /^ahli k3 muda (bidang )?lingkungan kerja$/.test(klp.toLowerCase())) ? 5 : (k.b3 && klp.toLowerCase() === 'ahli k3 pesawat tenaga dan produksi') ? 6 : ((k.damkar || k.b3) ? 2 : 1);
     // akhiran nama berkas (sama dengan fotoTagNama di website): PTP Ahli 6 foto = Hari 1/2/3 x 2 foto
     const tg = function (n) { return nf === 6 ? ' (Hari ' + Math.ceil(n / 2) + ' - ' + (2 - n % 2) + ')' : nf > 1 ? ' (' + n + ')' : ''; };
     if (foto[p.id]) want.push({ key: 'foto:' + p.id, mk: 'f_' + p.id, path: kf.concat(['Foto Dokumentasi']), kf: papa, name: nm + tag + tg(1) + '.jpg' });

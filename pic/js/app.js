@@ -203,7 +203,7 @@ const fotoNo = key => (key === 'foto' ? 1 : +String(key).slice(4) || 1), fotoHr 
 const FOTO_SATU = [{ kelas: 'teknisi ruang terbatas', awal: '2026-10-29', akhir: '2026-11-02' }, { kelas: 'deteksi gas', awal: '2026-10-24', akhir: '2026-10-26' }, { kelas: 'petugas k3 kimia', awal: '2026-10-27', akhir: '2026-11-01' }]; // pengecualian: kegiatan ini hanya 1 foto per peserta (sama dengan website)
 const fotoSatu = k => { if (!k || !(k.b3 || k.jenis === 'b3')) return false; const h = (k.tgl || []).filter(Boolean).slice().sort(); if (!h.length) return false; const ks = kelasArr(k).map(x => String(x || '').replace(/\s+/g, ' ').trim().toLowerCase()); return FOTO_SATU.some(r => h[0] >= r.awal && h[h.length - 1] <= r.akhir && ks.some(x => x.includes(r.kelas))); };
 const fotoDua = k => !!(k && !fotoSatu(k) && (k.damkar || k.b3));
-const fotoN = (k, p) => { if (fotoSatu(k)) return 1; if (k && k.b3) { const ks = k.kelas ? (Array.isArray(k.kelas) ? k.kelas : Object.values(k.kelas)) : [], kl = String((p && p.kelas) || '').replace(/\s+/g, ' ').trim() || (ks.length === 1 ? ks[0] : ''); if (kl.toLowerCase() === KELAS_FOTO5) return 5; if (kl.toLowerCase() === KELAS_FOTO6) return 6; } return fotoDua(k) ? 2 : 1; };
+const fotoN = (k, p) => { if (fotoSatu(k)) return 1; if (k && k.b3) { const ks = k.kelas ? (Array.isArray(k.kelas) ? k.kelas : Object.values(k.kelas)) : [], kl = String((p && p.kelas) || '').replace(/\s+/g, ' ').trim() || (ks.length === 1 ? ks[0] : ''); if (kl.toLowerCase() === KELAS_FOTO5 || kl.toLowerCase() === 'ahli k3 muda bidang lingkungan kerja') return 5; if (kl.toLowerCase() === KELAS_FOTO6) return 6; } return fotoDua(k) ? 2 : 1; };
 const fotoKeysP = (k, p) => FOTO_KEYS.slice(0, fotoN(k, p)); // 2 foto per peserta: Damkar & K3 Lingkungan Kerja B3 (k.b3 sudah ada di kegiatan lama, jadi tidak perlu menunggu website mengirim ulang)
 const fotoLengkap = (k, h, p) => isRem(h, p) || fotoKeysP(k, p).every(key => fotoAda(h, p, key)); // Remedial: fotonya sudah di batch sebelumnya (tidak wajib)
 const LAPK = k => ({ ...((k && k.lap) || {}), evalT: false }); // tidak ada kolom Nilai Evaluasi Teori terpisah: Nilai Ujian Teori = Nilai Evaluasi Teori
@@ -323,7 +323,7 @@ const nrOf = (h, k, d, raw) => { const o = { kid: '', nama: '', nip: '', inst: '
 const kelasArr = k => Array.isArray(k && k.kelas) ? k.kelas : Object.values((k && k.kelas) || {});
 const urutKelas = (k, list) => { if (!k || !k.papa) return list; const ks = kelasArr(k), ki = p => { const i = ks.indexOf(p.kelas); return i < 0 ? 999 : i; }; return list.slice().sort((a, b) => ki(a) - ki(b)); };
 const instKel = p => esc(p.instansi || '') + (p.kelas ? (p.instansi ? ' · ' : '') + '<b class="kls">' + esc(p.kelas) + '</b>' : '');
-const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v104';
+const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v105';
 /* Bidang PAPA (pesawat angkat): semua isian peserta + narasumber dipisah PER ALAT. Dokumentasi Harian, TTD PIC & penandatangan nilai tetap satu untuk semua alat.
    Kunci narasumber per alat = '<kunciAlat>~<hari>' (kunciAlat = kelasKey(label), rumus sama dengan web Daftar Hadir & Apps Script). */
 const kelasKey = l => 'k' + fnv(String(l)).split(':')[0];
@@ -347,7 +347,8 @@ const pesByKl = (k, kl) => { const ps = (k && k.peserta) || []; return kl == nul
 const klGroups = k => { const ks = kelasArr(k).filter(Boolean), ps = (k && k.peserta) || [], g = ks.map(l => ({ kl: l, n: ps.filter(p => p.kelas === l).length })); const rest = ps.filter(p => !ks.includes(p.kelas)).length; if (rest) g.push({ kl: '', n: rest }); return g.filter(x => x.n); };
 const curKl = k => (papaOf(k) && P.kl != null) ? P.kl : undefined; // alat yang sedang dibuka (undefined = semua peserta)
 const pesKl = k => pesByKl(k, curKl(k));
-const b3Pfx = k => k && k.jenis === 'ptp' ? 'K3 PTP' : 'K3 LKBB'; // PTP = K3 Pesawat Tenaga dan Produksi (cara kerjanya sama dengan B3: satu program = satu kelas)
+const B3_PFX = { ptp: 'K3 PTP', pubt: 'K3 PUBT', kesehatan: 'K3 Kesehatan Kerja', ketinggian: 'K3 Ketinggian', listrik: 'K3 Listrik', konstruksi: 'K3 Konstruksi' };
+const b3Pfx = k => (k && B3_PFX[k.jenis]) || 'K3 LKBB'; // PTP = K3 Pesawat Tenaga dan Produksi (cara kerjanya sama dengan B3: satu program = satu kelas)
 const namaTampil = k => { if (k && k.b3) { const ks = kelasArr(k).map(x => String(x || '').trim()).filter(Boolean); if (ks.length) return b3Pfx(k) + ' (' + ks.join(', ') + ')'; } return (k && k.nama) || ''; }; // K3 Lingkungan Kerja (B3): di layar tampil "K3 LKBB (nama program)" (seperti K3 Penanggulangan Kebakaran (KELAS D)); Pesawat Angkat & Angkut tetap nama asli
 const kNama = k => namaTampil(k) + (k.sfx ? ' (' + k.sfx + ')' : ''); // huruf A/B/C bila ada kegiatan kembar (nama & tanggal sama); hanya untuk tampilan layar
 const kegKl = (k, kl) => b3Pfx(k) + ' (' + klLabel(kl) + ')'; // K3 Lingkungan Kerja (B3): nama kegiatan di layar program = "K3 LKBB (nama program)"; Pesawat Angkat & Angkut tidak berubah
