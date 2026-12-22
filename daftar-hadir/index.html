@@ -3355,7 +3355,9 @@ function kpSet(on, simpan) {
   // menu Timeline Kegiatan di panel admin: buka kegiatan tertentu / kegiatan baru di Input Kegiatan
   window.addEventListener("message", e => { if (e.origin !== location.origin || !e.data) return; const m = e.data;
     if (m.rk3 === "dh-buka" && m.id) { if (m.id !== S.id) Ev.load(m.id); else if (landingOn) { applyState(); setTab("data"); } }
-    else if (m.rk3 === "dh-baru") { Ev.menuTutup(); Ev.baru(null); } });
+    else if (m.rk3 === "dh-baru") { Ev.menuTutup(); Ev.baru(null); }
+    else if (m.rk3 === "dh-mk" && m.d) dariMarketing(m.d).then(id => { try { e.source.postMessage({ rk3: "dh-mk-ok", jid: m.d.jid, id }, location.origin); } catch (_) { } })
+      .catch(er => { toast("Gagal membuat kegiatan dari marketing: " + String((er && er.message) || er).slice(0, 160)); try { e.source.postMessage({ rk3: "dh-mk-ok", jid: m.d.jid, err: String((er && er.message) || er) }, location.origin); } catch (_) { } }); });
   setInterval(() => { if (KPS && !KPS.el.hidden && !document.hidden) { kpPar("dhMuatHasil"); kpRender(); } }, 60000);
 }
 Ev.menuTutup = () => document.querySelectorAll(".qmenu").forEach(m => { m.hidden = true; const b = m.parentElement.querySelector(".qbtn"); if (b) b.setAttribute("aria-expanded", "false"); });
@@ -3877,6 +3879,38 @@ const cmpNama = (a, b) => {
   return x.localeCompare(y, "id", { sensitivity: "base" });
 };
 function sortPeserta() { S.peserta.sort(cmpNama); }
+/* Tombol "Running" di Rekap Kegiatan Marketing (panel admin): jadwal koordinator marketing + peserta yang sudah lengkap -> kegiatan BARU di Input Kegiatan.
+   d = {jid, jenis, kelasDamkar, prog[], nama, mulai, selesai, tempat, zona, peserta:[{nama, pt, kelas, alat, kls}]}. NIK & berkas TIDAK ikut (tetap di aplikasi marketing / Drive).
+   Admin tinggal melengkapi PIC, narasumber, jam, penandatangan. */
+async function dariMarketing(d) {
+  await flush();
+  const b = blank(), A = b.acara; A.fmt = 2; A.mkJid = d.jid || "";
+  const hari = []; for (let t = new Date(d.mulai + "T00:00:00"), e = new Date((d.selesai || d.mulai) + "T00:00:00"); t <= e && hari.length < MAX_DAYS; t.setDate(t.getDate() + 1)) hari.push(isoOf(t));
+  A.hari = hari; A.tanggal = hari[0] || today; A.tanggal2 = hari.length > 1 ? hari[hari.length - 1] : ""; A.tglTtd = hari[hari.length - 1] || today;
+  if (d.tempat) { A.tempat = String(d.tempat); A.kota = String(d.tempat); }
+  if (d.zona) A.zona = d.zona;
+  const jenis = d.jenis || "lain"; A.jenis = jenis;
+  const ps = (d.peserta || []).filter(p => String(p.nama || "").trim());
+  b.peserta = ps.map(p => ({ id: uid(), nama: String(p.nama).trim(), instansi: String(p.pt || "").trim(), foto: "", ttd: {}, kelas: "" }));
+  S = b;
+  if (jenis === "damkar") { A.damkar = true; A.papa = false; A.kelasDamkar = d.kelasDamkar || ""; A.kegiatan = judulAuto(A); }
+  else if (jenis === "angkat") {
+    A.damkar = false; A.papa = true; A.alat = [];
+    ps.forEach((p, i) => { if (!p.alat || !ALAT_SEMUA.includes(p.alat)) return; const kls = ALAT_NON.includes(p.alat) ? "" : String(p.kls || ""); let x = A.alat.find(y => y.k === p.alat && y.kls === kls); if (!x) { x = { id: alatId(), k: p.alat, kls }; A.alat.push(x); } b.peserta[i].kelas = alatLabel(x); });
+    syncAngkat([]);
+  } else if (isProgJ(jenis)) {
+    A.damkar = false; A.papa = true;
+    ps.forEach((p, i) => { b.peserta[i].kelas = String(p.kelas || (d.prog && d.prog.length === 1 ? d.prog[0] : "") || ""); });
+    const ada = [...new Set(b.peserta.map(p => p.kelas).filter(Boolean).concat(d.prog || []))], PL = progList(A);
+    A.kelas = PL.filter(k => ada.includes(k)).concat(ada.filter(k => !PL.includes(k)));
+    A.kegiatan = judulAuto(A);
+  } else { A.jenis = "lain"; A.kegiatan = String(d.nama || "").trim(); }
+  sortPeserta();
+  await doSave(); idbPut(CUR, S.id).catch(() => { });
+  Ev.menuTutup && Ev.menuTutup(); applyState(); setTab("data"); Ev.render && Ev.render();
+  toast(`Kegiatan dari marketing dibuat: ${b.peserta.length} peserta. Lengkapi PIC, narasumber, jam, dan penandatangan.`);
+  return S.id;
+}
 const isPerusH = h => /(perusahaan|instansi|company|asal|unit kerja)/.test(h);
 const isNamaH = h => !isPerusH(h) && /^(no\s+)?(nama( lengkap)?( peserta)?|peserta|name|full name|nama karyawan)$/.test(h);
 function findHeader(rows) {

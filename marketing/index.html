@@ -352,7 +352,7 @@ function edBaru(o = {}) { const sm = o.nama ? jadwalList().find(j => j.nama === 
 async function simpanJadwal() {
   const e = S.ed, jid = e.id || push(P('mk_jadwal')).key, now = Date.now();
   const jenis = e.jenis || 'lain', prog = M.PROG_BID[jenis] && jenis !== 'ptp' ? M.PROG_BID[jenis].prog.filter(p => (e.prog || []).includes(p)) : [];
-  const obj = { jenis, kelasDamkar: jenis === 'damkar' ? e.kelasDamkar || '' : '', prog, nama: M.judulJadwal({ ...e, jenis, prog }), mulai: e.mulai, selesai: e.selesai, tempat: (e.tempat || '').trim().toUpperCase(), zona: e.zona || 'WITA', syarat: M.syaratOn(e), tpl: e.tpl || {}, t: now, by: S.me.uid, dibuat: (S.jadwal[jid] || {}).dibuat || now };
+  const obj = { jenis, kelasDamkar: jenis === 'damkar' ? e.kelasDamkar || '' : '', prog, nama: M.judulJadwal({ ...e, jenis, prog }), mulai: e.mulai, selesai: e.selesai, tempat: (e.tempat || '').trim().toUpperCase(), zona: e.zona || 'WITA', syarat: M.syaratOn(e), tpl: e.tpl || {}, t: now, by: S.me.uid, dibuat: (S.jadwal[jid] || {}).dibuat || now, ...((S.jadwal[jid] || {}).run ? { run: S.jadwal[jid].run } : {}) }; // penanda Running (kegiatan sudah masuk Daftar Hadir) tidak hilang saat jadwal diubah
   const up = { [`mk_jadwal/${jid}`]: obj }, snap = { nama: obj.nama, jenis: obj.jenis, kelasDamkar: obj.kelasDamkar, prog: obj.prog, mulai: obj.mulai, selesai: obj.selesai, tempat: obj.tempat, zona: obj.zona, syarat: obj.syarat, tpl: obj.tpl }, tutup = M.tutupDari(obj.mulai, obj.zona);
   linksJ(jid).forEach(l => { up[`mk_link/${l.key}/jadwal`] = snap; up[`mk_link/${l.key}/tutup`] = tutup; }); // link client ikut jadwal terbaru
   await M.withTimeout(update(P(''), up));
