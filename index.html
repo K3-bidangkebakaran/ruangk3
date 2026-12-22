@@ -769,7 +769,6 @@
         .dhp-load{padding:30px 10px;text-align:center;font-size:13px;color:#64748b}
         /* Daftar Hadir: judul + tab sebaris di kepala halaman; menu samping jadi laci (☰); Input Kegiatan memenuhi layar */
         #view-admin.dh-full #btn-open-admin-sidebar{display:inline-flex!important}
-        #view-admin.dh-full #dh-head-tabs{display:flex!important}
         #view-admin.dh-full #dh-head-st{display:flex!important}
         #view-admin.dh-full main>header{padding-top:8px;padding-bottom:8px;flex-wrap:wrap;gap:8px}
         #dh-head-tabs [role=tab]{padding:6px 14px}
@@ -787,6 +786,15 @@
         #view-admin.dh-app #dh-view-app>div:first-child{display:none!important}
         #view-admin.dh-app #dh-view-app>div.relative{flex:1;min-height:0}
         #view-admin.dh-app #dh-frame{height:100%!important;min-height:0!important}
+        .dh-subnav{display:flex;flex-direction:column;gap:2px;margin:2px 0 4px 22px;padding-left:10px;border-left:1px solid #334155}
+        .dh-sub{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 12px;border-radius:8px;font-size:13px;font-weight:500;color:#94a3b8;background:transparent;border:0;cursor:pointer}
+        .dh-sub::before{content:"";width:6px;height:6px;border-radius:50%;background:#475569;flex:none}
+        .dh-sub:hover{background:#1e293b;color:#fff}.dh-sub:focus-visible{outline:2px solid #22c55e;outline-offset:1px}
+        .dh-sub.on{color:#fff;font-weight:700;background:#1e293b}.dh-sub.on::before{background:#22c55e}
+        #view-admin.dh-picv #admin-content-scroll{padding:0!important;overflow:hidden!important;display:flex;flex-direction:column}
+        #view-admin.dh-picv #admin-panel-daftarhadir{flex:1;min-height:0;display:flex;flex-direction:column}
+        #view-admin.dh-picv #dh-view-pic{flex:1;min-height:0;display:flex;flex-direction:column;border:0!important;border-radius:0!important;box-shadow:none!important}
+        #view-admin.dh-picv #dh-pic-frame{flex:1;height:auto!important;min-height:0!important}
         #admin-panel-daftarhadir .dh-offscreen{position:absolute;left:-10000px;top:0;width:1100px;height:700px;overflow:hidden;visibility:hidden;pointer-events:none}
 
         @media (prefers-reduced-motion: reduce){
@@ -1758,6 +1766,11 @@
                 <button id="nav-btn-riksa-petugas" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-riksa-petugas"><span>Petugas Riksa Uji</span></button>
                 <div class="admin-utama-only text-[10px] font-bold text-slate-500 uppercase tracking-wider pt-6 pb-2 px-4">Daftar Hadir</div>
                 <button id="nav-btn-daftarhadir" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-daftarhadir"><span>Daftar Hadir &amp; Dokumentasi</span></button>
+                <div id="dh-subnav" class="admin-utama-only dh-subnav" role="group" aria-label="Sub menu Daftar Hadir &amp; Dokumentasi">
+                    <button type="button" class="dh-sub" data-dhv="rekap">Rekap Kegiatan</button>
+                    <button type="button" class="dh-sub" data-dhv="app">Input Kegiatan</button>
+                    <button type="button" class="dh-sub" data-dhv="pic">Portal PIC</button>
+                </div>
                 <button id="nav-btn-kpipic" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-kpipic"><span>KPI PIC</span></button>
                 <div class="admin-utama-only text-[10px] font-bold text-slate-500 uppercase tracking-wider pt-6 pb-2 px-4">Pengaturan</div>
                 <button id="nav-btn-pemeliharaan" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-pemeliharaan"><span>Mode Pemeliharaan</span></button>
@@ -4715,7 +4728,7 @@
             
             document.querySelectorAll('.admin-utama-only').forEach(el => {
                 if (isUtama) { el.classList.remove('hidden'); } 
-                else if (isLpmi) { if (['nav-btn-daftarhadir', 'admin-panel-daftarhadir', 'nav-btn-kpipic'].includes(el.id)) el.classList.remove('hidden'); else el.classList.add('hidden'); }
+                else if (isLpmi) { if (['nav-btn-daftarhadir', 'admin-panel-daftarhadir', 'nav-btn-kpipic', 'dh-subnav'].includes(el.id)) el.classList.remove('hidden'); else el.classList.add('hidden'); }
                 else if (isBidang && el.classList.contains('bidang-access')) { el.classList.remove('hidden'); } 
                 else if (isEldi && el.classList.contains('eldi-access')) { el.classList.remove('hidden'); } 
                 else if (isViewer && el.closest('#admin-panel-pendapatan')) { el.classList.remove('hidden'); } 
@@ -10362,6 +10375,7 @@
                 b.setAttribute('aria-selected', on ? 'true' : 'false');
             });
             try { localStorage.setItem('rk3_dh_view', app ? 'app' : (pic ? 'pic' : 'rekap')); } catch (e) {}
+            dhSubTanda();
             if (app) {
                 if (!dhIsAdmin()) return;
                 try { localStorage.setItem('rk3_admin_at', String(Date.now())); } catch (e) {} // sesi admin masih berlaku; aplikasi memeriksa penanda ini
@@ -10379,20 +10393,37 @@
                 setTimeout(() => window.dhMuat && window.dhMuat(true), 2500); // beri waktu sinkron ke Drive selesai, lalu segarkan rekap
             }
         };
+        /* Sub menu Daftar Hadir & Dokumentasi di menu samping (Rekap Kegiatan / Input Kegiatan / Portal PIC) menggantikan tab di kepala halaman (#dh-head-tabs disembunyikan, tetap ada untuk kode lama). */
+        const DH_SUB_NAMA = { rekap: 'Rekap Kegiatan', app: 'Input Kegiatan', pic: 'Portal PIC' };
+        function dhSubTanda() {
+            const pn = document.getElementById('admin-panel-daftarhadir'), buka = pn && !pn.classList.contains('hidden');
+            const v = !document.getElementById('dh-view-app')?.classList.contains('dh-offscreen') ? 'app' : !document.getElementById('dh-view-pic')?.classList.contains('hidden') ? 'pic' : 'rekap';
+            document.querySelectorAll('#dh-subnav .dh-sub').forEach(b => { const on = buka && b.dataset.dhv === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+            const ht = document.getElementById('admin-header-title'); if (buka && ht) ht.innerText = 'Daftar Hadir · ' + DH_SUB_NAMA[v];
+        }
+        document.getElementById('dh-subnav')?.addEventListener('click', (e) => {
+            const b = e.target.closest('.dh-sub[data-dhv]'); if (!b) return;
+            const v = b.dataset.dhv, pn = document.getElementById('admin-panel-daftarhadir');
+            try { localStorage.setItem('rk3_dh_view', v); } catch (er) {}
+            if (!pn || pn.classList.contains('hidden')) document.getElementById('nav-btn-daftarhadir')?.click(); // buka panel (dhBukaPanel memakai tampilan yang baru dipilih)
+            else window.dhTampilView(v);
+            setTimeout(() => { window.dhTampilView(v); const sb = document.getElementById('admin-sidebar'), ov = document.getElementById('admin-sidebar-overlay'); sb?.classList.add('-translate-x-full'); ov?.classList.add('hidden'); }, 0);
+        });
         /* Tata letak layar penuh Daftar Hadir: aktif selama panel Daftar Hadir tampil (dh-full); Input Kegiatan tanpa padding & iframe setinggi layar (dh-app). */
         let dhFullOn = false;
         const dhLayout = () => {
             const va = document.getElementById('view-admin'), pn = document.getElementById('admin-panel-daftarhadir'), ap = document.getElementById('dh-view-app'); if (!va || !pn) return;
-            const on = !pn.classList.contains('hidden') && !va.classList.contains('hidden'), app = on && ap && !ap.classList.contains('dh-offscreen');
+            const on = !pn.classList.contains('hidden') && !va.classList.contains('hidden'), app = on && ap && !ap.classList.contains('dh-offscreen'), pv = document.getElementById('dh-view-pic'), picv = on && pv && !pv.classList.contains('hidden');
             if (on !== dhFullOn) { // masuk / keluar mode: menu samping ditutup (laci)
                 dhFullOn = on;
                 const sb = document.getElementById('admin-sidebar'), ov = document.getElementById('admin-sidebar-overlay');
                 if (on) { sb?.classList.add('-translate-x-full'); ov?.classList.add('hidden'); }
                 else if (ov && !ov.classList.contains('hidden') && window.innerWidth >= 768) { ov.classList.add('hidden'); sb?.classList.add('-translate-x-full'); }
             }
-            va.classList.toggle('dh-full', on); va.classList.toggle('dh-app', !!app);
+            va.classList.toggle('dh-full', on); va.classList.toggle('dh-app', !!app); va.classList.toggle('dh-picv', !!picv);
+            try { dhSubTanda(); } catch (e) {}
         };
-        try { const mo = new MutationObserver(dhLayout); ['view-admin', 'admin-panel-daftarhadir', 'dh-view-app'].forEach(id => { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] }); }); } catch (e) { }
+        try { const mo = new MutationObserver(dhLayout); ['view-admin', 'admin-panel-daftarhadir', 'dh-view-app', 'dh-view-pic'].forEach(id => { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ['class'] }); }); } catch (e) { }
         document.getElementById('admin-sidebar-nav')?.addEventListener('click', () => { if (dhFullOn) setTimeout(() => { const sb = document.getElementById('admin-sidebar'), ov = document.getElementById('admin-sidebar-overlay'); if (window.innerWidth >= 768 && sb && !sb.classList.contains('-translate-x-full')) { sb.classList.add('-translate-x-full'); ov?.classList.add('hidden'); } }, 0); });
         dhLayout();
         // Status PIC / Drive dikirim aplikasi Daftar Hadir (iframe) -> tampil di kepala halaman; klik = tombol yang sama di aplikasi
