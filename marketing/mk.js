@@ -1,0 +1,188 @@
+/* Modul bersama aplikasi Marketing LPMI (marketing/index.html = akun marketing & koordinator, marketing/isi/ = link client tanpa login).
+   Data (Firebase RTDB, ROOT): mk_akun/{uid}, mk_jadwal/{jid}, mk_link/{kode} (client + peserta + rujukan berkas Drive),
+   mk_ringkas/{jid}/{rid} (tanpa NIK, untuk "Semua peserta"; rid = id acak di mk_link/{kode}/rid, BUKAN kode link agar marketing lain tidak bisa membuka link berisi NIK), mk_pengaturan/drive {url}. Berkas di Google Drive lewat marketing/apps-script/Code.gs. */
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+import { getAuth } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+import { getDatabase, ref } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
+
+export const cfg = { apiKey: 'AIzaSyA2ow2lR4Z3lX7zBcZC5Xg3eWlDm7KNAAg', authDomain: 'portal-k3-bidang-kebakaran.firebaseapp.com', databaseURL: 'https://portal-k3-bidang-kebakaran-default-rtdb.asia-southeast1.firebasedatabase.app', projectId: 'portal-k3-bidang-kebakaran', storageBucket: 'portal-k3-bidang-kebakaran.firebasestorage.app', messagingSenderId: '497833559757', appId: '1:497833559757:web:01c2de15cd5f56dbb18b84' };
+export const ROOT = 'artifacts/k3-kebakaran-app-v5/public/data';
+export const DOMAIN = 'marketing.ruangk3.com';
+export function fb(nama) { const app = initializeApp(cfg, nama); const auth = getAuth(app), db = getDatabase(app); return { app, auth, db, P: p => ref(db, `${ROOT}/${p}`) }; }
+
+export const $ = (s, r = document) => r.querySelector(s);
+export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const withTimeout = (p, ms = 20000, pesan = 'Waktu habis. Periksa sinyal lalu coba lagi.') => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error(pesan)), ms))]);
+export const kode = (n = 10) => { const c = '23456789ABCDEFGHJKMNPQRSTVWXYZabcdefghjkmnpqrstvwxyz', a = crypto.getRandomValues(new Uint8Array(n)); return [...a].map(x => c[x % c.length]).join(''); };
+export const ramahErr = e => { const m = String((e && (e.code || e.message)) || e || ''); return /permission|PERMISSION/.test(m) ? 'Akses ditolak server (aturan Firebase belum dipasang atau akun tidak berhak).' : /network|offline|Failed to fetch|unavailable/i.test(m) ? 'Tidak ada sinyal. Coba lagi saat internet tersambung.' : (e && e.message) || m; };
+
+/* ---------- tanggal ---------- */
+export const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+export const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+export const ZONA = { WIB: 7, WITA: 8, WIT: 9 };
+const ymd = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? [+m[1], +m[2] - 1, +m[3]] : null; };
+export const tglPanjang = iso => { const d = ymd(iso); return d ? `${d[2]} ${BULAN[d[1]]} ${d[0]}` : ''; };
+export function rentang(a, b, pendek) {
+  const x = ymd(a), y = ymd(b) || x; if (!x) return '';
+  const B = pendek ? BLN : BULAN, D = '\u2013';
+  if (x[0] === y[0] && x[1] === y[1]) return x[2] === y[2] ? `${x[2]} ${B[x[1]]} ${x[0]}` : `${x[2]}${D}${y[2]} ${B[x[1]]} ${x[0]}`;
+  return `${x[2]} ${B[x[1]]}${x[0] !== y[0] ? ' ' + x[0] : ''} ${D} ${y[2]} ${B[y[1]]} ${y[0]}`;
+}
+export const hariRentang = (a, b) => { const x = ymd(a), y = ymd(b) || x; if (!x) return ''; return x[1] === y[1] && x[0] === y[0] ? (x[2] === y[2] ? `${x[2]}` : `${x[2]}\u2013${y[2]}`) : `${x[2]}/${x[1] + 1}\u2013${y[2]}/${y[1] + 1}`; };
+/** Link client tertutup H-1 pukul 00.00 waktu setempat kegiatan (cap waktu mutlak). */
+export function tutupDari(mulai, zona) { const d = ymd(mulai); if (!d) return 0; return Date.UTC(d[0], d[1], d[2] - 1, 0, 0) - (ZONA[zona] ?? 8) * 36e5; }
+export function batasTxt(tutup, zona) {
+  if (!tutup) return '';
+  const off = (ZONA[zona] ?? 8) * 36e5, t = new Date(tutup - 60000 + off);
+  return `${t.getUTCDate()} ${BULAN[t.getUTCMonth()]} ${t.getUTCFullYear()} pukul 23.59 ${zona || 'WITA'}`;
+}
+export const tertutup = l => !!l && Date.now() >= (+l.tutup || 0);
+
+/* ---------- persyaratan & kelengkapan ---------- */
+export const SYARAT = [['ktp', 'Upload KTP'], ['foto', 'Pas foto background merah'], ['ijazah', 'Ijazah'], ['sk', 'Surat keterangan aktif bekerja'], ['pakta', 'Pakta integritas']];
+export const SYARAT_AWAL = { ktp: true, foto: true, ijazah: true, sk: true, pakta: true };
+export const BERKAS = {
+  ktp: ['KTP', 'Foto jelas, tidak terpotong'],
+  foto: ['Pas foto', 'Latar belakang merah'],
+  ijazah: ['Scan ijazah asli', 'Berwarna, bukan hitam putih'],
+  ijazahKopi: ['Fotokopi legalisir', 'Berwarna, bukan hitam putih'],
+  surat: ['Surat pernyataan tanggung jawab mutlak', 'Ikuti contoh, tanda tangani, lalu unggah'],
+  sk: ['Surat keterangan aktif bekerja', 'Dari perusahaan'],
+  pakta: ['Pakta integritas', 'Unduh, tanda tangani, lalu unggah']
+};
+export const syaratOn = j => ({ ...SYARAT_AWAL, ...((j && j.syarat) || {}) });
+/** daftar jenis berkas wajib untuk peserta p pada jadwal j */
+export function wajib(p, j) { const s = syaratOn(j), w = ['ktp', 'foto', 'ijazah', 'sk', 'pakta'].filter(k => s[k]); if (s.ijazah && p && p.ijazah === 'kopi') w.splice(w.indexOf('ijazah') + 1, 0, 'surat'); return w; }
+export const DATA_WAJIB = [['nik', 'NIK'], ['nama', 'nama peserta'], ['tempat', 'tempat lahir'], ['tgl', 'tanggal lahir'], ['pt', 'nama perusahaan'], ['alamat', 'alamat perusahaan']];
+export const nikOk = v => /^\d{16}$/.test(String(v || ''));
+export function tglOk(t) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(t || '')); if (!m) return false; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 && +m[3] >= 1900 && d < new Date(); }
+export function kurangData(p) { return DATA_WAJIB.filter(([k]) => k === 'nik' ? !nikOk(p.nik) : k === 'tgl' ? !tglOk(p.tgl) : !String(p[k] || '').trim()).map(x => x[1]); }
+export function kurangBerkas(p, j) { const b = (p && p.berkas) || {}; return wajib(p, j).filter(k => !(b[k] && b[k].id)); }
+export const lengkap = (p, j) => !kurangData(p).length && !kurangBerkas(p, j).length;
+export const labelBerkas = (k, p) => (k === 'ijazah' && p && p.ijazah === 'kopi' ? BERKAS.ijazahKopi : BERKAS[k])[0];
+export const pesertaList = l => Object.entries((l && l.peserta) || {}).map(([id, p]) => ({ id, ...p })).sort((a, b) => (a.t0 || 0) - (b.t0 || 0) || String(a.nama).localeCompare(String(b.nama)));
+/** ringkasan tanpa NIK untuk mk_ringkas/{jid}/{kode} */
+export function ringkas(l) { const ps = {}; pesertaList(l).forEach(p => { ps[p.id] = { nama: p.nama || '', ok: lengkap(p, l.jadwal) ? 1 : 0 }; }); return { pt: l.pt || '', mk: l.mk || '', mkNama: l.mkNama || '', n: Object.keys(ps).length, peserta: ps, t: Date.now() }; }
+
+/* ---------- berkas ---------- */
+export const MAX_BERKAS = 5 * 1024 * 1024;
+const bacaUrl = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Berkas tidak bisa dibaca')); r.readAsDataURL(f); });
+/** Foto besar dikecilkan (sisi terpanjang 2000 px, JPEG 0,85) agar unggah ringan di sinyal lemah; PDF apa adanya. */
+export async function siapkanBerkas(file) {
+  if (!file) throw new Error('Pilih berkas dulu');
+  const pdf = /pdf/i.test(file.type) || /\.pdf$/i.test(file.name);
+  if (!pdf && !/^image\//.test(file.type)) throw new Error('Hanya foto (JPG/PNG) atau PDF');
+  if (pdf) { if (file.size > MAX_BERKAS) throw new Error('PDF terlalu besar (maks. 5 MB). Kecilkan dulu atau foto ulang.'); return { data: await bacaUrl(file), name: file.name }; }
+  const url = await bacaUrl(file);
+  if (file.size <= 900 * 1024 && /jpe?g|png/i.test(file.type)) return { data: url, name: file.name };
+  const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Foto tidak bisa dibuka')); i.src = url; });
+  const sc = Math.min(1, 2000 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+  c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+  const out = c.toDataURL('image/jpeg', 0.85);
+  if (out.length * 0.75 > MAX_BERKAS) throw new Error('Foto terlalu besar (maks. 5 MB)');
+  return { data: out, name: file.name.replace(/\.[^.]+$/, '') + '.jpg' };
+}
+/** Panggil Apps Script marketing (POST text/plain: tanpa preflight CORS). */
+export async function api(url, body, ms = 120000) {
+  if (!url) throw new Error('Penyimpanan berkas (Google Drive) belum diatur. Minta koordinator mengisi URL Apps Script di Pengaturan.');
+  let r;
+  try { r = await withTimeout(fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow' }), ms); }
+  catch (e) { throw new Error(/Waktu habis/.test(e.message) ? e.message : 'Tidak ada sinyal. Berkas belum terkirim, coba lagi.'); }
+  let j; try { j = await r.json(); } catch (e) { throw new Error('Server berkas tidak menjawab dengan benar. Coba lagi sebentar lagi.'); }
+  if (!j.ok) throw new Error(j.error || 'Gagal');
+  return j;
+}
+
+/* ---------- WhatsApp ---------- */
+export const hp62 = h => { let d = String(h || '').replace(/\D/g, ''); if (d.startsWith('0')) d = '62' + d.slice(1); return d; };
+export const waUrl = (teks, hp) => `https://wa.me/${hp62(hp)}?text=${encodeURIComponent(teks)}`;
+export const linkClient = k => `${location.origin}/marketing/isi/?k=${encodeURIComponent(k)}`;
+export function pesanLink(l) { const j = l.jadwal || {}; return `Yth. ${l.pt}, mohon isi data peserta ${j.nama}, ${rentang(j.mulai, j.selesai)}, lewat link berikut. Tidak perlu login. Link bisa diisi sampai ${batasTxt(l.tutup, j.zona)}.\n${linkClient(l.key)}\n${l.mkNama || ''}, LPMI`; }
+export function pesanKurang(l, p) { const j = l.jadwal || {}, kb = kurangBerkas(p, j).map(k => labelBerkas(k, p)), kd = kurangData(p); return `Yth. ${l.pt}, data peserta ${p.nama || ''} untuk ${j.nama} (${rentang(j.mulai, j.selesai)}) masih kurang: ${kd.concat(kb).join(', ')}. Mohon dilengkapi lewat link berikut sebelum ${batasTxt(l.tutup, j.zona)}.\n${linkClient(l.key)}\n${l.mkNama || ''}, LPMI`; }
+
+/* ---------- Excel (.xlsx tanpa pustaka; semua sel teks agar NIK tidak berubah) ---------- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(files) {
+  const enc = new TextEncoder(), parts = [], dir = []; let off = 0;
+  for (const [name, text] of files) {
+    const nb = enc.encode(name), db = enc.encode(text), crc = crc32(db), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, crc, true); h.setUint32(18, db.length, true); h.setUint32(22, db.length, true); h.setUint16(26, nb.length, true);
+    parts.push(new Uint8Array(h.buffer), nb, db);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(16, crc, true); c.setUint32(20, db.length, true); c.setUint32(24, db.length, true); c.setUint16(28, nb.length, true); c.setUint32(42, off, true);
+    dir.push(new Uint8Array(c.buffer), nb); off += 30 + nb.length + db.length;
+  }
+  const size = dir.reduce((a, x) => a + x.length, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...dir, new Uint8Array(e.buffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+export function xlsx(judul, rows) {
+  const x = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+  const col = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+  const data = rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => `<c r="${col(ci)}${ri + 1}" t="inlineStr"${ri === 0 ? ' s="1"' : ''}><is><t xml:space="preserve">${x(v)}</t></is></c>`).join('')}</row>`).join('');
+  const w = (rows[0] || []).map((_, i) => Math.min(60, Math.max(8, ...rows.map(r => String(r[i] ?? '').length + 2))));
+  return zip([
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${x(String(judul).slice(0, 31).replace(/[\\/?*[\]:]/g, ' '))}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE9F9"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf numFmtId="49"/><xf numFmtId="49" fontId="1" fillId="2" applyFont="1" applyFill="1"/></cellXfs></styleSheet>'],
+    ['xl/worksheets/sheet1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${w.map((v, i) => `<col min="${i + 1}" max="${i + 1}" width="${v}" customWidth="1"/>`).join('')}</cols><sheetData>${data}</sheetData>${rows.length ? `<autoFilter ref="A1:${col((rows[0] || []).length - 1)}${rows.length}"/>` : ''}</worksheet>`]
+  ]);
+}
+export function unduh(blob, nama) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+export function barisPeserta(links, nik) {
+  const rows = [['No', 'Nama Peserta', ...(nik ? ['NIK'] : []), 'Tempat Lahir', 'Tanggal Lahir', 'Perusahaan', 'Alamat Perusahaan', 'Ijazah', 'Marketing', 'Status', 'Kekurangan']]; let no = 0;
+  links.forEach(l => pesertaList(l).forEach(p => { const kb = kurangBerkas(p, l.jadwal).map(k => labelBerkas(k, p)), kd = kurangData(p); rows.push([++no, p.nama || '', ...(nik ? [p.nik || ''] : []), p.tempat || '', p.tgl || '', p.pt || l.pt || '', p.alamat || '', p.ijazah === 'kopi' ? 'Fotokopi legalisir' : 'Asli', l.mkNama || '', kd.length || kb.length ? 'Belum lengkap' : 'Lengkap', kd.concat(kb).join(', ')]); }));
+  return rows;
+}
+
+/* ---------- formulir peserta (langkah 1) & berkas (langkah 2), dipakai client dan marketing ---------- */
+export const besar = v => String(v || '').toUpperCase();
+export function formHtml(p, o) {
+  const n = String(p.nik || '').length, ruas = [0, 1, 2, 3].map(g => `<div class="ruas">${[0, 1, 2, 3].map(r => `<i${g * 4 + r < n ? ' class="on"' : ''}></i>`).join('')}</div>`).join('');
+  const kd = kurangData(p), salahTgl = String(p.tgl || '').length === 10 && !tglOk(p.tgl);
+  return `<div class="nikbox"><label for="f-nik" class="lb">NIK</label>
+    <input id="f-nik" data-f="nik" type="text" inputmode="numeric" autocomplete="off" aria-describedby="nik-ket" placeholder="16 ANGKA SESUAI KTP" value="${esc(p.nik)}" class="nik${n === 16 ? ' ok' : ''}">
+    <div class="ruasan" aria-hidden="true">${ruas}</div>
+    <span id="nik-ket" aria-live="polite" class="ket${n === 16 ? ' ok' : ''}">${n === 16 ? 'NIK sudah 16 angka' : `${n} dari 16 angka, kurang ${16 - n}`}</span>${o.nikDobel ? `<span class="err" role="alert">${esc(o.nikDobel)}</span>` : ''}</div>
+  <div class="fbody">
+    <div class="fl"><label for="f-nama" class="lb">Nama peserta</label><input id="f-nama" data-f="nama" class="in up" autocapitalize="characters" autocomplete="off" placeholder="SESUAI KTP" value="${esc(p.nama)}"></div>
+    <div class="g2"><div class="fl"><label for="f-tempat" class="lb">Tempat lahir</label><input id="f-tempat" data-f="tempat" class="in up" autocapitalize="characters" autocomplete="off" placeholder="KOTA" value="${esc(p.tempat)}"></div>
+      <div class="fl"><label for="f-tgl" class="lb">Tanggal lahir</label><input id="f-tgl" data-f="tgl" class="in${salahTgl ? ' bad' : ''}" inputmode="numeric" autocomplete="off" placeholder="HH/BB/TTTT" value="${esc(p.tgl)}"></div></div>
+    ${salahTgl ? '<span class="err" role="alert">Tanggal lahir tidak valid. Tulis hari/bulan/tahun, contoh 17/08/1990.</span>' : ''}
+    <div class="fl"><label for="f-pt" class="lb">Nama perusahaan</label>${o.ptKunci ? `<input id="f-pt" class="in" value="${esc(p.pt)}" readonly aria-readonly="true">` : `<input id="f-pt" data-f="pt" class="in up" autocapitalize="characters" autocomplete="off" placeholder="NAMA PERUSAHAAN" value="${esc(p.pt)}">`}</div>
+    <div class="fl"><label for="f-alamat" class="lb">Alamat perusahaan</label><textarea id="f-alamat" data-f="alamat" class="in up" rows="3" autocapitalize="characters" placeholder="JALAN, NOMOR, KOTA">${esc(p.alamat)}</textarea>${o.alamatKet ? `<span class="hint">${esc(o.alamatKet)}</span>` : ''}</div>
+  </div>
+  <div class="foot"><span class="muted c" aria-live="polite">${kd.length ? 'Lengkapi ' + kd.slice(0, 2).join(' dan ') + (kd.length > 2 ? ` dan ${kd.length - 2} isian lain` : '') : ''}</span>
+    <button type="button" class="btn pri" data-a="lanjut"${kd.length || o.nikDobel ? ' disabled' : ''}>Lanjut unggah berkas</button>${o.hapus ? '<button type="button" class="btn link bad" data-a="hapusP">Hapus peserta ini</button>' : ''}</div>`;
+}
+/** pasang pengetikan formulir: huruf besar, NIK hanya angka, tanggal otomatis bergaris miring. onChange(p) dipanggil tiap isian berubah. */
+export function ikatForm(root, p, onChange) {
+  root.addEventListener('input', e => {
+    const el = e.target, f = el.dataset && el.dataset.f; if (!f) return;
+    if (f === 'nik') { const a = el.value.replace(/\D/g, '').slice(0, 16); el.value = a; p.nik = a; }
+    else if (f === 'tgl') { const d = el.value.replace(/\D/g, '').slice(0, 8), v = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/'); el.value = v; p.tgl = v; }
+    else { const pos = el.selectionStart, v = el.value.toUpperCase(); if (v !== el.value) { el.value = v; try { el.setSelectionRange(pos, pos); } catch (er) { } } p[f] = v; }
+    onChange(p, f);
+  });
+}
+export function berkasHtml(p, j, o) {
+  const s = syaratOn(j), b = p.berkas || {}, w = wajib(p, j), n = w.filter(k => b[k] && b[k].id).length, kopi = p.ijazah === 'kopi';
+  const baris = k => { const lb = k === 'ijazah' && kopi ? BERKAS.ijazahKopi : BERKAS[k], ada = b[k] && b[k].id, sib = o.sibuk === k;
+    return `<div class="bk${ada ? ' ada' : ''}"><div class="bk-t"><b>${esc(lb[0])}</b><span class="${ada ? 'okc' : 'muted'}">${sib ? 'Mengunggah…' : ada ? esc(b[k].name || 'Terunggah') : esc(lb[1])}</span></div>
+      <label class="btn ${ada ? 'sec' : 'dark'} sm${sib || o.sibuk ? ' dis' : ''}">${ada ? 'Ganti' : 'Unggah'}<input type="file" accept="image/*,application/pdf" data-up="${k}" aria-label="${ada ? 'Ganti' : 'Unggah'} ${esc(lb[0])}"${o.sibuk ? ' disabled' : ''}></label>${ada && o.lihat ? `<button type="button" class="btn sec sm" data-a="lihat" data-id="${esc(b[k].id)}" aria-label="Lihat ${esc(lb[0])}">Lihat</button>` : ''}</div>`; };
+  const tpl = (k, t) => j && j.tpl && j.tpl[k] && j.tpl[k].url ? `<a class="unduh" href="${esc(j.tpl[k].url)}" target="_blank" rel="noopener">${t}</a>` : '';
+  let h = `<p class="muted">Foto atau PDF, maksimal 5 MB per berkas.</p><div class="bklist">`;
+  if (s.ktp) h += baris('ktp');
+  if (s.foto) h += baris('foto');
+  if (s.ijazah) h += `<fieldset class="ij"><legend>Ijazah</legend>
+    <label class="pil${!kopi ? ' on' : ''}"><input type="radio" name="ij" value="asli" data-ij${!kopi ? ' checked' : ''}><span><b>Ijazah asli, berwarna</b><small>Scan atau foto dari ijazah asli. Fotokopi tidak diterima.</small></span></label>
+    <label class="pil${kopi ? ' on' : ''}"><input type="radio" name="ij" value="kopi" data-ij${kopi ? ' checked' : ''}><span><b>Hanya punya fotokopi</b><small>Wajib dilegalisir dan berwarna, serta melampirkan surat pernyataan tanggung jawab mutlak.</small></span></label></fieldset>${baris('ijazah')}${kopi ? baris('surat') + tpl('surat', 'Unduh contoh surat pernyataan') : ''}`;
+  if (s.sk) h += baris('sk');
+  if (s.pakta) h += baris('pakta') + tpl('pakta', 'Unduh format pakta integritas');
+  h += `</div>${o.err ? `<div class="err box" role="alert">${esc(o.err)}</div>` : ''}`;
+  return { html: h, n, total: w.length };
+}

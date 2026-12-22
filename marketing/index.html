@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0A2244">
+<meta name="robots" content="noindex">
+<title>Marketing LPMI</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="mk.css?v=1">
+<style>
+/* Aplikasi Marketing LPMI: akun Marketing & Koordinator marketing (akun dibuat di panel admin ruangk3.com → Akun Marketing). */
+.login{flex:1;display:flex;flex-direction:column}
+.login form{padding:24px 20px;display:flex;flex-direction:column;gap:16px}
+.mx{width:100%;table-layout:fixed;background:#fff;border:1px solid var(--line);border-radius:12px;border-collapse:separate;border-spacing:0;overflow:hidden}
+.mx th,.mx td{border-bottom:1px solid var(--line2)}
+.mx tbody tr:last-child>*{border-bottom:0}
+.mx thead th{padding:12px 2px;font-size:13px;text-align:center;border-bottom:1px solid var(--line)}
+.mx thead th:first-child{text-align:left;padding-left:10px;width:37%}
+.mx tbody th{padding:8px 4px 8px 10px;text-align:left;font-size:13px;line-height:1.3;font-weight:600}
+.mx td{padding:5px 3px;vertical-align:middle}
+.mx .cel{display:flex;flex-direction:column;gap:4px}
+.mx .jb{width:100%;min-height:48px;padding:2px;border:0;border-radius:8px;background:var(--sky2);color:var(--sky-ink);font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;cursor:pointer}
+.mx .jb[aria-pressed=true]{background:var(--pri);color:#fff}
+.mx .tb{display:flex;align-items:center;justify-content:center;height:48px;border-radius:8px;color:#5A687D;text-decoration:none;border:0;background:transparent;width:100%;cursor:pointer}
+.mx .tb:hover{background:#F1F4F9}
+.yr{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.yr h1{font-size:26px}
+.yr .ikon{width:44px;height:44px;border:1px solid #34507A}
+.detail{background:#fff;border:1px solid var(--pri);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:14px}
+.detail h2{font-size:16px;line-height:1.3}
+.row{display:flex;gap:8px}
+.row>.btn{flex:1}
+.jc{display:flex;align-items:center;gap:14px;padding:12px 14px 12px 12px;background:#fff;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;width:100%;text-align:left;cursor:pointer}
+.jc .tg{width:72px;height:56px;flex-shrink:0;border-radius:8px;background:var(--sky2);color:var(--sky-ink);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.jc .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.jc .tx b{font-size:15px;line-height:1.3}.jc .tx span{font-size:14px}
+.jc .go{font-size:15px;font-weight:700;color:var(--pri)}
+.mon{display:flex;flex-direction:column;gap:10px}
+.mon h2{font-size:15px;color:var(--muted)}
+.cl{display:flex;align-items:center;gap:12px;min-height:72px;padding:10px 14px;border-bottom:1px solid var(--line2);color:var(--ink);text-decoration:none;background:#fff;width:100%;text-align:left;border-left:0;border-right:0;border-top:0;cursor:pointer}
+.cl:last-child{border-bottom:0}
+.cl .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.cl .tx b{font-size:15px;line-height:1.3}.cl .tx span{font-size:13px;color:var(--muted)}
+.cl .nn{text-align:right;font-size:14px;line-height:1.4;font-weight:700}
+.strip{background:var(--sky);padding:14px 20px;display:flex;align-items:center;gap:14px}
+.strip .tg{width:72px;height:52px;flex-shrink:0;border-radius:8px;background:var(--pri);color:#fff;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700}
+.strip .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.strip .tx b{font-size:15px;line-height:1.3}.strip .tx span{font-size:14px;color:var(--muted2)}
+.strip button{height:44px;border:0;background:transparent;color:var(--pri);font-weight:700;font-size:14px;cursor:pointer}
+.ptl{display:flex;align-items:center;gap:6px;min-height:54px;padding:4px 4px 4px 14px;border-bottom:1px solid var(--line2)}
+.ptl:last-child{border-bottom:0}
+.ptl span{flex:1;min-width:0;font-size:15px;line-height:1.25;font-weight:600}
+.ptl small{display:block;font-size:13px;color:var(--muted);font-weight:500}
+.x{width:44px;height:44px;border:0;background:transparent;color:var(--muted);cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:8px}
+.lk{display:flex;align-items:center;gap:10px;min-height:76px;padding:10px 12px 10px 14px;border-bottom:1px solid var(--line2)}
+.lk:last-child{border-bottom:0}
+.lk .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.lk .tx b{font-size:15px;line-height:1.3}.lk .tx span{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.ig{width:44px;height:46px;border:1px solid #B6C2D2;border-radius:10px;background:#fff;color:var(--muted2);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.wa{min-width:96px}
+.wa.done{background:#fff;color:var(--pri);border:1px solid var(--pri)}
+.prev{padding:14px 16px;background:var(--sky);border-radius:12px;font-size:14px;line-height:1.55;color:#2A3950;white-space:pre-wrap;overflow-wrap:anywhere}
+.gp{flex-shrink:0;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.gp .gh{background:#EEF1F6;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
+.gp .gh.saya{background:var(--sky2)}
+.gp .gh div{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.gp .gh h2{font-size:16px}.gp .gh span{font-size:14px;color:var(--muted2)}
+.pp{border-top:1px solid var(--line2);padding:10px 14px;display:flex;flex-direction:column;gap:10px}
+.pp .t{display:flex;align-items:center;gap:10px}
+.pp .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;background:none;border:0;padding:0;text-align:left;color:var(--ink);cursor:pointer}
+.pp .tx:disabled{cursor:default}
+.pp .tx b{font-size:15px;line-height:1.3}.pp .tx span{font-size:14px;color:var(--muted2);font-variant-numeric:tabular-nums}
+.pp .mt{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pp .mt span{font-size:14px;line-height:1.4;color:var(--warn)}
+.more{width:100%;height:48px;border:0;border-top:1px solid var(--line2);background:#fff;color:var(--pri);font-weight:700;font-size:15px;cursor:pointer}
+.syl{display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 16px;border-bottom:1px solid var(--line2);font-size:16px;font-weight:500;cursor:pointer}
+.syl input{width:24px;height:24px;margin:0;accent-color:var(--pri);flex-shrink:0}
+.tpl{background:var(--sky);padding:14px 16px 16px;border-top:1px solid #B5C7DF;display:flex;flex-direction:column;gap:10px}
+.tpl .f{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;background:#fff;border:1px solid var(--pri);border-radius:10px;cursor:pointer;position:relative}
+.tpl .f span{flex:1;min-width:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tpl .f b{color:var(--pri)}
+.tpl input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.dl{margin:0;background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px 16px}
+.dl div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line2);font-size:15px}
+.dl div:last-child{border-bottom:0}
+.dl dt{color:var(--muted2)}.dl dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
+.viewer{position:fixed;inset:0;background:rgba(10,34,68,.92);z-index:60;display:flex;flex-direction:column}
+.viewer .vb{display:flex;align-items:center;gap:8px;padding:10px 12px;color:#fff}
+.viewer .vb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.viewer .vc{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px}
+.viewer img{max-width:100%;max-height:100%;object-fit:contain;background:#fff}
+.viewer iframe{width:100%;height:100%;border:0;background:#fff}
+.menu{display:flex;gap:6px}
+.menu .ikon{width:44px;height:44px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--sky-ink);background:var(--sky2);border-radius:99px;padding:3px 10px}
+</style>
+</head>
+<body>
+<div class="app" id="app"><div class="load">Memuat…</div></div>
+<script type="module">
+import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+import { onValue, set, update, remove, push, child, query, orderByChild, equalTo } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
+import * as M from './mk.js';
+const { $, esc } = M;
+const { auth, P } = M.fb('mk-app');
+
+/* ---------- keadaan ---------- */
+const S = { user: null, me: null, meErr: '', jadwal: {}, links: {}, linksOk: false, drive: '', ringkas: {}, nav: [{ s: 'home' }], tab: 'jadwal', yr: new Date().getFullYear(), q: Math.floor(new Date().getMonth() / 3), sel: '', fMk: '', buka: {}, draft: {}, ed: null, p: null, err: '', sibuk: '', msg: '', pTab: '' };
+const unsub = [];
+let rkUnsub = null, rkJid = '';
+const cur = () => S.nav[S.nav.length - 1];
+const koor = () => S.me && S.me.peran === 'koordinator';
+const linksJ = jid => Object.entries(S.links).filter(([, l]) => l && l.jid === jid).map(([k, l]) => ({ ...l, key: k })).sort((a, b) => String(a.pt).localeCompare(String(b.pt)));
+const jadwalList = () => Object.entries(S.jadwal).map(([id, j]) => ({ id, ...j })).sort((a, b) => String(a.mulai).localeCompare(String(b.mulai)) || String(a.nama).localeCompare(String(b.nama)));
+const toast = m => { let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); } t.textContent = m; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => { t.hidden = true; }, 4000); };
+const ic = {
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  x: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13"/></svg>',
+  plus: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>',
+  ganti: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-4.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4.5L20 15M20 20v-5h-5"/></svg>',
+  set: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  out: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>',
+  prev: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+  next: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'
+};
+const logo = `<div class="lg"><img src="icons/icon-192.png" alt=""><div><b>LPMI Safety Training</b><small>PT Lintas Pengembangan Manajemen Indonesia</small></div></div>`;
+
+/* ---------- navigasi (tombol kembali HP ikut bekerja) ---------- */
+function go(s, o = {}) { S.nav.push({ s, ...o }); S.err = ''; history.pushState({ n: S.nav.length }, ''); render(); window.scrollTo(0, 0); }
+function back() { if (S.nav.length > 1) history.back(); }
+window.addEventListener('popstate', () => { if (S.nav.length > 1) S.nav.pop(); S.err = ''; S.p = null; S.ed = null; render(); });
+function home() { S.nav = [{ s: 'home' }]; history.replaceState({ n: 1 }, ''); render(); }
+
+/* ---------- masuk & data ---------- */
+onAuthStateChanged(auth, u => {
+  unsub.splice(0).forEach(f => f()); if (rkUnsub) { rkUnsub(); rkUnsub = null; rkJid = ''; }
+  S.user = u; S.me = null; S.meErr = ''; S.links = {}; S.linksOk = false; S.jadwal = {};
+  if (!u || u.isAnonymous) { render(); return; }
+  unsub.push(onValue(P('mk_akun/' + u.uid), s => {
+    const v = s.val(); const pertama = !S.me;
+    if (!v) { S.meErr = 'Akun ini belum terdaftar sebagai marketing. Hubungi admin LPMI.'; S.me = null; render(); return; }
+    if (v.aktif === false) { S.meErr = 'Akun Anda dinonaktifkan. Hubungi admin LPMI.'; S.me = null; render(); return; }
+    S.me = { ...v, uid: u.uid, peran: v.peran === 'koordinator' ? 'koordinator' : 'marketing' }; S.meErr = '';
+    if (pertama) mulaiData();
+    render();
+  }, e => { S.meErr = M.ramahErr(e); render(); }));
+});
+function mulaiData() {
+  const err = e => { S.err = M.ramahErr(e); render(); };
+  unsub.push(onValue(P('mk_jadwal'), s => { S.jadwal = s.val() || {}; render(); }, err));
+  unsub.push(onValue(P('mk_pengaturan/drive'), s => { S.drive = (s.val() || {}).url || ''; render(); }, () => { }));
+  const q = koor() ? P('mk_link') : query(P('mk_link'), orderByChild('mk'), equalTo(S.me.uid));
+  unsub.push(onValue(q, s => { S.links = s.val() || {}; S.linksOk = true; ringkasSemua(); render(); }, err));
+}
+function ikutiRingkas(jid) {
+  if (rkJid === jid) return; if (rkUnsub) rkUnsub(); rkJid = jid; S.ringkas = {};
+  rkUnsub = onValue(P('mk_ringkas/' + jid), s => { S.ringkas = s.val() || {}; render(); }, () => { });
+}
+const token = async () => auth.currentUser ? auth.currentUser.getIdToken() : '';
+
+/* ---------- tampilan ---------- */
+function render() {
+  const el = $('#app'), act = document.activeElement, fid = act && act.id, pos = act && act.selectionStart, sy = window.scrollY;
+  el.className = 'app' + (['pform'].includes(cur().s) || !S.user ? ' putih' : '');
+  el.innerHTML = view();
+  if (fid) { const n = document.getElementById(fid); if (n && n.tagName !== 'BUTTON') { n.focus({ preventScroll: true }); try { if (pos != null && n.setSelectionRange) n.setSelectionRange(pos, pos); } catch (e) { } } }
+  window.scrollTo(0, sy);
+}
+function view() {
+  if (!S.user) return vLogin();
+  if (S.meErr) return `<div class="brand">${logo}</div><main class="main"><div class="warn-note">${esc(S.meErr)}</div><button class="btn sec" type="button" data-a="keluar">Keluar</button></main>`;
+  if (!S.me) return '<div class="load">Memuat akun…</div>';
+  const c = cur();
+  const f = { home: koor() ? vMatriks : vBeranda, jadwal: vJadwal, client: vClient, link: vLink, peserta: vPeserta, pdetail: vPDetail, pform: vPForm, pberkas: vPBerkas, set: vSet }[c.s];
+  return f ? f(c) : '';
+}
+const hd = (judul, kanan = '', aria = 'Kembali') => `<header class="hd"><button class="ikon" type="button" data-a="back" aria-label="${aria}">${ic.back}</button><h1>${esc(judul)}</h1>${kanan ? `<span class="r">${esc(kanan)}</span>` : ''}</header>`;
+const errBox = () => S.err ? `<div class="err box" role="alert">${esc(S.err)}</div>` : '';
+const peranTxt = () => koor() ? 'Koordinator marketing' : 'Marketing';
+
+function vLogin() {
+  return `<div class="login"><div class="brand">${logo}<h1>Masuk aplikasi marketing</h1></div>
+    <form id="fLogin" novalidate><div class="fl"><label class="lb" for="lUser">Email atau username</label><input class="in" id="lUser" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+    <div class="fl"><label class="lb" for="lPw">Kata sandi</label><input class="in" id="lPw" type="password" autocomplete="current-password" required></div>
+    ${S.err ? `<div class="err box" role="alert">${esc(S.err)}</div>` : ''}<button class="btn" type="submit" id="lBtn">Masuk</button>
+    <p class="muted">Akun dibuat oleh admin LPMI. Lupa kata sandi? Hubungi admin.</p></form></div>`;
+}
+
+/* ===== KOORDINATOR: matriks jadwal ===== */
+function vMatriks() {
+  if (!S.qAuto && Object.keys(S.jadwal).length) { S.qAuto = 1; const hari = new Date().toISOString().slice(0, 10), q0 = j => +String(j.mulai).slice(0, 4) === S.yr && Math.floor((+String(j.mulai).slice(5, 7) - 1) / 3) === S.q;
+    if (!jadwalList().some(q0)) { const nx = jadwalList().find(j => (j.selesai || j.mulai) >= hari); if (nx) { S.yr = +nx.mulai.slice(0, 4); S.q = Math.floor((+nx.mulai.slice(5, 7) - 1) / 3); } } }
+  const yr = S.yr, m3 = [0, 1, 2].map(i => S.q * 3 + i), js = jadwalList().filter(j => +String(j.mulai).slice(0, 4) === yr);
+  const nama = [...new Set(jadwalList().map(j => j.nama))].sort((a, b) => a.localeCompare(b));
+  const rows = nama.map(n => `<tr><th scope="row">${esc(n)}</th>${m3.map(m => {
+    const isi = js.filter(j => j.nama === n && +String(j.mulai).slice(5, 7) - 1 === m);
+    return `<td>${isi.length ? `<div class="cel">${isi.map(j => `<button type="button" class="jb" data-a="pilihJ" data-id="${j.id}" aria-pressed="${S.sel === j.id}" aria-label="${esc(n)}, ${esc(M.rentang(j.mulai, j.selesai))}">${esc(M.hariRentang(j.mulai, j.selesai))}</button>`).join('')}</div>` : `<button type="button" class="tb" data-a="baruJ" data-nama="${esc(n)}" data-m="${m}" aria-label="Tambah jadwal ${esc(n)} ${M.BULAN[m]}">${ic.plus}</button>`}</td>`; }).join('')}</tr>`).join('');
+  const j = S.sel && S.jadwal[S.sel] ? { id: S.sel, ...S.jadwal[S.sel] } : null, lj = j ? linksJ(j.id) : [], np = lj.reduce((a, l) => a + M.pesertaList(l).length, 0);
+  return `<div class="brand">${logo}<div class="who"><b>${esc(S.me.nama)}</b><span>Koordinator marketing</span></div>
+      <div class="yr"><button class="ikon" type="button" data-a="yr" data-d="-1" aria-label="Tahun sebelumnya">${ic.prev}</button><h1>Matriks jadwal ${yr}</h1><button class="ikon" type="button" data-a="yr" data-d="1" aria-label="Tahun berikutnya">${ic.next}</button></div>
+      <div class="menu"><button class="btn sec sm" type="button" data-a="go" data-s="set" style="flex:1;height:44px">${ic.set} Pengaturan</button><button class="btn sec sm" type="button" data-a="keluar" style="height:44px">${ic.out} Keluar</button></div></div>
+    <main class="main rapat">${errBox()}${!S.drive ? '<div class="warn-note">Penyimpanan berkas Google Drive belum diatur. Buka <b>Pengaturan</b> lalu tempel URL Apps Script marketing.</div>' : ''}
+      <div class="tabs">${[0, 1, 2, 3].map(q => `<button type="button" data-a="q" data-q="${q}" aria-pressed="${S.q === q}">${M.BLN[q * 3]}\u2013${M.BLN[q * 3 + 2]}</button>`).join('')}</div>
+      ${nama.length ? `<table class="mx"><thead><tr><th scope="col">Kegiatan</th>${m3.map(m => `<th scope="col">${M.BLN[m]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">Belum ada jadwal. Tekan <b>Buat jadwal</b>.</p>'}
+      ${j ? `<section class="detail" aria-live="polite"><div style="display:flex;flex-direction:column;gap:4px"><h2>${esc(j.nama)}</h2><span class="muted">${esc(M.rentang(j.mulai, j.selesai))}${j.tempat ? ' · ' + esc(j.tempat) : ''}. ${lj.length} client, ${np} peserta. Tampil di semua akun marketing.</span></div>
+        <div class="row"><button class="btn out sm" type="button" data-a="ubahJ" data-id="${j.id}">Ubah jadwal</button><button class="btn sm" type="button" data-a="go" data-s="peserta" data-jid="${j.id}">Lihat peserta</button></div></section>` : ''}
+    </main><div class="foot"><button class="btn" type="button" data-a="baruJ">Buat jadwal</button></div>`;
+}
+function vJadwal() {
+  const e = S.ed, on = M.syaratOn(e), banyak = M.SYARAT.filter(([k]) => on[k]).length, tglSalah = e.mulai && e.selesai && e.selesai < e.mulai, siap = e.nama.trim() && e.mulai && e.selesai && !tglSalah;
+  const tut = e.mulai ? M.batasTxt(M.tutupDari(e.mulai, e.zona), e.zona) : '', nama = [...new Set(jadwalList().map(j => j.nama))];
+  const tf = (k, ket) => `<div class="tpl"><span class="muted" style="color:#2A3950">${ket}</span><label class="f">${'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1565C0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7zM14 3v4h4"/></svg>'}<span>${S.sibuk === 'tpl-' + k ? 'Mengunggah…' : esc((e.tpl && e.tpl[k] && e.tpl[k].name) || 'Belum ada, pilih berkas')}</span><b>${e.tpl && e.tpl[k] ? 'Ganti' : 'Pilih'}</b><input type="file" accept=".pdf,.doc,.docx,image/*" data-tpl="${k}" aria-label="Format ${k === 'pakta' ? 'pakta integritas' : 'surat pernyataan'}"></label></div>`;
+  return `${hd(e.id ? 'Ubah jadwal' : 'Buat jadwal', 'Koordinator', 'Kembali ke matriks jadwal')}
+    <main class="main" style="gap:24px">${errBox()}
+      <div class="fl"><label class="lb" for="jNama">Nama kegiatan</label><input class="in up" id="jNama" data-j="nama" list="dlNama" autocomplete="off" autocapitalize="characters" placeholder="CONTOH: AHLI K3 UMUM" value="${esc(e.nama)}"><datalist id="dlNama">${nama.map(n => `<option value="${esc(n)}">`).join('')}</datalist></div>
+      <div><div class="g2"><div class="fl"><label class="lb" for="jA">Mulai</label><input class="in" id="jA" type="date" data-j="mulai" value="${esc(e.mulai)}"></div><div class="fl"><label class="lb" for="jB">Selesai</label><input class="in" id="jB" type="date" data-j="selesai" value="${esc(e.selesai)}"></div></div>
+        ${tglSalah ? '<p class="err" role="alert" style="margin-top:8px">Tanggal selesai harus sama atau setelah tanggal mulai.</p>' : ''}${tut ? `<p class="muted" style="margin-top:8px">Link client tertutup otomatis di H-1. Batas pengisian: ${esc(tut)}.</p>` : ''}</div>
+      <div class="g2"><div class="fl"><label class="lb" for="jT">Tempat</label><input class="in up" id="jT" data-j="tempat" autocomplete="off" placeholder="KOTA / LOKASI" value="${esc(e.tempat)}"></div><div class="fl"><label class="lb" for="jZ">Zona waktu</label><select class="in" id="jZ" data-j="zona">${Object.keys(M.ZONA).map(z => `<option${e.zona === z ? ' selected' : ''}>${z}</option>`).join('')}</select></div></div>
+      ${jadwalList().length ? `<div class="fl"><label class="lb" for="jS">Salin persyaratan dari</label><select class="in" id="jS" data-a2="salin"><option value="">Tidak, atur sendiri</option>${jadwalList().filter(j => j.id !== e.id).reverse().map(j => `<option value="${j.id}">${esc(j.nama)} (${esc(M.rentang(j.mulai, j.selesai, true))})</option>`).join('')}</select></div>` : ''}
+      <fieldset style="margin:0;padding:0;border:0;min-width:0"><legend class="lb" style="padding:0;font-size:16px">Persyaratan peserta</legend><p class="muted" style="margin:4px 0 12px">Berlaku untuk semua client di jadwal ini.</p>
+        <div class="card">${M.SYARAT.map(([k, l]) => `<label class="syl"><input type="checkbox" data-sy="${k}"${on[k] ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}
+        ${on.pakta ? tf('pakta', 'Format pakta integritas dari LPMI. Client mengunduh, menandatangani, lalu mengunggahnya kembali.') : ''}${on.ijazah ? tf('surat', 'Contoh surat pernyataan tanggung jawab mutlak, untuk peserta yang hanya punya fotokopi ijazah.') : ''}</div></fieldset>
+      ${e.id ? '<button class="btn link bad" type="button" data-a="hapusJ">Hapus jadwal ini</button>' : ''}
+    </main>
+    <div class="foot"><span class="muted c" aria-live="polite">${siap ? (banyak ? banyak + ' berkas wajib per peserta' : 'Tanpa berkas persyaratan') : 'Isi nama kegiatan dan tanggal dulu'}</span><button class="btn" type="button" data-a="simpanJ"${siap && !S.sibuk ? '' : ' disabled'}>${e.id ? 'Simpan perubahan' : 'Simpan ke matriks'}</button></div>`;
+}
+function vSet() {
+  return `${hd('Pengaturan', 'Koordinator')}<main class="main">${errBox()}${S.msg ? `<div class="ok-note">${esc(S.msg)}</div>` : ''}
+    <div class="fl"><label class="lb" for="sUrl">URL Apps Script berkas (Google Drive)</label><input class="in" id="sUrl" value="${esc(S.drive)}" placeholder="https://script.google.com/macros/s/.../exec" autocapitalize="none" spellcheck="false"><span class="hint">Dari Apps Script marketing (marketing/apps-script/Code.gs) → Deploy → Web app. Semua berkas peserta tersimpan di Google Drive pemilik Apps Script.</span></div>
+    <div class="row"><button class="btn sm" type="button" data-a="simpanUrl">Simpan</button><button class="btn sec sm" type="button" data-a="folder"${S.drive ? '' : ' disabled'}>Buka folder Drive</button></div>
+    <p class="muted">Masuk sebagai ${esc(S.me.nama)} (${esc(S.me.user)}).</p></main>`;
+}
+
+/* ===== MARKETING: beranda ===== */
+function vBeranda() {
+  const t = S.tab, hari = new Date().toISOString().slice(0, 10);
+  let isi = '';
+  if (t === 'jadwal') {
+    const js = jadwalList().filter(j => (j.selesai || j.mulai) >= hari), byM = {};
+    js.forEach(j => { const k = String(j.mulai).slice(0, 7); (byM[k] = byM[k] || []).push(j); });
+    isi = Object.keys(byM).length ? Object.entries(byM).map(([k, arr]) => `<section class="mon"><h2>${M.BULAN[+k.slice(5) - 1]} ${k.slice(0, 4)}</h2>${arr.map(j => { const n = linksJ(j.id).length;
+      return `<button type="button" class="jc" data-a="go" data-s="client" data-jid="${j.id}"><span class="tg">${esc(M.hariRentang(j.mulai, j.selesai))}</span><span class="tx"><b>${esc(j.nama)}</b><span style="color:${n ? 'var(--sky-ink)' : 'var(--muted)'}">${n ? n + ' client Anda' : 'Belum ada client'}${M.tertutup({ tutup: M.tutupDari(j.mulai, j.zona) }) ? ' · link ditutup' : ''}</span></span><span class="go">Pilih</span></button>`; }).join('')}</section>`).join('') : '<p class="muted">Belum ada jadwal dari koordinator.</p>';
+  } else {
+    const ls = Object.entries(S.links).map(([k, l]) => ({ ...l, key: k })).sort((a, b) => String((b.jadwal || {}).mulai).localeCompare(String((a.jadwal || {}).mulai)) || String(a.pt).localeCompare(String(b.pt)));
+    isi = !S.linksOk ? '<div class="load">Memuat…</div>' : ls.length ? `<div class="card">${ls.map(l => { const ps = M.pesertaList(l), k = ps.filter(p => !M.lengkap(p, l.jadwal)).length, j = l.jadwal || {};
+      return `<button type="button" class="cl" data-a="go" data-s="peserta" data-jid="${l.jid}"><span class="tx"><b>${esc(l.pt)}</b><span>${esc(j.nama)}, ${esc(M.rentang(j.mulai, j.selesai, true))}</span></span><span class="nn" style="color:${!ps.length || k ? 'var(--warn2)' : 'var(--pri)'}">${ps.length ? ps.length + ' peserta' : 'Belum'}<br>${!ps.length ? 'mengisi' : k ? k + ' belum lengkap' : 'Lengkap'}</span></button>`; }).join('')}</div>` : '<p class="muted">Belum ada client. Pilih jadwal di tab Jadwal lalu masukkan client.</p>';
+  }
+  return `<div class="brand">${logo}<div class="who"><b>${esc(S.me.nama)}</b><span>Marketing <button class="btn link" type="button" data-a="keluar" style="display:inline;width:auto;height:auto;color:#D3DEEE;padding:0 0 0 10px;font-size:14px">Keluar</button></span></div></div>
+    <main class="main">${errBox()}<div class="tabs"><button type="button" data-a="tab" data-t="jadwal" aria-pressed="${t === 'jadwal'}">Jadwal</button><button type="button" data-a="tab" data-t="client" aria-pressed="${t === 'client'}">Client saya</button></div>
+      <h1 style="font-size:24px;line-height:1.2">${t === 'jadwal' ? 'Pilih jadwal kegiatan' : 'Client saya'}</h1>${isi}</main>`;
+}
+const stripJ = (j, tombol) => `<div class="strip"><span class="tg">${esc(M.hariRentang(j.mulai, j.selesai))}</span><span class="tx"><b>${esc(j.nama)}</b><span>${esc(M.rentang(j.mulai, j.selesai))}</span></span>${tombol || ''}</div>`;
+function vClient(c) {
+  const j = S.jadwal[c.jid]; if (!j) return `${hd('Client')}<main class="main"><p class="muted">Jadwal tidak ditemukan.</p></main>`;
+  const ada = linksJ(c.jid), dr = S.draft[c.jid] || [], tut = M.tertutup({ tutup: M.tutupDari(j.mulai, j.zona) });
+  return `${hd('Client untuk jadwal ini', '', 'Kembali ke pilihan jadwal')}${stripJ(j, `<button type="button" data-a="go" data-s="peserta" data-jid="${c.jid}">Peserta</button>`)}
+    <main class="main" style="gap:24px">${errBox()}${tut ? '<div class="warn-note">H-1: link client untuk jadwal ini sudah ditutup. Peserta baru diisi oleh Anda lewat menu Peserta.</div>' : ''}
+      <div class="fl"><label class="lb" for="cTempel" style="font-size:16px">Tempel daftar perusahaan</label><span class="hint">Salin dari Excel atau WhatsApp, satu perusahaan per baris.</span>
+        <textarea class="in up" id="cTempel" rows="3" placeholder="PT PERTAMA&#10;PT KEDUA&#10;PT KETIGA">${esc(S.teks || '')}</textarea>
+        <button class="btn out" type="button" data-a="masukkan" style="height:48px;font-size:16px">Masukkan ke daftar</button><span class="okc" aria-live="polite" style="font-size:14px">${esc(S.msg)}</span></div>
+      <section style="display:flex;flex-direction:column;gap:10px"><h2 style="font-size:16px">${ada.length + dr.length} perusahaan</h2>
+        ${ada.length + dr.length ? `<div class="card">${ada.map(l => { const n = M.pesertaList(l).length; return `<div class="ptl"><span>${esc(l.pt)}<small>${n ? n + ' peserta' : 'Link sudah dibuat'}</small></span>${n ? '' : `<button type="button" class="x" data-a="hapusL" data-k="${l.key}" aria-label="Hapus ${esc(l.pt)}">${ic.x}</button>`}</div>`; }).join('')}
+          ${dr.map((n, i) => `<div class="ptl"><span>${esc(n)}<small>Belum ada link</small></span><button type="button" class="x" data-a="hapusD" data-i="${i}" aria-label="Hapus ${esc(n)}">${ic.x}</button></div>`).join('')}</div>` : ''}</section>
+    </main>
+    <div class="foot"><span class="muted c">${ada.length + dr.length ? 'Jumlah peserta mengikuti data yang diisi client' : 'Tempel minimal satu nama perusahaan'}</span><button class="btn" type="button" data-a="buatLink"${ada.length + dr.length && !S.sibuk ? '' : ' disabled'}>${dr.length ? `Buat link client (${dr.length} baru)` : 'Lihat link client'}</button></div>`;
+}
+function vLink(c) {
+  const j = S.jadwal[c.jid] || {}, ls = linksJ(c.jid), n = ls.filter(l => l.dikirim).length, akhir = ls.find(l => l.key === S.akhir) || ls[0];
+  return `<header class="hd tinggi"><div class="row1"><button class="ikon" type="button" data-a="home" aria-label="Tutup dan kembali ke beranda"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <div class="sub"><h1 style="font-size:30px;line-height:1.12;color:#fff">Link client siap dikirim</h1><p style="font-size:15px;line-height:1.5">${esc(j.nama)}, ${esc(M.rentang(j.mulai, j.selesai))}. Link aktif sampai ${esc(M.batasTxt(M.tutupDari(j.mulai, j.zona), j.zona))}, lalu tertutup otomatis di H-1.</p></div></header>
+    <main class="main" style="gap:14px">${errBox()}<span aria-live="polite" style="font-size:16px;font-weight:700">${n ? `${n} dari ${ls.length} link sudah dikirim` : `${ls.length} link, satu untuk tiap perusahaan`}</span>
+      <div class="card">${ls.map(l => `<div class="lk"><span class="tx"><b>${esc(l.pt)}</b><span>${esc(M.linkClient(l.key).replace(/^https?:\/\//, ''))}</span></span><button type="button" class="ig" data-a="gantiL" data-k="${l.key}" aria-label="Ganti link ${esc(l.pt)}" title="Ganti link">${ic.ganti}</button><button type="button" class="btn sm wa${l.dikirim ? ' done' : ''}" data-a="kirimWa" data-k="${l.key}" aria-label="${l.dikirim ? 'Kirim ulang' : 'Kirim WhatsApp'} ke ${esc(l.pt)}">${l.dikirim ? 'Terkirim' : 'Kirim WA'}</button></div>`).join('')}</div>
+      ${akhir ? `<div style="display:flex;flex-direction:column;gap:8px"><h2 style="font-size:15px">Pesan WhatsApp otomatis</h2><p class="prev">${esc(M.pesanLink({ ...akhir, jadwal: j }))}</p></div>` : ''}</main>
+    <div class="foot">${akhir ? `<a class="btn sec" href="${esc(M.linkClient(akhir.key))}" target="_blank" rel="noopener">Lihat tampilan client</a>` : ''}<button class="btn" type="button" data-a="go" data-s="peserta" data-jid="${c.jid}">Lihat semua peserta</button></div>`;
+}
+
+/* ===== semua peserta (marketing & koordinator) ===== */
+function vPeserta(c) {
+  const j = S.jadwal[c.jid]; if (!j) return `${hd('Semua peserta')}<main class="main"><p class="muted">Jadwal tidak ditemukan.</p></main>`;
+  const K = koor(), tut = M.tertutup({ tutup: M.tutupDari(j.mulai, j.zona) });
+  if (!K) ikutiRingkas(c.jid);
+  const mine = linksJ(c.jid).map(l => ({ l, pt: l.pt, mk: l.mkNama, saya: l.mk === S.me.uid, ps: M.pesertaList(l) }));
+  const lain = K ? [] : Object.entries(S.ringkas).filter(([k, r]) => r && r.mk !== S.me.uid).map(([k, r]) => ({ pt: r.pt, mk: r.mkNama, saya: false, ps: Object.entries(r.peserta || {}).map(([id, p]) => ({ id, nama: p.nama, ok: p.ok })) }));
+  let grup = mine.concat(lain);
+  const mks = [...new Set(grup.map(g => g.mk))].sort();
+  if (K && S.fMk) grup = grup.filter(g => g.mk === S.fMk);
+  if (!K && S.pTab === 'saya') grup = grup.filter(g => g.saya);
+  const total = mine.concat(lain).reduce((a, g) => a + g.ps.length, 0), nPt = mine.concat(lain).filter(g => g.ps.length).length;
+  const isiG = g => { const penuh = S.buka[g.pt + g.mk] || g.ps.length <= 4, ps = penuh ? g.ps : g.ps.slice(0, 3), bukaNik = K || g.saya;
+    return `<section class="gp"><div class="gh${g.saya && !K ? ' saya' : ''}"><div><h2>${esc(g.pt)}</h2><span style="font-weight:600;white-space:nowrap">${g.ps.length} peserta</span></div><span>Marketing: <strong style="color:var(--ink)">${esc(g.mk)}</strong></span></div>
+      ${ps.map(p => { const ok = g.l ? M.lengkap(p, j) : !!p.ok, kur = g.l ? M.kurangData(p).concat(M.kurangBerkas(p, j).map(k => M.labelBerkas(k, p))) : [];
+        return `<div class="pp"><div class="t"><button type="button" class="tx" ${g.l ? `data-a="go" data-s="pdetail" data-k="${g.l.key}" data-pid="${p.id}"` : 'disabled'}><b>${esc(p.nama || '(tanpa nama)')}</b>${bukaNik ? `<span>NIK ${esc(p.nik || '–')}</span>` : `<span class="kunci">${ic.lock}NIK disembunyikan</span>`}</button><span class="pill${ok ? '' : ' kurang'}">${ok ? 'Lengkap' : 'Belum lengkap'}</span></div>
+          ${!ok && g.l ? `<div class="mt"><span>${esc(kur.join(', '))}</span>${tut || K ? `<button type="button" class="btn dark sm" data-a="go" data-s="pberkas" data-k="${g.l.key}" data-pid="${p.id}" style="height:44px">Lengkapi</button>` : `<a class="btn dark sm" style="height:44px" href="${esc(M.waUrl(M.pesanKurang(g.l, p)))}" target="_blank" rel="noopener">Minta kekurangan</a>`}</div>` : ''}</div>`; }).join('')}
+      ${g.ps.length > 4 ? `<button type="button" class="more" data-a="lebih" data-g="${esc(g.pt + g.mk)}">${penuh ? 'Tampilkan lebih sedikit' : `Tampilkan ${g.ps.length - 3} peserta lagi`}</button>` : ''}${!g.ps.length ? '<div class="pp"><span class="muted">Belum ada peserta</span></div>' : ''}</section>`; };
+  return `<header class="hd tinggi"><div class="row1"><button class="ikon" type="button" data-a="back" aria-label="Kembali">${ic.back}</button><h1>Semua peserta</h1><span class="r">${peranTxt().split(' ')[0]}</span></div>
+      <div class="sub"><span style="line-height:1.45">${esc(j.nama)}, ${esc(M.rentang(j.mulai, j.selesai))}<br>${tut ? 'Link client sudah ditutup (H-1)' : 'Link client aktif sampai ' + esc(M.batasTxt(M.tutupDari(j.mulai, j.zona), j.zona))}</span>
+      <div class="stat"><span class="big">${total}</span><span>peserta dari ${nPt} perusahaan<br>dan ${mks.length} marketing</span></div></div></header>
+    <main class="main" style="gap:14px">${errBox()}
+      ${K ? `<div class="fl"><label class="lb" for="fMk" style="font-size:14px">Marketing</label><select class="in" id="fMk" data-a2="fMk"><option value="">Semua marketing</option>${mks.map(m => `<option${S.fMk === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select></div>`
+        : `<div class="tabs"><button type="button" data-a="pTab" data-t="" aria-pressed="${S.pTab !== 'saya'}">Semua marketing</button><button type="button" data-a="pTab" data-t="saya" aria-pressed="${S.pTab === 'saya'}">Peserta saya</button></div>`}
+      ${tut && !K ? '<div class="warn-note"><b>H-1: link client sudah ditutup.</b> Peserta baru dan data yang kurang sekarang diisi oleh Anda.</div>' : ''}
+      <div class="kunci">${ic.lock}<span>${K ? 'Hanya koordinator yang melihat NIK semua peserta.' : 'NIK peserta marketing lain disembunyikan.'}</span></div>
+      ${grup.length ? grup.map(isiG).join('') : '<p class="muted">Belum ada client di jadwal ini.</p>'}</main>
+    <div class="foot">${!K && linksJ(c.jid).length && tut ? `<button class="btn out" type="button" data-a="tambahP" data-jid="${c.jid}">Tambah peserta</button>` : ''}${K ? '' : `<button class="btn out" type="button" data-a="go" data-s="client" data-jid="${c.jid}" style="${tut ? 'display:none' : ''}">Kelola client &amp; link</button>`}<button class="btn" type="button" data-a="unduhX" data-jid="${c.jid}">${K ? 'Unduh data semua peserta' : 'Unduh data peserta saya'}</button></div>`;
+}
+function vPDetail(c) {
+  const l = S.links[c.k], p = l && (l.peserta || {})[c.pid]; if (!p) return `${hd('Peserta')}<main class="main"><p class="muted">Peserta tidak ditemukan.</p></main>`;
+  const j = l.jadwal || {}, b = p.berkas || {}, w = M.wajib(p, j);
+  return `${hd('Data peserta', l.pt)}<main class="main">${errBox()}
+    <dl class="dl"><div><dt>Nama</dt><dd>${esc(p.nama)}</dd></div><div><dt>NIK</dt><dd>${esc(p.nik)}</dd></div><div><dt>Tempat, tgl lahir</dt><dd>${esc(p.tempat)}, ${esc(p.tgl)}</dd></div><div><dt>Perusahaan</dt><dd>${esc(p.pt || l.pt)}</dd></div><div><dt>Alamat</dt><dd>${esc(p.alamat)}</dd></div><div><dt>Ijazah</dt><dd>${p.ijazah === 'kopi' ? 'Fotokopi legalisir' : 'Asli'}</dd></div><div><dt>Diisi oleh</dt><dd>${p.by === 'client' ? 'Client (link)' : 'Marketing'}</dd></div></dl>
+    <h2 style="font-size:16px">Berkas</h2><div class="bklist">${w.map(k => `<div class="bk${b[k] ? ' ada' : ''}"><div class="bk-t"><b>${esc(M.labelBerkas(k, p))}</b><span class="${b[k] ? 'okc' : 'muted'}">${b[k] ? esc(b[k].name || 'Terunggah') : 'Belum ada'}</span></div>${b[k] ? `<button type="button" class="btn sec sm" data-a="lihat" data-k="${c.k}" data-id="${esc(b[k].id)}" aria-label="Lihat ${esc(M.labelBerkas(k, p))}">Lihat</button>` : ''}</div>`).join('')}</div></main>
+    <div class="foot"><button class="btn out" type="button" data-a="go" data-s="pform" data-k="${c.k}" data-pid="${c.pid}">Ubah data</button><button class="btn" type="button" data-a="go" data-s="pberkas" data-k="${c.k}" data-pid="${c.pid}">Unggah / ganti berkas</button></div>`;
+}
+function siapP(c) { // salinan kerja peserta untuk formulir marketing
+  if (S.p && S.p._k === c.k && S.p._pid === c.pid) return S.p;
+  const l = S.links[c.k] || {}, ada = (l.peserta || {})[c.pid], ps = M.pesertaList(l);
+  S.p = ada ? { ...JSON.parse(JSON.stringify(ada)), _k: c.k, _pid: c.pid } : { nik: '', nama: '', tempat: '', tgl: '', pt: l.pt || '', alamat: (ps[ps.length - 1] || {}).alamat || '', ijazah: 'asli', berkas: {}, _k: c.k, _pid: c.pid };
+  return S.p;
+}
+function vPForm(c) {
+  const l = S.links[c.k]; if (!l) return `${hd('Tambah peserta')}<main class="main"><p class="muted">Client tidak ditemukan.</p></main>`;
+  const p = siapP(c), dob = p.nik && p.nik.length === 16 && M.pesertaList(l).find(x => x.id !== c.pid && x.nik === p.nik), baru = !(l.peserta || {})[c.pid];
+  return `${hd(baru ? 'Tambah peserta' : 'Ubah peserta', baru ? 'Langkah 1 dari 2' : '')}${errBox()}<div id="form" style="background:#fff;display:flex;flex-direction:column;flex:1">${M.formHtml(p, { ptKunci: true, alamatKet: 'Perusahaan mengikuti client. Alamat disalin dari peserta sebelumnya.', nikDobel: dob ? `NIK ini sudah dipakai ${dob.nama}.` : '', hapus: !baru })}</div>`;
+}
+function vPBerkas(c) {
+  const l = S.links[c.k], p0 = l && (l.peserta || {})[c.pid]; if (!p0) return `${hd('Berkas')}<main class="main"><p class="muted">Simpan data peserta dulu.</p></main>`;
+  const p = { ...p0 }, j = l.jadwal || {}, b = M.berkasHtml(p, j, { sibuk: S.sibuk, err: S.err, lihat: true }), lengkap = M.lengkap(p, j);
+  return `${hd(lengkap ? 'Data sudah lengkap' : 'Lengkapi berkas', '')}<div class="strip" style="padding:12px 20px"><span class="tx"><b>${esc(p.nama)}, ${esc(l.pt)}</b><span>${tertutupTxt(l)}</span></span></div>
+    <main class="main">${b.html}</main><div class="foot"><span class="muted c">${b.n} dari ${b.total} berkas terunggah</span><button class="btn" type="button" data-a="selesaiB" data-jid="${l.jid}">${lengkap ? 'Selesai' : 'Simpan, lengkapi nanti'}</button></div>`;
+}
+const tertutupTxt = l => M.tertutup(l) ? 'Link client sudah ditutup. Unggah berkas yang dikirim client.' : 'Unggahan Anda langsung terlihat di link client.';
+
+/* ---------- aksi ---------- */
+const tambal = (k, pid, isi) => { const l = S.links[k]; if (!l) return; l.peserta = { ...(l.peserta || {}) }; if (isi === null) delete l.peserta[pid]; else l.peserta[pid] = { ...(l.peserta[pid] || {}), ...isi }; };
+async function ringkasSimpan(k) { const l = S.links[k]; if (!l || !l.rid) return; try { const r = M.ringkas({ ...l, key: k }); await M.withTimeout(set(P(`mk_ringkas/${l.jid}/${l.rid}`), r)); RK_H[k] = rkSig(r); } catch (e) { } }
+/* ringkasan tanpa NIK (mk_ringkas/{jid}/{rid}) disegarkan oleh pemilik link (marketing) / koordinator setiap data link berubah, termasuk isian client */
+const RK_H = {}, rkSig = r => JSON.stringify([r.pt, r.mkNama, r.peserta]);
+let rkT = 0; function ringkasSemua() { clearTimeout(rkT); rkT = setTimeout(async () => { for (const [k, l] of Object.entries(S.links)) { if (!l || !l.rid || !l.jid || (!koor() && l.mk !== S.me.uid)) continue; const r = M.ringkas({ ...l, key: k }), h = rkSig(r); if (RK_H[k] === h) continue; try { await M.withTimeout(set(P(`mk_ringkas/${l.jid}/${l.rid}`), r)); RK_H[k] = h; } catch (e) { } } }, 1500); }
+function edBaru(o = {}) { S.ed = { id: '', nama: o.nama || '', mulai: o.mulai || '', selesai: o.selesai || '', tempat: '', zona: 'WITA', syarat: { ...M.SYARAT_AWAL }, tpl: {} }; go('jadwal'); }
+async function simpanJadwal() {
+  const e = S.ed, jid = e.id || push(P('mk_jadwal')).key, now = Date.now();
+  const obj = { nama: e.nama.trim().toUpperCase(), mulai: e.mulai, selesai: e.selesai, tempat: (e.tempat || '').trim().toUpperCase(), zona: e.zona || 'WITA', syarat: M.syaratOn(e), tpl: e.tpl || {}, t: now, by: S.me.uid, dibuat: (S.jadwal[jid] || {}).dibuat || now };
+  const up = { [`mk_jadwal/${jid}`]: obj }, snap = { nama: obj.nama, mulai: obj.mulai, selesai: obj.selesai, tempat: obj.tempat, zona: obj.zona, syarat: obj.syarat, tpl: obj.tpl }, tutup = M.tutupDari(obj.mulai, obj.zona);
+  linksJ(jid).forEach(l => { up[`mk_link/${l.key}/jadwal`] = snap; up[`mk_link/${l.key}/tutup`] = tutup; }); // link client ikut jadwal terbaru
+  await M.withTimeout(update(P(''), up));
+  S.sel = jid; S.yr = +obj.mulai.slice(0, 4); S.q = Math.floor((+obj.mulai.slice(5, 7) - 1) / 3);
+}
+async function buatLinks(jid) {
+  const j = S.jadwal[jid], dr = S.draft[jid] || []; if (!dr.length) return;
+  const snap = { nama: j.nama, mulai: j.mulai, selesai: j.selesai, tempat: j.tempat || '', zona: j.zona || 'WITA', syarat: M.syaratOn(j), tpl: j.tpl || {} }, up = {}, now = Date.now();
+  dr.forEach(pt => { const k = M.kode(10), rid = M.kode(12); const l = { jid, pt, alamat: '', mk: S.me.uid, mkNama: S.me.nama, mkHp: S.me.hp || '', jadwal: snap, tutup: M.tutupDari(j.mulai, j.zona), dibuat: now, rid }; up[`mk_link/${k}`] = l; up[`mk_ringkas/${jid}/${rid}`] = M.ringkas(l); });
+  await M.withTimeout(update(P(''), up)); S.draft[jid] = [];
+}
+async function gantiLink(k) {
+  const l = S.links[k]; if (!l) return; const nk = M.kode(10), { key, ...isi } = l;
+  await M.withTimeout(update(P(''), { [`mk_link/${nk}`]: { ...isi, dikirim: null, ganti: Date.now() }, [`mk_link/${k}`]: null })); // rid (ringkasan) tetap
+}
+async function lihat(k, id) {
+  const v = document.createElement('div'); v.className = 'viewer'; v.innerHTML = '<div class="vb"><b>Memuat berkas…</b><button class="btn sec sm" type="button" data-a="tutupV" style="height:44px">Tutup</button></div><div class="vc"></div>'; document.body.appendChild(v);
+  try {
+    const r = await M.api(S.drive, { action: 'lihat', key: k, id, idToken: await token() });
+    v.querySelector('b').textContent = r.name;
+    const blob = await (await fetch(r.dataUrl)).blob(), url = URL.createObjectURL(blob); v._u = url;
+    v.querySelector('.vc').innerHTML = /pdf/.test(blob.type) ? `<iframe src="${url}" title="${esc(r.name)}"></iframe>` : `<img src="${url}" alt="${esc(r.name)}">`;
+    const a = document.createElement('a'); a.className = 'btn sec sm'; a.style.height = '44px'; a.textContent = 'Unduh'; a.href = url; a.download = r.name; v.querySelector('.vb').insertBefore(a, v.querySelector('[data-a=tutupV]'));
+  } catch (e) { v.querySelector('b').textContent = M.ramahErr(e); }
+}
+
+document.addEventListener('submit', async e => {
+  if (e.target.id !== 'fLogin') return; e.preventDefault();
+  const raw = $('#lUser').value.trim().toLowerCase(), pw = $('#lPw').value, email = raw.includes('@') ? raw : `${raw}@${M.DOMAIN}`, btn = $('#lBtn');
+  if (!raw || !pw) { S.err = 'Isi email/username dan kata sandi.'; render(); return; }
+  btn.disabled = true; btn.textContent = 'Masuk…';
+  try { await M.withTimeout(signInWithEmailAndPassword(auth, email, pw)); S.err = ''; }
+  catch (er) { const c = er.code || ''; S.err = /invalid-credential|wrong-password|user-not-found|invalid-email/.test(c) ? 'Email/username atau kata sandi salah.' : /too-many/.test(c) ? 'Terlalu banyak percobaan. Tunggu beberapa menit.' : M.ramahErr(er); render(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target, c = cur();
+  if (t.dataset.j && S.ed) { if (t.type === 'date' || t.tagName === 'SELECT') return; const pos = t.selectionStart, v = t.value.toUpperCase(); if (v !== t.value) { t.value = v; try { t.setSelectionRange(pos, pos); } catch (er) { } } S.ed[t.dataset.j] = v; footJ(); return; }
+  if (t.id === 'cTempel') { S.teks = t.value; return; }
+  if (c.s === 'pform' && t.dataset.f && S.p) {
+    const f = t.dataset.f;
+    if (f === 'nik') S.p.nik = t.value.replace(/\D/g, '').slice(0, 16);
+    else if (f === 'tgl') { const d = t.value.replace(/\D/g, '').slice(0, 8); S.p.tgl = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/'); }
+    else S.p[f] = t.value.toUpperCase();
+    render();
+  }
+});
+function footJ() { // perbarui tombol Simpan & ringkasan formulir jadwal tanpa render ulang (kolom yang sedang diketik/diketuk tidak diganti)
+  const e = S.ed, b = $('[data-a=simpanJ]'), sp = b && b.previousElementSibling; if (!e || !b) return;
+  const siap = e.nama.trim() && e.mulai && e.selesai && !(e.selesai < e.mulai), n = M.SYARAT.filter(([k]) => M.syaratOn(e)[k]).length;
+  b.disabled = !siap || !!S.sibuk; if (sp) sp.textContent = siap ? (n ? n + ' berkas wajib per peserta' : 'Tanpa berkas persyaratan') : 'Isi nama kegiatan dan tanggal dulu';
+}
+document.addEventListener('change', async e => {
+  const t = e.target, c = cur();
+  if (t.dataset.j && S.ed) { if (t.type === 'date' || t.tagName === 'SELECT') { S.ed[t.dataset.j] = t.value; render(); } return; } // kolom teks: sudah lewat 'input' (render ulang di sini mengganti kolom yang baru diketuk)
+  if (t.dataset.sy && S.ed) { S.ed.syarat = { ...M.syaratOn(S.ed), [t.dataset.sy]: t.checked }; render(); return; }
+  if (t.dataset.a2 === 'salin' && S.ed) { const j = S.jadwal[t.value]; if (j) { S.ed.syarat = M.syaratOn(j); S.ed.tpl = { ...(j.tpl || {}) }; } render(); return; }
+  if (t.dataset.a2 === 'fMk') { S.fMk = t.value; render(); return; }
+  if (t.dataset.tpl && S.ed) {
+    const k = t.dataset.tpl, f = t.files && t.files[0]; t.value = ''; if (!f) return;
+    if (f.size > M.MAX_BERKAS) { S.err = 'Berkas terlalu besar (maks. 5 MB)'; render(); return; }
+    S.sibuk = 'tpl-' + k; S.err = ''; render();
+    try { const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); }); const r = await M.api(S.drive, { action: 'template', jenis: k, data, name: f.name, idToken: await token() }); S.ed.tpl = { ...(S.ed.tpl || {}), [k]: { id: r.id, name: r.name, url: r.url } }; }
+    catch (er) { S.err = M.ramahErr(er); }
+    S.sibuk = ''; render(); return;
+  }
+  if ((c.s === 'pberkas') && (t.dataset.ij !== undefined)) {
+    const l = S.links[c.k], p = (l.peserta || {})[c.pid]; if (!p || p.ijazah === t.value) return;
+    try { await M.withTimeout(update(P(`mk_link/${c.k}/peserta/${c.pid}`), { ijazah: t.value, 'berkas/ijazah': null, 'berkas/surat': null, t: Date.now() })); const bb = { ...(p.berkas || {}) }; delete bb.ijazah; delete bb.surat; tambal(c.k, c.pid, { ijazah: t.value, berkas: bb }); await ringkasSimpan(c.k); render(); } catch (er) { S.err = M.ramahErr(er); render(); }
+    return;
+  }
+  if (c.s === 'pberkas' && t.dataset.up) {
+    const jenis = t.dataset.up, f = t.files && t.files[0]; t.value = ''; if (!f) return;
+    S.sibuk = jenis; S.err = ''; render();
+    try { const d = await M.siapkanBerkas(f); const r = await M.api(S.drive, { action: 'upload', key: c.k, pid: c.pid, jenis, data: d.data, name: d.name, idToken: await token() });
+      const ob = { id: r.id, name: r.name, t: Date.now(), by: S.me.uid }; await M.withTimeout(set(P(`mk_link/${c.k}/peserta/${c.pid}/berkas/${jenis}`), ob)); const lp = (S.links[c.k].peserta || {})[c.pid]; tambal(c.k, c.pid, { berkas: { ...((lp && lp.berkas) || {}), [jenis]: ob } }); await ringkasSimpan(c.k); }
+    catch (er) { S.err = M.ramahErr(er); }
+    S.sibuk = ''; render();
+  }
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a, c = cur();
+  try {
+    if (a === 'back') back();
+    else if (a === 'home') home();
+    else if (a === 'keluar') { if (confirm('Keluar dari aplikasi marketing?')) { await signOut(auth); home(); } }
+    else if (a === 'go') { const o = { ...b.dataset }; delete o.a; const s = o.s; delete o.s; S.p = null; if (s === 'set') S.msg = ''; go(s, o); }
+    else if (a === 'tab') { S.tab = b.dataset.t; render(); }
+    else if (a === 'pTab') { S.pTab = b.dataset.t; render(); }
+    else if (a === 'q') { S.q = +b.dataset.q; S.sel = ''; render(); }
+    else if (a === 'yr') { S.yr += +b.dataset.d; S.sel = ''; render(); }
+    else if (a === 'pilihJ') { S.sel = S.sel === b.dataset.id ? '' : b.dataset.id; render(); }
+    else if (a === 'baruJ') { const m = b.dataset.m; edBaru(m !== undefined ? { nama: b.dataset.nama, mulai: `${S.yr}-${String(+m + 1).padStart(2, '0')}-01` } : {}); }
+    else if (a === 'ubahJ') { const j = S.jadwal[b.dataset.id]; S.ed = { id: b.dataset.id, ...JSON.parse(JSON.stringify(j)), syarat: M.syaratOn(j), tpl: { ...(j.tpl || {}) }, zona: j.zona || 'WITA', tempat: j.tempat || '' }; go('jadwal'); }
+    else if (a === 'simpanJ') { b.disabled = true; b.textContent = 'Menyimpan…'; await simpanJadwal(); toast('Jadwal tersimpan. Tampil di semua akun marketing.'); S.ed = null; back(); }
+    else if (a === 'hapusJ') {
+      const ls = linksJ(S.ed.id), np = ls.reduce((x, l) => x + M.pesertaList(l).length, 0);
+      if (ls.length) { S.err = `Jadwal ini sudah punya ${ls.length} client dan ${np} peserta. Hapus client-nya dulu bila memang ingin menghapus jadwal.`; render(); return; }
+      if (!confirm('Hapus jadwal ini dari matriks?')) return;
+      await M.withTimeout(remove(P('mk_jadwal/' + S.ed.id))); S.sel = ''; S.ed = null; toast('Jadwal dihapus.'); back();
+    }
+    else if (a === 'simpanUrl') { const u = $('#sUrl').value.trim(); if (u && !/^https:\/\/script\.google(usercontent)?\.com\//.test(u)) { S.err = 'URL harus dari script.google.com (Deploy → Web app).'; render(); return; }
+      S.err = ''; if (u) { try { await M.api(u, { action: 'ping' }, 30000); } catch (er) { S.err = 'Apps Script belum menjawab: ' + er.message; render(); return; } }
+      await M.withTimeout(set(P('mk_pengaturan/drive'), { url: u, t: Date.now(), by: S.me.uid })); S.msg = u ? 'Tersambung ke Google Drive. Berkas peserta akan tersimpan di sana.' : 'URL dihapus.'; render(); }
+    else if (a === 'folder') { const r = await M.api(S.drive, { action: 'folder', idToken: await token() }); window.open(r.url, '_blank', 'noopener'); }
+    else if (a === 'masukkan') {
+      const jid = c.jid, ada = new Set(linksJ(jid).map(l => l.pt).concat(S.draft[jid] || [])), baru = []; let dobel = 0;
+      String(S.teks || '').split('\n').forEach(x => { const n = x.replace(/^\s*(?:\d+[.)]|[-\u2022*])\s*/, '').split(/\t|;/)[0].trim().replace(/\s+/g, ' ').toUpperCase(); if (!n) return; if (ada.has(n)) { dobel++; return; } ada.add(n); baru.push(n); });
+      S.draft[jid] = (S.draft[jid] || []).concat(baru); S.teks = ''; S.msg = baru.length || dobel ? `${baru.length} perusahaan ditambahkan${dobel ? `, ${dobel} sudah ada` : ''}` : 'Tempel nama perusahaan dulu'; render();
+    }
+    else if (a === 'hapusD') { S.draft[c.jid].splice(+b.dataset.i, 1); render(); }
+    else if (a === 'hapusL') { const l = S.links[b.dataset.k]; if (!confirm(`Hapus client ${l.pt}? Link-nya tidak bisa dipakai lagi.`)) return; await M.withTimeout(update(P(''), { [`mk_link/${b.dataset.k}`]: null, ...(l.rid ? { [`mk_ringkas/${l.jid}/${l.rid}`]: null } : {}) })); }
+    else if (a === 'buatLink') { b.disabled = true; S.sibuk = 'link'; await buatLinks(c.jid); S.sibuk = ''; S.msg = ''; go('link', { jid: c.jid }); }
+    else if (a === 'gantiL') { if (!confirm('Ganti link? Link lama tidak bisa dibuka lagi; data peserta tetap ada.')) return; await gantiLink(b.dataset.k); toast('Link baru dibuat. Kirim ulang ke client.'); }
+    else if (a === 'kirimWa') { const l = { ...S.links[b.dataset.k], key: b.dataset.k }; S.akhir = l.key; window.open(M.waUrl(M.pesanLink(l)), '_blank', 'noopener'); await M.withTimeout(update(P(`mk_link/${l.key}`), { dikirim: Date.now() })); }
+    else if (a === 'lebih') { S.buka[b.dataset.g] = !S.buka[b.dataset.g]; render(); }
+    else if (a === 'lihat') lihat(b.dataset.k || c.k, b.dataset.id);
+    else if (a === 'tutupV') { const v = b.closest('.viewer'); if (v._u) URL.revokeObjectURL(v._u); v.remove(); }
+    else if (a === 'tambahP') { // pilih perusahaan lalu formulir (H-1: diisi marketing)
+      const ls = linksJ(b.dataset.jid).filter(l => l.mk === S.me.uid); if (!ls.length) return;
+      let l = ls[0]; if (ls.length > 1) { const pil = prompt('Peserta untuk perusahaan mana?\n' + ls.map((x, i) => `${i + 1}. ${x.pt}`).join('\n'), '1'); if (!pil) return; l = ls[(+pil || 1) - 1] || ls[0]; }
+      go('pform', { k: l.key, pid: push(child(P('mk_link'), l.key)).key });
+    }
+    else if (a === 'lanjut' && c.s === 'pform') {
+      const l = S.links[c.k], lama = (l.peserta || {})[c.pid] || {}, p = S.p, now = Date.now();
+      b.disabled = true; b.textContent = 'Menyimpan…';
+      const ob = { nik: p.nik, nama: p.nama, tempat: p.tempat, tgl: p.tgl, pt: l.pt, alamat: p.alamat, ijazah: p.ijazah === 'kopi' ? 'kopi' : 'asli', berkas: lama.berkas || {}, t0: lama.t0 || now, t: now, by: lama.by || S.me.uid };
+      await M.withTimeout(set(P(`mk_link/${c.k}/peserta/${c.pid}`), ob)); tambal(c.k, c.pid, ob);
+      await ringkasSimpan(c.k); S.p = null; S.nav[S.nav.length - 1] = { s: 'pberkas', k: c.k, pid: c.pid }; render(); window.scrollTo(0, 0);
+    }
+    else if (a === 'hapusP' && c.s === 'pform') { if (!confirm(`Hapus peserta ${S.p.nama || ''}?`)) return; await M.withTimeout(remove(P(`mk_link/${c.k}/peserta/${c.pid}`))); tambal(c.k, c.pid, null); await ringkasSimpan(c.k); S.p = null; back(); }
+    else if (a === 'selesaiB') { back(); }
+    else if (a === 'unduhX') {
+      const j = S.jadwal[b.dataset.jid], ls = linksJ(b.dataset.jid).filter(l => koor() || l.mk === S.me.uid);
+      M.unduh(M.xlsx('Peserta', M.barisPeserta(ls, true)), `Peserta ${j.nama} ${j.mulai}${koor() ? '' : ' - ' + S.me.nama}.xlsx`.replace(/[\\/:*?"<>|]+/g, ' '));
+    }
+  } catch (er) { S.err = M.ramahErr(er); render(); }
+});
+history.replaceState({ n: 1 }, '');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { });
+render();
+</script>
+</body>
+</html>
