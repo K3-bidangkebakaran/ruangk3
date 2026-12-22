@@ -666,7 +666,7 @@ body.kp-on .quick{display:none}
       <div class="tb-crumb"><button type="button" class="tb-lnk" id="tbKeg" title="Daftar semua kegiatan tersimpan">Kegiatan</button> / <span class="cur-ev" id="curName"></span></div>
       <div class="tb-btns">
         <button class="btn primary" id="btnPrint">Cetak / PDF</button>
-        <button class="btn" type="button" id="tbWord" title="Unduh berkas Word laporan (pilih berkasnya di tab Nilai &amp; laporan)">Unduh Word</button>
+        <button class="btn" type="button" id="tbWord" title="Unduh seluruh laporan dalam satu berkas Word (siap dicetak). Berkas per dokumen ada di tab Nilai &amp; laporan">Unduh Word</button>
         <button class="btn" type="button" id="tbDrive" title="Buka folder kegiatan ini di Google Drive">Buka di Drive</button>
         <label class="tb-act"><span class="sr-only">Tindakan lain</span><select id="tbAksi" aria-label="Tindakan lain"><option value="">Tindakan</option><option value="baru">Kegiatan baru</option><option value="daftar">Kegiatan tersimpan…</option><option value="ekspor">Ekspor (simpan ke file)</option><option value="impor">Impor dari file</option><option value="hapus">Hapus kegiatan ini</option></select></label>
         <button class="btn dark sm" id="btnExport" hidden title="Simpan semua data (termasuk foto) ke file">Ekspor</button>
@@ -3121,7 +3121,7 @@ function kpSet(on, simpan) {
   $("#tbKeg").onclick = () => $("#btnEvents").click();
   $("#ehPic").onclick = () => $("#picBtn").click();
   $("#scPrev").onclick = () => setTab("preview");
-  $("#tbWord").onclick = () => { setTab("lap"); setTimeout(() => { const d = $("#lpDl"); if (d && d.scrollIntoView) d.scrollIntoView({ block: "center", behavior: "smooth" }); }, 120); toast("Pilih berkas Word yang ingin diunduh di bagian ⬇ Word."); };
+  $("#tbWord").onclick = () => unduhLap("semua"); // seluruh laporan dalam satu berkas Word (per alat/program: ZIP); berkas satu per satu tetap di tab Nilai & laporan
   $("#tbDrive").onclick = () => { const u = S.sync && S.sync.folderUrl; if (u) window.open(u, "_blank", "noopener"); else toast("Folder Drive belum ada: kegiatan ini belum tersimpan ke Google Drive."); };
   $("#tbAksi").onchange = e => { const v = e.target.value; e.target.value = "";
     if (v === "baru") { Ev.menuTutup(); Ev.baru(null); } else if (v === "daftar") $("#btnEvents").click(); else if (v === "ekspor") $("#btnExport").click(); else if (v === "impor") $("#btnImport").click();
@@ -3364,7 +3364,7 @@ function renderLap() {
   { const bx = $("#lpSecNl"); if (bx) { bx.hidden = !nilai; if (nilai) { if (!Pic.nlAsk) Pic.nlAsk = new Set(); if (!Pic.nlAsk.has(S.id)) { Pic.nlAsk.add(S.id); Pic.mark(S.id); } /* daftar nama untuk link narasumber diterbitkan saat kotak link tampil */ const lk = $("#lpNlLink"); if (lk && document.activeElement !== lk) lk.value = nlLink(S.id, "up"); const sem = semOn(S), lk2 = $("#lpNlSmLink"), smBox = $("#lpNlSmBox"); if (smBox) smBox.hidden = !sem; if (lk2 && document.activeElement !== lk2) lk2.value = sem ? nlLink(S.id, "sm") : ""; const nlPs = S.peserta.filter(p => (p.nama || "").trim() && !p.batal), n = nlPs.filter(p => p.nl && p.nl.up).length, m = nlPs.filter(p => p.nl && p.nl.sm).length; $("#lpNlStat").textContent = `Nilai praktek dari narasumber sudah masuk untuk ${n} dari ${nlPs.length} peserta` + (sem ? `; nilai seminar untuk ${m} peserta.` : ".") + " (Nilai yang diketik di sini tetap bisa diubah.)"; } } }
   $("#lpSecSign").hidden = !nilai; $("#lpSecPes").hidden = !(nilai || hasil); $("#lpSecHari").hidden = !L.harian; $("#lpSecNr").hidden = !(L.nara || rdOn(S));
   [["#lpT1", L.s1.ttd], ["#lpT2", L.s2.ttd]].forEach(([s, u]) => { const t = $(s); t.style.backgroundImage = u ? `url('${u}')` : ""; t.textContent = u ? "" : "Belum ada"; });
-  $("#lpDl").innerHTML = [["rd", "Rundown", rdOn(S)], ["dh", "Daftar Hadir", true], ["sf", "Absen Selfie", L.selfie], ["nl", "Daftar Nilai", nilai], ["nr", "Absensi Narasumber", L.nara], ["dy", "Dok. Harian", L.harian], ["dk", "Dokumentasi Peserta", true], ["ln", "Daftar Peserta Lulus/Tidak Lulus", hasil]].filter(x => x[2]).map(x => `<button class="btn sm" type="button" data-dl="${x[0]}">⬇ Word: ${x[1]}</button>`).join("");
+  $("#lpDl").innerHTML = `<button class="btn sm primary" type="button" data-dl="semua">⬇ Word: Laporan lengkap (satu berkas)</button>` + lapDokAktif().map(x => `<button class="btn sm" type="button" data-dl="${x[0]}">⬇ Word: ${x[1]}</button>`).join("");
   const ps = S.peserta.filter(p => (p.nama || "").trim());
   const list = $("#lpList");
   list.style.setProperty("--cols", ["24px", "1fr", ...(nilai ? ["84px", "84px", ...(semOn(S) ? ["84px"] : [])] : []), ...(hasil ? ["auto"] : [])].join(" "));
@@ -3419,15 +3419,21 @@ function lapSig(which) {
     onRemove: () => { s.ttd = ""; renderLap(); toast("Tanda tangan dihapus."); }
   });
 }
+/* dokumen laporan yang aktif, urut seperti pratinjau & berkas di Drive */
+function lapDokAktif() {
+  const L = S.lap || {};
+  return [["rd", "Rundown", rdOn(S)], ["dh", "Daftar Hadir", true], ["sf", "Absen Selfie", L.selfie], ["nl", "Daftar Nilai", L.nilai], ["nr", "Absensi Narasumber", L.nara], ["dy", "Dok. Harian", L.harian], ["dk", "Dokumentasi Peserta", true], ["ln", "Daftar Peserta Lulus/Tidak Lulus", L.hasil]].filter(x => x[2]);
+}
 async function unduhLap(kind) {
   try {
     toast("Menyusun berkas Word…");
     const snap = JSON.parse(JSON.stringify(S)), gs = kelasGroups(snap), files = [];
-    for (const g of gs) files.push(await Word.lapFile(kind, g.ev, Cloud.docCtx(g.ev)));
+    if (kind === "semua") { const ks = lapDokAktif().map(x => x[0]); for (const g of gs) files.push({ name: `Laporan Lengkap - ${safeName(g.ev.acara.kegiatan || "Kegiatan")}.docx`, bytes: await Word.gabung(ks, g.ev, Cloud.docCtx(g.ev)) }); }
+    else for (const g of gs) files.push(await Word.lapFile(kind, g.ev, Cloud.docCtx(g.ev)));
     let blob, name;
     if (files.length === 1) { blob = new Blob([files[0].bytes], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }); name = files[0].name; }
     else { // PAPA: satu berkas per kelas, dikemas dalam ZIP
-      const LBL = { rd: "Rundown", dh: "Daftar Hadir", sf: "Absen Selfie", nl: "Daftar Nilai Peserta", nr: "Absensi Narasumber", dy: "Dokumentasi Harian", dk: "Dokumentasi Peserta", ln: "Daftar Peserta Lulus-Tidak Lulus" };
+      const LBL = { semua: "Laporan Lengkap", rd: "Rundown", dh: "Daftar Hadir", sf: "Absen Selfie", nl: "Daftar Nilai Peserta", nr: "Absensi Narasumber", dy: "Dokumentasi Harian", dk: "Dokumentasi Peserta", ln: "Daftar Peserta Lulus-Tidak Lulus" };
       blob = new Blob([Word.zip(files.map(f => ({ name: f.name, data: f.bytes })))], { type: "application/zip" });
       name = safeName(`${LBL[kind] || "Laporan"} per alat - ${judulDasar(snap.acara) || "Kegiatan"}`) + ".zip";
     }
@@ -4154,7 +4160,7 @@ const Word = (() => {
   // GARIS tidak dipakai lagi (coretan diganti warna stabilo); dibiarkan agar perubahan kecil.
   const GARIS = (() => { try { const c = document.createElement("canvas"); c.width = 600; c.height = 4; const x = c.getContext("2d"); x.fillStyle = "#222"; x.fillRect(0, 0, 600, 4); return c.toDataURL("image/png"); } catch (e) { return ""; } })();
   function daftarHadir(ev, ctx) {
-    const D = Doc(), a = ev.acara, daysAll = ctx.days;
+    const D = docDari(ctx), a = ev.acara, daysAll = ctx.days;
     const list = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi || p.foto);
     const kosong = Array.from({ length: Math.max(0, +a.barisKosong || 0) }, () => ({ nama: "", instansi: "" }));
     const rows = list.concat(kosong);
@@ -4210,7 +4216,7 @@ const Word = (() => {
 
   /* Dokumentasi: foto tiap peserta (4 per halaman) */
   function selfie(ev, ctx) { // Absen Selfie: satu tabel per hari, kolom Absen Pagi & Absen Siang
-    const D = Doc(), a = ev.acara, list = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi), PER = 4;
+    const D = docDari(ctx), a = ev.acara, list = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi), PER = 4;
     const wmm = [9, 36, 34, (CONT_W - 79) / 2, (CONT_W - 79) / 2], widths = wmm.map(tw), RED = "FF6B6B", YEL = "FFF200";
     const dyN = hariList(a).filter(Boolean), dh = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     let xml = "", first = true;
@@ -4231,7 +4237,7 @@ const Word = (() => {
     return D.build(xml, ctx.kopHead, ctx.kopFoot);
   }
   function dokumentasi(ev, ctx) {
-    const D = Doc(), a = ev.acara, list0 = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi || adaFoto(p)), enam = list0.some(p => fotoN(a, p) === 6);
+    const D = docDari(ctx), a = ev.acara, list0 = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi || adaFoto(p)), enam = list0.some(p => fotoN(a, p) === 6);
     if (enam) { // PTP Ahli: satu bagian per hari foto (Hari 1/2/3), tiap bagian 2 kolom foto; ganti halaman antar bagian
       let xml6 = "";
       [0, 1, 2].forEach(hd => { xml6 += (hd ? `<w:p><w:r><w:br w:type="page"/></w:r></w:p>` : "") + dokXml(D, a, list0.map(p => ({ ...p, foto: p[FOTO_KEYS[hd * 2]], foto2: p[FOTO_KEYS[hd * 2 + 1]] })), true, false, "DOKUMENTASI PESERTA HARI " + (hd + 1)); });
@@ -4290,7 +4296,7 @@ const Word = (() => {
   const lapEmpty = (D, Wm) => D.row(D.cell(tw(Wm.reduce((a, b) => a + b, 0)), D.par(lr(D, "Belum ada peserta", { color: "999999" }), { jc: "center" }), { span: Wm.length }), { h: tw(4.8) });
 
   function nilai(ev, ctx) {
-    const D = Doc(), L = ev.lap || {}, T = ctx.lap, eT = semOn(ev), Wm = eT ? [10, 38, 52, 30, 30, 30] : [10, 46, 64, 35, 35], W = Wm.map(tw);
+    const D = docDari(ctx), L = ev.lap || {}, T = ctx.lap, eT = semOn(ev), Wm = eT ? [10, 38, 52, 30, 30, 30] : [10, 46, 64, 35, 35], W = Wm.map(tw);
     const rows = ev.peserta.filter(p => (p.nama || "").trim()); // peserta Cancel tetap tercantum (baris merah, nilai "CANCEL")
     const body = rows.map((p, i) => { const F = p.batal ? { fill: "FF6B6B" } : {}, c = p.batal ? { color: BLACK } : undefined, nv = v => p.batal ? "CANCEL" : (v || "");
       return D.row(
@@ -4312,7 +4318,7 @@ const Word = (() => {
 
 
   function hasil(ev, ctx) {
-    const D = Doc(), T = ctx.lap, Wm = [10.5, 64, 89, 26.5], W = Wm.map(tw), RED = "FF6B6B";
+    const D = docDari(ctx), T = ctx.lap, Wm = [10.5, 64, 89, 26.5], W = Wm.map(tw), RED = "FF6B6B";
     const rows = ev.peserta.filter(p => (p.nama || "").trim());
     const body = rows.map((p, i) => {
       const red = p.batal || p.hasil === "tidak", t = p.batal ? "CANCEL" : p.hasil === "tidak" ? "TIDAK LULUS" : p.hasil === "lulus" ? "LULUS" : "", F = red ? { fill: RED } : {}, k = { color: red ? BLACK : "404040" };
@@ -4334,7 +4340,7 @@ const Word = (() => {
   }
 
   function harian(ev, ctx) {
-    const D = Doc(), L = ev.lap || {}, T = ctx.lap; let xml = "", first = true;
+    const D = docDari(ctx), L = ev.lap || {}, T = ctx.lap; let xml = "", first = true;
     T.days.forEach(({ iso, title }) => {
       const h = (L.hari || {})[iso] || { materi: "", fotos: [] }, fs = h.fotos || [], np = Math.max(1, Math.ceil(fs.length / 2));
       for (let pg = 0; pg < np; pg++) {
@@ -4352,7 +4358,7 @@ const Word = (() => {
     return D.build(xml || D.par(""), ctx.kopHead, ctx.kopFoot);
   }
   function narasumber(ev, ctx) {
-    const D = Doc(), L = ev.lap || {}, a = ev.acara, T = ctx.lap, Wm = [27, 50, 31, 52, 30], W = Wm.map(tw), GR = "D9D9D9";
+    const D = docDari(ctx), L = ev.lap || {}, a = ev.acara, T = ctx.lap, Wm = [27, 50, 31, 52, 30], W = Wm.map(tw), GR = "D9D9D9";
     const hr = d => new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(d);
     const rows = nrCetak(L, T.days.map(x => x.iso).filter(i => !L.nrHari || L.nrHari.includes(i))).map(key => {
       const iso = nrIso(key), first = key === iso, r = nrEf((L.nr || {})[key]), d = toD(iso), lines = String(r.mtxt || "").split("\n").map(x => x.trim()).filter(Boolean);
@@ -4374,7 +4380,7 @@ const Word = (() => {
     return D.build(xml, ctx.kopHead, ctx.kopFoot);
   }
   function rundown(ev, ctx) { // Rundown / Jadwal Pembinaan (isi dari Absensi Narasumber)
-    const D = Doc(), Wm = [17, 24, 64, 8, 22, 55], W = Wm.map(tw), GR = "D9D9D9", GY = "E7E6E6", [t1, t2] = rdTitle(ev), RD = rdBuild(ev), SZ = 19;
+    const D = docDari(ctx), Wm = [17, 24, 64, 8, 22, 55], W = Wm.map(tw), GR = "D9D9D9", GY = "E7E6E6", [t1, t2] = rdTitle(ev), RD = rdBuild(ev), SZ = 19;
     const head = lapHead(D, Wm, ["HARI", "WAKTU", "MATERI & PEMBINAAN", "", "APLIKASI", "NARASUMBER"], "FFFFFF");
     const C = (i, txt, o = {}) => D.cell(W[i], txt, o);
     const P = (t, o = {}) => D.par(lr(D, t, { sz: SZ, ...(o.r || {}) }), { jc: o.jc, before: 10, after: 10 });
@@ -4393,6 +4399,13 @@ const Word = (() => {
     }).join("");
     const xml = lapTitle(D, t1) + lapTitle(D, t2, { sz: 26, after: 3 }) + lapTable(D, Wm, head + (rows || lapEmpty(D, Wm)));
     return D.build(xml, ctx.kopHead, ctx.kopFoot);
+  }
+  /* Satu berkas Word berisi beberapa dokumen: semua penyusun memakai satu Doc bersama (ctx.D, gambar & nomor gambar digabung); tiap D.build hanya mengumpulkan isi, lalu digabung dengan pemisah halaman. */
+  function docDari(ctx) { return (ctx && ctx.D) || Doc(); }
+  async function gabung(kinds, ev, ctx) {
+    const asli = Doc(), parts = [], D = { ...asli, build: body => { parts.push(body); return new Uint8Array(0); } };
+    for (const k of kinds) await lapFile(k, ev, { ...ctx, D });
+    return asli.build(parts.join('<w:p><w:r><w:br w:type="page"/></w:r></w:p>'), ctx.kopHead, ctx.kopFoot);
   }
   async function lapFile(kind, ev, ctx) {
     const nm = safeName(ev.acara.kegiatan || "Kegiatan");
@@ -4453,7 +4466,7 @@ const Word = (() => {
     }
     return out;
   }
-  return { berkas, daftarHadir, dokumentasi, selfie, nilai, hasil, harian, narasumber, rundown, lapFile, kecil, zip, crc32 };
+  return { berkas, daftarHadir, dokumentasi, selfie, nilai, hasil, harian, narasumber, rundown, lapFile, gabung, kecil, zip, crc32 };
 })();
 
 /* ---------- Database Tenant IMIP (Google Drive "Database Tenant IMIP"): singkatan perusahaan -> nama lengkap ----------

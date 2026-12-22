@@ -538,7 +538,7 @@ const Word = (() => {
   // GARIS tidak dipakai lagi (coretan diganti warna stabilo); dibiarkan agar perubahan kecil.
   const GARIS = (() => { try { const c = document.createElement("canvas"); c.width = 600; c.height = 4; const x = c.getContext("2d"); x.fillStyle = "#222"; x.fillRect(0, 0, 600, 4); return c.toDataURL("image/png"); } catch (e) { return ""; } })();
   function daftarHadir(ev, ctx) {
-    const D = Doc(), a = ev.acara, daysAll = ctx.days;
+    const D = docDari(ctx), a = ev.acara, daysAll = ctx.days;
     const list = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi || p.foto);
     const kosong = Array.from({ length: Math.max(0, +a.barisKosong || 0) }, () => ({ nama: "", instansi: "" }));
     const rows = list.concat(kosong);
@@ -594,7 +594,7 @@ const Word = (() => {
 
   /* Dokumentasi: foto tiap peserta (4 per halaman) */
   function selfie(ev, ctx) { // Absen Selfie: satu tabel per hari, kolom Absen Pagi & Absen Siang
-    const D = Doc(), a = ev.acara, list = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi), PER = 4;
+    const D = docDari(ctx), a = ev.acara, list = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi), PER = 4;
     const wmm = [9, 36, 34, (CONT_W - 79) / 2, (CONT_W - 79) / 2], widths = wmm.map(tw), RED = "FF6B6B", YEL = "FFF200";
     const dyN = hariList(a).filter(Boolean), dh = new Intl.DateTimeFormat("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
     let xml = "", first = true;
@@ -615,7 +615,7 @@ const Word = (() => {
     return D.build(xml, ctx.kopHead, ctx.kopFoot);
   }
   function dokumentasi(ev, ctx) {
-    const D = Doc(), a = ev.acara, list0 = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi || adaFoto(p)), enam = list0.some(p => fotoN(a, p) === 6);
+    const D = docDari(ctx), a = ev.acara, list0 = ev.peserta.filter(p => (p.nama || "").trim() || p.instansi || adaFoto(p)), enam = list0.some(p => fotoN(a, p) === 6);
     if (enam) { // PTP Ahli: satu bagian per hari foto (Hari 1/2/3), tiap bagian 2 kolom foto; ganti halaman antar bagian
       let xml6 = "";
       [0, 1, 2].forEach(hd => { xml6 += (hd ? `<w:p><w:r><w:br w:type="page"/></w:r></w:p>` : "") + dokXml(D, a, list0.map(p => ({ ...p, foto: p[FOTO_KEYS[hd * 2]], foto2: p[FOTO_KEYS[hd * 2 + 1]] })), true, false, "DOKUMENTASI PESERTA HARI " + (hd + 1)); });
@@ -674,7 +674,7 @@ const Word = (() => {
   const lapEmpty = (D, Wm) => D.row(D.cell(tw(Wm.reduce((a, b) => a + b, 0)), D.par(lr(D, "Belum ada peserta", { color: "999999" }), { jc: "center" }), { span: Wm.length }), { h: tw(4.8) });
 
   function nilai(ev, ctx) {
-    const D = Doc(), L = ev.lap || {}, T = ctx.lap, eT = semOn(ev), Wm = eT ? [10, 38, 52, 30, 30, 30] : [10, 46, 64, 35, 35], W = Wm.map(tw);
+    const D = docDari(ctx), L = ev.lap || {}, T = ctx.lap, eT = semOn(ev), Wm = eT ? [10, 38, 52, 30, 30, 30] : [10, 46, 64, 35, 35], W = Wm.map(tw);
     const rows = ev.peserta.filter(p => (p.nama || "").trim()); // peserta Cancel tetap tercantum (baris merah, nilai "CANCEL")
     const body = rows.map((p, i) => { const F = p.batal ? { fill: "FF6B6B" } : {}, c = p.batal ? { color: BLACK } : undefined, nv = v => p.batal ? "CANCEL" : (v || "");
       return D.row(
@@ -696,7 +696,7 @@ const Word = (() => {
 
 
   function hasil(ev, ctx) {
-    const D = Doc(), T = ctx.lap, Wm = [10.5, 64, 89, 26.5], W = Wm.map(tw), RED = "FF6B6B";
+    const D = docDari(ctx), T = ctx.lap, Wm = [10.5, 64, 89, 26.5], W = Wm.map(tw), RED = "FF6B6B";
     const rows = ev.peserta.filter(p => (p.nama || "").trim());
     const body = rows.map((p, i) => {
       const red = p.batal || p.hasil === "tidak", t = p.batal ? "CANCEL" : p.hasil === "tidak" ? "TIDAK LULUS" : p.hasil === "lulus" ? "LULUS" : "", F = red ? { fill: RED } : {}, k = { color: red ? BLACK : "404040" };
@@ -718,7 +718,7 @@ const Word = (() => {
   }
 
   function harian(ev, ctx) {
-    const D = Doc(), L = ev.lap || {}, T = ctx.lap; let xml = "", first = true;
+    const D = docDari(ctx), L = ev.lap || {}, T = ctx.lap; let xml = "", first = true;
     T.days.forEach(({ iso, title }) => {
       const h = (L.hari || {})[iso] || { materi: "", fotos: [] }, fs = h.fotos || [], np = Math.max(1, Math.ceil(fs.length / 2));
       for (let pg = 0; pg < np; pg++) {
@@ -736,7 +736,7 @@ const Word = (() => {
     return D.build(xml || D.par(""), ctx.kopHead, ctx.kopFoot);
   }
   function narasumber(ev, ctx) {
-    const D = Doc(), L = ev.lap || {}, a = ev.acara, T = ctx.lap, Wm = [27, 50, 31, 52, 30], W = Wm.map(tw), GR = "D9D9D9";
+    const D = docDari(ctx), L = ev.lap || {}, a = ev.acara, T = ctx.lap, Wm = [27, 50, 31, 52, 30], W = Wm.map(tw), GR = "D9D9D9";
     const hr = d => new Intl.DateTimeFormat("id-ID", { weekday: "long" }).format(d);
     const rows = nrCetak(L, T.days.map(x => x.iso).filter(i => !L.nrHari || L.nrHari.includes(i))).map(key => {
       const iso = nrIso(key), first = key === iso, r = nrEf((L.nr || {})[key]), d = toD(iso), lines = String(r.mtxt || "").split("\n").map(x => x.trim()).filter(Boolean);
@@ -758,7 +758,7 @@ const Word = (() => {
     return D.build(xml, ctx.kopHead, ctx.kopFoot);
   }
   function rundown(ev, ctx) { // Rundown / Jadwal Pembinaan (isi dari Absensi Narasumber)
-    const D = Doc(), Wm = [17, 24, 64, 8, 22, 55], W = Wm.map(tw), GR = "D9D9D9", GY = "E7E6E6", [t1, t2] = rdTitle(ev), RD = rdBuild(ev), SZ = 19;
+    const D = docDari(ctx), Wm = [17, 24, 64, 8, 22, 55], W = Wm.map(tw), GR = "D9D9D9", GY = "E7E6E6", [t1, t2] = rdTitle(ev), RD = rdBuild(ev), SZ = 19;
     const head = lapHead(D, Wm, ["HARI", "WAKTU", "MATERI & PEMBINAAN", "", "APLIKASI", "NARASUMBER"], "FFFFFF");
     const C = (i, txt, o = {}) => D.cell(W[i], txt, o);
     const P = (t, o = {}) => D.par(lr(D, t, { sz: SZ, ...(o.r || {}) }), { jc: o.jc, before: 10, after: 10 });
@@ -777,6 +777,13 @@ const Word = (() => {
     }).join("");
     const xml = lapTitle(D, t1) + lapTitle(D, t2, { sz: 26, after: 3 }) + lapTable(D, Wm, head + (rows || lapEmpty(D, Wm)));
     return D.build(xml, ctx.kopHead, ctx.kopFoot);
+  }
+  /* Satu berkas Word berisi beberapa dokumen: semua penyusun memakai satu Doc bersama (ctx.D, gambar & nomor gambar digabung); tiap D.build hanya mengumpulkan isi, lalu digabung dengan pemisah halaman. */
+  function docDari(ctx) { return (ctx && ctx.D) || Doc(); }
+  function gabung(kinds, ev, ctx) {
+    const asli = Doc(), parts = [], D = { ...asli, build: body => { parts.push(body); return new Uint8Array(0); } };
+    for (const k of kinds) lapFile(k, ev, { ...ctx, D });
+    return asli.build(parts.join('<w:p><w:r><w:br w:type="page"/></w:r></w:p>'), ctx.kopHead, ctx.kopFoot);
   }
   function lapFile(kind, ev, ctx) {
     const nm = safeName(ev.acara.kegiatan || "Kegiatan");
@@ -825,7 +832,7 @@ const Word = (() => {
     }
     return out;
   }
-  return { berkas, daftarHadir, dokumentasi, selfie, nilai, hasil, harian, narasumber, rundown, lapFile, kecil, zip, crc32 };
+  return { berkas, daftarHadir, dokumentasi, selfie, nilai, hasil, harian, narasumber, rundown, lapFile, gabung, kecil, zip, crc32 };
 })();
 return { Word, kelasGroups, kelasFolder, normalize, hariList, hariPendek, fmtTglPendek, hariTanggal, waktu, lapTexts, LAP_QR, KOP_HEAD, KOP_FOOT, safeName, FOTO_KEYS, fnv, kelasKey };
 })();
