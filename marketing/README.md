@@ -27,7 +27,12 @@ Berkas PDF boleh dipotret dengan HP: aplikasi mengubah foto menjadi PDF A4 sebel
 
 ## Rekap Kegiatan Marketing (panel admin)
 
-Sub menu **Akun Marketing → Rekap Kegiatan Marketing** (`marketing/rekap.html`): daftar kegiatan dari koordinator → daftar peserta → detail lengkap (tombol Salin per baris & Salin semua) + unduh berkas. Dibuka dengan **akun Koordinator marketing** (login sekali per perangkat), karena panel admin masuk Firebase sebagai pengguna anonim dan data peserta berisi NIK.
+Sub menu **Akun Marketing → Rekap Kegiatan Marketing** (`marketing/rekap.html`): daftar kegiatan dari koordinator → daftar peserta → detail lengkap (tombol Salin per baris & Salin semua) + unduh berkas. **Admin web langsung melihat tanpa login**: halaman memakai Kode Akses Daftar Hadir yang tersimpan di perangkat admin (`rk3_dh_cfg.token`, penanda `rk3_admin_at`) lalu memanggil Apps Script marketing aksi `rekapAdmin` (dan `lihat` dengan `kode`). Apps Script membaca Firebase sebagai **pemilik** (OAuth Google, scope `firebase.database` di `appsscript.json`; cadangan Script Property `FB_SECRET`), jadi aturan Firebase tidak perlu dibuka. Bila gagal, tersedia cadangan masuk dengan akun Koordinator.
+
+Pemasangan (sekali, Apps Script marketing versi 3):
+1. Project Settings → centang **Show "appsscript.json" manifest file in editor** → buka `appsscript.json`, ganti isinya dengan `marketing/apps-script/appsscript.json`.
+2. Tempel `Code.gs` terbaru. Di fungsi `aturKodeAdmin`, ganti `TEMPEL_KODE_AKSES_DAFTAR_HADIR` dengan Kode Akses Daftar Hadir, pilih `aturKodeAdmin` → Run (izinkan akses). Log "Firebase terbaca" = berhasil. Akun Google Apps Script harus pemilik/editor proyek Firebase.
+3. Deploy → Manage deployments → Edit → New version → Deploy.
 
 ## Data Firebase (ROOT `artifacts/k3-kebakaran-app-v5/public/data`)
 
