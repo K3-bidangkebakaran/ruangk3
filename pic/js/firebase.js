@@ -137,7 +137,7 @@ window.PicFB = {
   watchFoto(cb, errCb) { return onValue(ref(db, `${ROOT}/dh_foto_st`), (snap) => cb(snap.val() || {}), (e) => { if (errCb) errCb(e); }); },
   async fotoStAll() { return (await withTimeout(get(ref(db, `${ROOT}/dh_foto_st`)), 30000)).val() || {}; },
   async fotoOne(kid, key) { return (await withTimeout(get(ref(db, `${ROOT}/dh_foto_in/${kid}/${key}`)), 60000)).val() || ''; },
-  async fotoClaim(kid, key) { const r = await withTimeout(runTransaction(ref(db, `${ROOT}/dh_foto_st/${kid}/${key}`), cur => (cur == null ? undefined : null)), 30000); return !!(r && r.committed); },
+  async fotoClaim(kid, key) { let ada = false; const r = await withTimeout(runTransaction(ref(db, `${ROOT}/dh_foto_st/${kid}/${key}`), cur => { ada = cur != null; return null; }), 30000); return !!(r && r.committed && ada); }, // dulu 'undefined' saat cache lokal kosong = transaksi batal tanpa bertanya ke server
   async fotoDrop(kid, key) { await withTimeout(remove(ref(db, `${ROOT}/dh_foto_in/${kid}/${key}`)), 30000); },
   // Link tanda tangan peserta (halaman ruangk3.com/ttd/): daftar nama -> dh_ttdp/{kid}/{kl}; TTD -> dh_ttdp_ttd/{kid}/{kl}/{pid~tgl}; penanda waktu -> dh_ttdp_st
   async ttdpPub(kid, kl, info) { await withTimeout(set(ref(db, `${ROOT}/dh_ttdp/${kid}/${kl}`), clean({ ...info, upd: Date.now() })), 30000); },

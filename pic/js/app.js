@@ -323,7 +323,7 @@ const nrOf = (h, k, d, raw) => { const o = { kid: '', nama: '', nip: '', inst: '
 const kelasArr = k => Array.isArray(k && k.kelas) ? k.kelas : Object.values((k && k.kelas) || {});
 const urutKelas = (k, list) => { if (!k || !k.papa) return list; const ks = kelasArr(k), ki = p => { const i = ks.indexOf(p.kelas); return i < 0 ? 999 : i; }; return list.slice().sort((a, b) => ki(a) - ki(b)); };
 const instKel = p => esc(p.instansi || '') + (p.kelas ? (p.instansi ? ' · ' : '') + '<b class="kls">' + esc(p.kelas) + '</b>' : '');
-const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v106';
+const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v107';
 /* Bidang PAPA (pesawat angkat): semua isian peserta + narasumber dipisah PER ALAT. Dokumentasi Harian, TTD PIC & penandatangan nilai tetap satu untuk semua alat.
    Kunci narasumber per alat = '<kunciAlat>~<hari>' (kunciAlat = kelasKey(label), rumus sama dengan web Daftar Hadir & Apps Script). */
 const kelasKey = l => 'k' + fnv(String(l)).split(':')[0];
@@ -534,7 +534,7 @@ function startTtdp() {
 }
 /* ---------- Link foto dokumentasi (halaman ruangk3.com/foto/) ----------
    PIC membagikan satu link ke pihak lain. Pihak lain memilih Dokumentasi Harian / Dokumentasi Peserta, lalu memotret langsung dari kamera HP-nya (hanya pada tanggal kegiatan).
-   Foto masuk ke dh_foto_in/{kid}/{kunci} + penanda dh_foto_st/{kid}/{kunci}. Akun PIC yang membuka layar link ini (h.fshared) mengambil fotonya, memasukkannya ke Dokumentasi Harian / slot foto peserta yang kosong,
+   Foto masuk ke dh_foto_in/{kid}/{kunci} + penanda dh_foto_st/{kid}/{kunci}. SEMUA HP/akun PIC yang online (dan website Input Kegiatan) mengambil fotonya (h.fshared kini hanya untuk menerbitkan info), memasukkannya ke Dokumentasi Harian / slot foto peserta yang kosong,
    lalu membuang foto di server. Penanda "diklaim" lewat transaksi (hanya satu akun yang menang), jadi foto tidak dobel walau beberapa HP / akun PIC terbuka bersamaan. */
 const fotoLink = kid => `${location.origin}/foto/?k=${encodeURIComponent(kid)}`;
 function fotoInfo(kid) { // isi yang dibaca halaman foto: hanya peserta yang ikut (bukan cancel / remedial) beserta jumlah foto & yang sudah terisi
@@ -559,7 +559,7 @@ async function fotoGot(st) { // ambil foto kiriman link -> Dokumentasi Harian / 
   if (st) FOTOST = st; if (fotoBusy || !fbOk() || !online()) return 0; fotoBusy = true; let n = 0;
   try {
     const todo = [];
-    for (const kid of Object.keys(FOTOST)) { const h = H[kid], k = KEGS[kid], sm = FOTOST[kid]; if (!h || !k || !h.fshared || !sm || typeof sm !== 'object') continue; Object.keys(sm).forEach(key => todo.push([+sm[key] || 0, kid, key])); }
+    for (const kid of Object.keys(FOTOST)) { const k = KEGS[kid], sm = FOTOST[kid]; if (!k || !sm || typeof sm !== 'object') continue; /* semua akun/HP PIC ikut mengambil (dulu hanya HP yang membuka layar link = h.fshared, foto tertahan bila HP itu tertutup / pindah HP) */ Object.keys(sm).forEach(key => todo.push([+sm[key] || 0, kid, key])); }
     todo.sort((a, b) => a[0] - b[0]);
     for (const [, kid, key] of todo) {
       const sk = kid + '|' + key; if (FSKIP.has(sk)) continue;

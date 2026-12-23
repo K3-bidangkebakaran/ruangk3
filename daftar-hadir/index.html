@@ -5842,7 +5842,8 @@ const Pic = {
         await Promise.race([au.signInAnonymously(auth), new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 15000))]);
         this.d = d; this.db = d.getDatabase(app); this.ready = true; this.err = "";
         d.onValue(this.r("dh_selfie_st"), snap => this.pullSelfieSoon(250, snap.val() || {}), () => { }); // selfie baru: jalur sendiri & cepat (tanpa menunggu tarik hasil PIC)
-        d.onValue(this.r("dh_ttdp_st"), snap => this.pullTtdpSoon(250, snap.val() || {}), () => { }); // peserta tanda tangan lewat link: masuk langsung ke daftar hadir
+        d.onValue(this.r("dh_ttdp_st"), snap => this.pullTtdpSoon(250, snap.val() || {}), () => { });
+        d.onValue(this.r("dh_foto_st"), snap => this.pullFotoSoon(600, snap.val() || {}), () => { }); // foto dari link dokumentasi (foto/): website ikut mengambil, tidak menunggu HP PIC yang membagikan link // peserta tanda tangan lewat link: masuk langsung ke daftar hadir
         d.onValue(this.r("dh_nara_st"), snap => this.pullNaraSoon(250, snap.val() || {}), () => { }); // narasumber tanda tangan lewat link: masuk langsung ke baris narasumber (tanpa menunggu PIC)
         d.onValue(this.r("dh_hasil"), snap => { this.snapAll = snap.val() || {}; this.snapT = Date.now(); this.pullSoon(); }, e => { this.err = /permission/i.test(String(e && e.message)) ? "rules" : "net"; this.status(); });
         d.onValue(this.r("dh_upd"), snap => this.updSoon(snap.val() || {}), () => { }); // kegiatan diubah / dihapus di akun atau perangkat lain (admin utama <-> Faros): samakan langsung
@@ -6073,7 +6074,7 @@ const Pic = {
       await Promise.all(Array.from({ length: Math.min(3, kids.length) }, async () => { while (nxK < kids.length) await satu(kids[nxK++]); })); // 3 kegiatan sekaligus (dulu satu per satu)
       this.err = "";
     } catch (e) { this.err = /permission/i.test(String(e && e.message)) ? "rules" : "net"; }
-    if (!live || manual || force) { const r4 = await Promise.all([this.pullSelfie(), this.pullNilai(), this.pullNara(), this.pullTtdp()].map(p => Promise.resolve(p).catch(() => 0))); total += r4.reduce((a, b) => a + (+b || 0), 0); } // jalur samping bersamaan (dulu berurutan); tiap jalur juga punya pendengar sendiri
+    if (!live || manual || force) { const r4 = await Promise.all([this.pullSelfie(), this.pullNilai(), this.pullNara(), this.pullTtdp(), this.pullFoto()].map(p => Promise.resolve(p).catch(() => 0))); total += r4.reduce((a, b) => a + (+b || 0), 0); } // jalur samping bersamaan (dulu berurutan); tiap jalur juga punya pendengar sendiri
     this.pulling = false; this.status(); if (this.again) { this.again = false; this.pullSoon(300); }
     if (manual && !force) toast(total ? "Hasil PIC diperbarui." : (this.err ? "Gagal memeriksa hasil PIC." : "Belum ada hasil baru dari PIC."));
     else if (manual && this.err) toast("Gagal memeriksa hasil PIC (cek koneksi / aturan Firebase).");
@@ -6252,6 +6253,58 @@ const Pic = {
   },
   /* --- Tanda tangan peserta lewat link (ruangk3.com/ttd/): PIC menerbitkan dh_ttdp/{kid}/{alat|_}; peserta menulis TTD ke dh_ttdp_ttd/{kid}/{alat|_}/{pid~tanggal} + penanda waktu dh_ttdp_st.
          Di sini TTD langsung dipasang ke p.ttd[tanggal] (tidak menimpa TTD yang sudah ada), tanpa menunggu hasil PIC. --- */
+  /* Foto kiriman link dokumentasi (halaman foto/): dh_foto_in/{kid}/{h~tanggal~acak | p~idPeserta~acak} + penanda dh_foto_st.
+     Dulu HANYA HP PIC yang pernah membuka layar Link Foto (h.fshared, tersimpan di HP itu) yang mengambilnya, sehingga foto tertahan di server
+     (tidak tampil di APK maupun web) bila HP itu tertutup / pindah HP / akun lain. Kini website ikut mengambil: harian -> lap.hari[tgl].fotos,
+     peserta -> slot foto pertama yang kosong (web maupun APK semua akun). Klaim transaksi yang sama dengan APK, jadi tidak dobel. */
+  batas(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]); },
+  pullFotoSoon(ms, st) { if (st) this.ftSt = st; clearTimeout(this.ftT); this.ftT = setTimeout(() => this.pullFoto(), ms == null ? 600 : ms); },
+  async klaimFoto(kid, key) { let ada = false; const r = await this.batas(this.d.runTransaction(this.r(`dh_foto_st/${kid}/${key}`), cur => { ada = cur != null; return null; }), 30000); return !!(r && r.committed && ada); }, // 'ada' dari panggilan terakhir = nilai server: hanya pemenang yang benar-benar menghapus penanda
+  async pullFoto() {
+    if (this.ftBusy) { this.ftAgain = true; return 0; }
+    this.ftBusy = true; let total = 0;
+    try { do { this.ftAgain = false; total += await this.pullFoto1(); } while (this.ftAgain); } catch (e) { console.warn("foto link", e); } finally { this.ftBusy = false; }
+    if (total) toast(total === 1 ? "1 foto dari link dokumentasi masuk." : `${total} foto dari link dokumentasi masuk.`);
+    return total;
+  },
+  async pullFoto1() {
+    if (!this.ready) return 0;
+    const st = this.ftSt || (await this.batas(this.d.get(this.r("dh_foto_st")), 30000)).val() || {}; this.ftSt = null;
+    this.ftSkip = this.ftSkip || new Set(); let total = 0;
+    for (const kid of Object.keys(st)) {
+      const sm = st[kid]; if (!sm || typeof sm !== "object" || !EV.some(e => e.id === kid)) continue;
+      const keys = Object.keys(sm).filter(k => !this.ftSkip.has(kid + "|" + k)).sort((a, b) => (+sm[a] || 0) - (+sm[b] || 0)); if (!keys.length) continue;
+      total += await this.lock(kid, async () => {
+        const ev = kid === S.id ? S : normalize(await idbGet("event:" + kid)); if (!ev || !ev.peserta) return 0;
+        const hari = hariList(ev.acara).filter(Boolean), by = new Map(ev.peserta.map(p => [p.id, p])), apk = (this.snapAll && this.snapAll[kid]) || {};
+        const isiApk = (fk, pid) => Object.values(apk).some(h => h && typeof h === "object" && h[fk] && h[fk][pid]);
+        let n = 0;
+        for (const key of keys) {
+          const sk = kid + "|" + key, m = /^([hp])~([^~]+)~([a-z0-9]+)$/i.exec(key); if (!m) { this.ftSkip.add(sk); continue; }
+          let p = null, slot = "";
+          if (m[1] === "h") { if (!hari.includes(m[2])) { this.ftSkip.add(sk); continue; } }
+          else { p = by.get(m[2]); if (!p || p.batal || p.remedial) { this.ftSkip.add(sk); continue; } slot = fotoKeysP(ev.acara, p).find(fk => !p[fk] && !isiApk(fk, p.id)) || ""; if (!slot) { this.ftSkip.add(sk); continue; } } // slot penuh: foto tetap di server (tidak dibuang)
+          let u; try { u = (await this.batas(this.d.get(this.r(`dh_foto_in/${kid}/${key}`)), 60000)).val(); } catch (e) { continue; }
+          if (typeof u !== "string" || !/^data:image\/jpeg;base64,/.test(u)) { this.ftSkip.add(sk); continue; }
+          let won = false; try { won = await this.klaimFoto(kid, key); } catch (e) { continue; }
+          if (!won) { this.ftSkip.add(sk); continue; } // HP PIC / perangkat lain sudah mengambilnya
+          if (m[1] === "h") lapHariOf(ev, m[2]).fotos.push(u); else p[slot] = u;
+          n++; this.d.remove(this.r(`dh_foto_in/${kid}/${key}`)).catch(() => { });
+        }
+        if (!n) return 0;
+        if (kid === S.id) { changed(); renderSoon(); }
+        else {
+          ev.sync.v = (ev.sync.v || 0) + 1;
+          await idbPut("event:" + kid, JSON.parse(JSON.stringify(ev)));
+          const i = EV.findIndex(e => e.id === kid); if (i >= 0) { EV[i] = meta(ev); await idbPut(IDX, EV); }
+          this.mark(kid); // ke APK (foto web -> dh_wmedia)
+          if (Cloud.ready()) this.q = this.q.then(async () => { for (let i = 0; i < 300 && Cloud.busy; i++) await new Promise(r => setTimeout(r, 200)); await Cloud.sync(false, ev); });
+        }
+        return n;
+      });
+    }
+    return total;
+  },
   pullTtdpSoon(ms, st) { if (st) this.tpSt = st; clearTimeout(this.tpT); this.tpT = setTimeout(() => this.pullTtdp(), ms == null ? 250 : ms); },
   async pullTtdp() {
     if (this.tpBusy) { this.tpAgain = true; return 0; }
