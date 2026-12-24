@@ -828,7 +828,7 @@
         .tlk-sum{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 10px}
         .tlk-chip{display:inline-flex;align-items:center;border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:600;white-space:nowrap}
         .tlk-all{background:#dbe7f7;color:#1f4e8c}
-        .tls0{background:#e2e8f0;color:#334155}.tls1{background:#bfdbfe;color:#1e3a8a}.tls2{background:#fde68a;color:#713f12}.tls3{background:#bbf7d0;color:#14532d}
+        .tls4{background:#e9d5ff;color:#581c87}.tls0{background:#e2e8f0;color:#334155}.tls1{background:#bfdbfe;color:#1e3a8a}.tls2{background:#fde68a;color:#713f12}.tls3{background:#bbf7d0;color:#14532d}
         .tlk-card{background:#fff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden}
         .tlk-scroll{overflow-x:auto}
         .tlk-t{width:100%;border-collapse:collapse;font-size:14px}
@@ -2615,7 +2615,7 @@
                     <div class="tlk">
                         <div class="tlk-top">
                             <h2>Timeline kegiatan</h2>
-                            <p>Jadwal semua kegiatan dari Input Kegiatan Daftar Hadir: yang sudah berjalan maupun yang baru direncanakan. Kegiatan baru yang diinput admin langsung muncul di sini.</p>
+                            <p>Jadwal semua kegiatan dari Input Kegiatan Daftar Hadir dan matriks jadwal koordinator marketing (ungu: Jadwal marketing, belum Running). Kegiatan baru langsung muncul di sini.</p>
                             <div class="tlk-bar">
                                 <div class="tlk-tabs" role="group" aria-label="Tampilan"><button type="button" data-tlv="daftar">Daftar</button><button type="button" data-tlv="kalender">Kalender</button><button type="button" data-tlv="gantt">Grafik batang</button></div>
                                 <select id="tl-bulan" aria-label="Bulan"></select>
@@ -10354,7 +10354,8 @@
         /* ---------- Timeline Kegiatan (Admin Utama & Admin LPMI): daftar / kalender / grafik batang dari kegiatan Daftar Hadir ----------
            Kegiatan & tanggal = dhEvents, PIC & Selesai = kpiData() (dh_hasil + dh_adm), Instruktur = nama narasumber Absensi Narasumber dari dh_kegiatan/{id}.lap.nr|nrk
            dan isian APK dh_hasil/{id}/{uid}.lap.nr|nrk (dikumpulkan tlNaraKumpul saat dhHitungSemua). Tanpa node Firebase baru. */
-        const TL_ST = ['Belum mulai', 'Berjalan', 'Menunggu laporan', 'Selesai'], TL_HR = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+        let tlMk = {};
+        const TL_ST = ['Belum mulai', 'Berjalan', 'Menunggu laporan', 'Selesai', 'Jadwal marketing'], TL_HR = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
         const TL_BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
         let tlNara = {}, tlNaraH = {}, tlV = 'daftar', tlBulan = '', tlPicF = '', tlBidF = '', tlSel = '', tlG0 = '';
         try { const v = localStorage.getItem('rk3_tl_view'); if (['daftar', 'kalender', 'gantt'].includes(v)) tlV = v; } catch (e) {}
@@ -10374,17 +10375,21 @@
         const tlPanelBuka = () => { const p = document.getElementById('admin-panel-timeline'); return !!p && !p.classList.contains('hidden'); };
         function tlData() {
             const hari = kpiIso(Date.now()), K = {}; kpiData().forEach(k => { K[k.id] = k; });
-            return dhEvents.filter(e => e && e.tanggal).map(e => {
+            const mk = Object.entries(tlMk || {}).filter(([, j]) => j && j.mulai && !(j.run && dhEvents.some(e => e.id === j.run))).map(([jid, j]) => { // jadwal koordinator marketing yang belum Running (sudah Running = tampil sebagai kegiatan Daftar Hadir)
+                const m = String(j.mulai).slice(0, 10), a0 = String(j.selesai || j.mulai).slice(0, 10);
+                return { id: 'mk:' + jid, mk: 1, n: j.nama || '(tanpa nama)', t: j.tempat || '', m, a: a0 < m ? m : a0, pic: '', ins: [], s: 4, b: tlBidang(j.nama), cl: +j.client || 0, ps: +j.peserta || 0, ok: +j.lengkap || 0, run: j.run || '' };
+            });
+            return mk.concat(dhEvents.filter(e => e && e.tanggal).map(e => {
                 const m = String(e.tanggal).slice(0, 10), a0 = String(e.tanggal2 || e.tanggal).slice(0, 10), a = a0 < m ? m : a0, k = K[e.id] || {}, pic = k.pic && k.pic !== 'Belum ada PIC' ? k.pic : '';
                 const s = k.sel ? 3 : hari < m ? 0 : hari <= a ? 1 : 2;
                 return { id: e.id, n: e.kegiatan || '(tanpa nama)', t: e.tempat || '', m, a, pic, ins: tlNara[e.id] || [], s, b: tlBidang(e.kegiatan) };
-            });
+            }));
         }
         function tlRender() {
             if (!tlPanelBuka()) return;
             const box = document.getElementById('tl-isi'), st = document.getElementById('tl-st'); if (!box) return;
             document.querySelectorAll('[data-tlv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tlv === tlV));
-            if (!dhEvents.length) { box.hidden = true; st.textContent = dhLoading ? 'Memuat kegiatan dari Google Drive…' : (dhCfg() ? 'Belum ada kegiatan. Tekan + Kegiatan baru untuk membuat.' : 'Drive belum dihubungkan. Buka menu Daftar Hadir & Dokumentasi untuk menghubungkan.'); return; }
+            if (!dhEvents.length && !Object.keys(tlMk || {}).length) { box.hidden = true; st.textContent = dhLoading ? 'Memuat kegiatan dari Google Drive…' : (dhCfg() ? 'Belum ada kegiatan. Tekan + Kegiatan baru untuk membuat.' : 'Drive belum dihubungkan. Buka menu Daftar Hadir & Dokumentasi untuk menghubungkan.'); return; }
             st.textContent = dhHasilAll ? '' : 'Memuat PIC & status dari APK PIC…'; box.hidden = false;
             const hari = kpiIso(Date.now()), D = tlData();
             if (!tlG0) tlG0 = tlAdd(hari, -10);
@@ -10424,6 +10429,7 @@
             const k = D.find(x => x.id === tlSel), det = document.getElementById('tl-det');
             if (!k) { det.hidden = true; det.innerHTML = ''; return; }
             det.hidden = false;
+            if (k.mk) { det.innerHTML = `<h3>${dhEsc(k.n)}</h3><span class="tlk-chip tls4">Jadwal marketing</span><dl><dt>Tanggal</dt><dd>${k.m === k.a ? tlTgl(k.m) : tlTgl(k.m) + ' – ' + tlTgl(k.a)} (${tlLama(k)} hari)</dd><dt>Tempat</dt><dd>${dhEsc(k.t || '–')}</dd><dt>Bidang</dt><dd>${dhEsc(k.b)}</dd><dt>Client</dt><dd>${k.cl} perusahaan</dd><dt>Peserta</dt><dd>${k.ps} peserta (${k.ok} lengkap)</dd><dt>Status</dt><dd>${k.run ? 'Sudah Running, menunggu kegiatan dimuat dari Daftar Hadir' : 'Belum Running. Tekan Running di Rekap Kegiatan Marketing setelah semua peserta lengkap.'}</dd></dl><div class="tlk-act"><button type="button" class="p" data-tlmk="1">Buka Rekap Kegiatan Marketing</button><button type="button" data-tltutup="1">Tutup</button></div>`; return; }
             det.innerHTML = `<h3>${dhEsc(k.n)}</h3><span class="tlk-chip tls${k.s}">${TL_ST[k.s]}</span><dl><dt>Tanggal</dt><dd>${k.m === k.a ? tlTgl(k.m) : tlTgl(k.m) + ' – ' + tlTgl(k.a)} (${tlLama(k)} hari)</dd><dt>Tempat</dt><dd>${dhEsc(k.t || '–')}</dd><dt>Bidang</dt><dd>${dhEsc(k.b)}</dd><dt>PIC</dt><dd>${picT(k)}</dd><dt>Instruktur</dt><dd>${k.ins.length ? '<ul>' + k.ins.map(x => `<li>${dhEsc(x)}</li>`).join('') + '</ul>' : 'Belum diisi di Absensi Narasumber'}</dd></dl><div class="tlk-act"><button type="button" class="p" data-tlbuka="${dhEsc(k.id)}">Buka di Input Kegiatan</button><button type="button" data-tltutup="1">Tutup</button></div>`;
         }
         const tlKeApp = (msg) => { // buka sub menu Input Kegiatan lalu kirim perintah ke aplikasi Daftar Hadir (menunggu iframe siap)
@@ -10442,11 +10448,15 @@
             else if (m.rk3 === 'mk-buka' && m.id && mk && ev.source === mk.contentWindow) { if (!dhIsAdmin()) return; tlKeApp({ rk3: 'dh-buka', id: m.id }); }
             else if (m.rk3 === 'dh-mk-ok' && dh && ev.source === dh.contentWindow) { try { mk && mk.contentWindow && mk.contentWindow.postMessage(m, location.origin); } catch (e) {} if (!m.err) window.dhMuat && setTimeout(() => window.dhMuat(true), 3000); }
         });
-        window.tlBuka = function() { if (!dhIsAdmin()) return; tlRender(); window.dhBukaPanel(); window.dhMuatHasil && window.dhMuatHasil(); };
+        /* Jadwal dari matriks koordinator marketing: node kecil mk_timeline (ditulis aplikasi marketing akun koordinator, tanpa data pribadi), dipantau saat menu Timeline dibuka */
+        let tlMkOff = null;
+        const tlMkPantau = () => { if (tlMkOff || !db) return; try { tlMkOff = onValue(ref(db, dhBase() + '/mk_timeline'), (sn) => { tlMk = sn.val() || {}; tlRender(); }, () => { tlMkOff = null; }); } catch (e) { tlMkOff = null; } };
+        window.tlBuka = function() { if (!dhIsAdmin()) return; tlMkPantau(); tlRender(); window.dhBukaPanel(); window.dhMuatHasil && window.dhMuatHasil(); };
         document.getElementById('admin-panel-timeline')?.addEventListener('click', (e) => {
             const t = e.target.closest('button,tr[data-tlid]'); if (!t) return;
             if (t.dataset.tlv) { tlV = t.dataset.tlv; try { localStorage.setItem('rk3_tl_view', tlV); } catch (x) {} tlRender(); return; }
             if (t.dataset.tlbuka) { tlKeApp({ rk3: 'dh-buka', id: t.dataset.tlbuka }); return; }
+            if (t.dataset.tlmk) { document.querySelector('#mk-subnav [data-mkv=rekap]')?.click(); return; }
             if (t.dataset.tlid) { tlSel = t.dataset.tlid; tlRender(); document.getElementById('tl-det')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
             if (t.dataset.tltutup) { tlSel = ''; tlRender(); return; }
             if (t.dataset.tlm) { const b = tlBulan || kpiIso(Date.now()).slice(0, 7), d = new Date(+b.slice(0, 4), +b.slice(5) - 1 + (+t.dataset.tlm), 1); tlBulan = kpiIso(d).slice(0, 7); tlRender(); return; }

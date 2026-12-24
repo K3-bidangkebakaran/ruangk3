@@ -153,10 +153,11 @@ onAuthStateChanged(auth, u => {
 });
 function mulaiData() {
   const err = e => { S.err = M.ramahErr(e); render(); };
-  unsub.push(onValue(P('mk_jadwal'), s => { S.jadwal = s.val() || {}; render(); }, err));
+  unsub.push(onValue(P('mk_jadwal'), s => { S.jadwal = s.val() || {}; S.jadwalOk = true; timelineSemua(); render(); }, err));
+  if (koor()) unsub.push(onValue(P('mk_timeline'), s => { S.tlSrv = s.val() || {}; S.tlOk = true; timelineSemua(); }, () => { })); // ringkasan jadwal untuk Timeline Kegiatan panel admin
   unsub.push(onValue(P('mk_pengaturan/drive'), s => { S.drive = (s.val() || {}).url || ''; render(); }, () => { }));
   const q = koor() ? P('mk_link') : query(P('mk_link'), orderByChild('mk'), equalTo(S.me.uid));
-  unsub.push(onValue(q, s => { S.links = s.val() || {}; S.linksOk = true; ringkasSemua(); render(); }, err));
+  unsub.push(onValue(q, s => { S.links = s.val() || {}; S.linksOk = true; ringkasSemua(); timelineSemua(); render(); }, err));
 }
 function ikutiRingkas(jid) {
   if (rkJid === jid) return; if (rkUnsub) rkUnsub(); rkJid = jid; S.ringkas = {};
@@ -347,6 +348,20 @@ const tambal = (k, pid, isi) => { const l = S.links[k]; if (!l) return; l.pesert
 async function ringkasSimpan(k) { const l = S.links[k]; if (!l || !l.rid) return; try { const r = M.ringkas({ ...l, key: k }); await M.withTimeout(set(P(`mk_ringkas/${l.jid}/${l.rid}`), r)); RK_H[k] = rkSig(r); } catch (e) { } }
 /* ringkasan tanpa NIK (mk_ringkas/{jid}/{rid}) disegarkan oleh pemilik link (marketing) / koordinator setiap data link berubah, termasuk isian client */
 const RK_H = {}, rkSig = r => JSON.stringify([r.pt, r.mkNama, r.peserta]);
+/* mk_timeline/{jid}: ringkasan jadwal TANPA data pribadi (tanpa NIK/nama peserta) untuk menu Timeline Kegiatan di panel admin
+   (panel admin masuk Firebase anonim, tidak boleh membaca mk_jadwal/mk_link). Ditulis hanya oleh akun koordinator, disamakan tiap jadwal/link berubah. */
+let tlT = 0; function timelineSemua() {
+  if (!koor() || !S.jadwalOk || !S.linksOk || !S.tlOk) return; clearTimeout(tlT);
+  tlT = setTimeout(async () => {
+    const mau = {};
+    Object.entries(S.jadwal).forEach(([jid, j]) => { if (!j || !j.mulai) return; const ls = linksJ(jid), ps = ls.flatMap(l => M.pesertaList(l).map(p => ({ p, l })));
+      mau[jid] = { nama: j.nama || '', jenis: j.jenis || 'lain', mulai: j.mulai, selesai: j.selesai || j.mulai, tempat: j.tempat || '', zona: j.zona || 'WITA', client: ls.length, peserta: ps.length, lengkap: ps.filter(x => M.lengkap(x.p, x.l.jadwal || j)).length, run: (j.run && j.run.id) || '' }; Object.keys(mau[jid]).forEach(k => { if (mau[jid][k] === '') delete mau[jid][k]; }); });
+    const up = {}, baku = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]])), tanpaT = o => { const { t, ...x } = o || {}; return baku(x); }; // Firebase mengurutkan kunci: bandingkan dalam bentuk baku agar tidak menulis berulang
+    Object.entries(mau).forEach(([jid, o]) => { if (tanpaT(S.tlSrv[jid]) !== baku(o)) up['mk_timeline/' + jid] = { ...o, t: Date.now() }; });
+    Object.keys(S.tlSrv || {}).forEach(jid => { if (!mau[jid]) up['mk_timeline/' + jid] = null; });
+    if (Object.keys(up).length) { try { await M.withTimeout(update(P(''), up)); } catch (e) { console.warn('mk_timeline', e); } }
+  }, 800);
+}
 let rkT = 0; function ringkasSemua() { clearTimeout(rkT); rkT = setTimeout(async () => { for (const [k, l] of Object.entries(S.links)) { if (!l || !l.rid || !l.jid || (!koor() && l.mk !== S.me.uid)) continue; const r = M.ringkas({ ...l, key: k }), h = rkSig(r); if (RK_H[k] === h) continue; try { await M.withTimeout(set(P(`mk_ringkas/${l.jid}/${l.rid}`), r)); RK_H[k] = h; } catch (e) { } } }, 1500); }
 function edBaru(o = {}) { const sm = o.nama ? jadwalList().find(j => j.nama === o.nama) : null; S.ed = { id: '', jenis: sm ? (sm.jenis || 'lain') : '', kelasDamkar: sm ? sm.kelasDamkar || '' : '', prog: sm ? [...(sm.prog || [])] : [], nama: o.nama || '', mulai: o.mulai || '', selesai: o.selesai || '', tempat: '', zona: 'WITA', syarat: { ...M.SYARAT_AWAL }, tpl: {} }; go('jadwal'); }
 async function simpanJadwal() {

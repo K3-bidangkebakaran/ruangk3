@@ -41,6 +41,7 @@ Di panel admin, kegiatan yang **semua pesertanya lengkap** menampilkan tombol **
 | `mk_jadwal/{jid}` | `{nama, mulai, selesai, tempat, zona, syarat{ktp,foto,ijazah,sk,pakta}, tpl{pakta,surat:{id,name,url}}, t, by, dibuat}` |
 | `mk_link/{kode}` | `{jid, pt, alamat, mk (uid), mkNama, mkHp, jadwal (salinan), tutup (ms), rid, dibuat, dikirim, selesai, peserta/{pid}: {nik, nama, tempat, tgl, pt, alamat, ijazah: asli\|kopi, berkas/{jenis}: {id Drive, name, t}, t0, t, by}}` |
 | `mk_ringkas/{jid}/{rid}` | `{pt, mk, mkNama, n, peserta/{pid}: {nama, ok}}` TANPA NIK, untuk layar "Semua peserta" marketing lain |
+| `mk_timeline/{jid}` | ringkasan jadwal untuk menu Timeline Kegiatan panel admin `{nama, jenis, mulai, selesai, tempat, zona, client, peserta, lengkap, run, t}` (TANPA NIK/nama peserta; ditulis otomatis aplikasi marketing akun koordinator, dibaca panel admin anonim) |
 | `mk_pengaturan/drive` | `{url}` URL Web App Apps Script marketing (diisi koordinator di Pengaturan) |
 
 Kode link (10 karakter acak) = kunci akses data client. Daftar `mk_link` tidak bisa dibaca client; marketing hanya membaca link miliknya (query `mk`), koordinator semuanya.
@@ -59,6 +60,10 @@ Firebase Console → Realtime Database → Rules, di dalam node `artifacts/k3-ke
 "mk_jadwal": {
   ".read": "auth != null && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid).exists() && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/aktif').val() != false",
   ".write": "auth != null && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/peran').val() == 'koordinator' && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/aktif').val() != false"
+},
+"mk_timeline": {
+  ".read": "auth != null",
+  "$jid": { ".write": "auth != null && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/peran').val() == 'koordinator' && root.child('artifacts/k3-kebakaran-app-v5/public/data/mk_akun/' + auth.uid + '/aktif').val() != false" }
 },
 "mk_pengaturan": {
   ".read": "auth != null",
