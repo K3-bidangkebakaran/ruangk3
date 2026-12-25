@@ -19,6 +19,10 @@ Alur (sesuai prototipe desain Adrian, artifact "Aplikasi marketing pendaftaran p
 - Pustaka PDF di `marketing/vendor/` (pdf-lib 1.17.1, pdf.js 3.11.174), dimuat hanya saat dibutuhkan.
 - Apps Script **API_VER 4**: `upload` menerima `gabung` (membuang berkas ijazah & SPTJM lama, berkas yang masih dipakai jenis lain tidak dibuang), `lihat` boleh dipakai client (tanpa akun, sebelum link tutup) hanya untuk ijazah/SPTJM pesertanya sendiri (`pid`). Apps Script lama tetap berjalan: berkas disimpan terpisah seperti dulu. **Tempel ulang `apps-script/Code.gs` lalu Deploy versi baru.**
 
+## Submit seluruh peserta (client)
+
+Tombol client **"Submit seluruh peserta"** (dulu "Semua peserta sudah diisi") menulis `mk_link/{kode}/selesai` = waktu submit (boleh diulang; tidak memeriksa kelengkapan berkas). Aplikasi marketing: akun marketing pemilik link mendapat **pop up di beranda** (`popSub`) untuk setiap submit baru, ditandai sudah dilihat lewat `mk_link/{kode}/subLihat` = waktu submit yang dilihat; menu Client saya, Kelola client, dan Semua peserta menampilkan keterangan "✓ Data peserta tersubmit · <waktu>".
+
 ## Persyaratan peserta (tetap)
 
 Lima persyaratan **wajib** untuk semua jadwal (tidak bisa dimatikan): KTP, pas foto, ijazah (+ SPTJM bila fotokopi), surat keterangan aktif bekerja, pakta integritas. **Persyaratan tambahan** yang dicentang koordinator per jadwal: surat keterangan sehat dan CV (`syarat.sehat` / `syarat.cv`; jadwal lama tanpa isian = otomatis bila judul mengandung "Ahli"). Format dokumen tetap (Word) di `marketing/format/`: `Pakta-Integritas-LPMI.docx` dan `SPTJM-Ijazah-Fotokopi.docx` (`M.FORMAT_DOK`), tidak lagi diunggah per jadwal.
@@ -55,7 +59,7 @@ Di panel admin, kegiatan yang **semua pesertanya lengkap** menampilkan tombol **
 |---|---|
 | `mk_akun/{uid}` | `{nama, user, hp, peran: "marketing" \| "koordinator", aktif, dibuat}` (uid = Firebase Auth) |
 | `mk_jadwal/{jid}` | `{nama, mulai, selesai, tempat, zona, syarat{ktp,foto,ijazah,sk,pakta}, tpl{pakta,surat:{id,name,url}}, t, by, dibuat}` |
-| `mk_link/{kode}` | `{jid, pt, alamat, mk (uid), mkNama, mkHp, jadwal (salinan), tutup (ms), rid, dibuat, dikirim, selesai, peserta/{pid}: {nik, nama, tempat, tgl, pt, alamat, ijazah: asli\|kopi, berkas/{jenis}: {id Drive, name, t}, t0, t, by}}` |
+| `mk_link/{kode}` | `{jid, pt, alamat, mk (uid), mkNama, mkHp, jadwal (salinan), tutup (ms), rid, dibuat, dikirim, selesai (waktu Submit seluruh peserta), subLihat, peserta/{pid}: {nik, nama, tempat, tgl, pt, alamat, ijazah: asli\|kopi, berkas/{jenis}: {id Drive, name, t}, t0, t, by}}` |
 | `mk_ringkas/{jid}/{rid}` | `{pt, mk, mkNama, n, peserta/{pid}: {nama, ok}}` TANPA NIK, untuk layar "Semua peserta" marketing lain |
 | `mk_timeline/{jid}` | ringkasan jadwal untuk menu Timeline Kegiatan panel admin `{nama, jenis, mulai, selesai, tempat, zona, client, peserta, lengkap, run, t}` (TANPA NIK/nama peserta; ditulis otomatis aplikasi marketing akun koordinator, dibaca panel admin anonim) |
 | `mk_pengaturan/drive` | `{url}` URL Web App Apps Script marketing (diisi koordinator di Pengaturan) |
