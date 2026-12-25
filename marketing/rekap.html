@@ -167,11 +167,11 @@ window.addEventListener('message', async e => {
   try { await M.withTimeout(update(P(`mk_jadwal/${m.jid}/run`), { id: m.id, t: Date.now(), by: (S.me && S.me.uid) || '' })); toastMsg('Kegiatan masuk ke Input Kegiatan Daftar Hadir. Lengkapi PIC dan narasumber di sana.'); }
   catch (er) { S.err = 'Kegiatan sudah dibuat di Daftar Hadir, tetapi penanda Running gagal disimpan: ' + M.ramahErr(er); render(); }
 });
-/* Notifikasi tahap kegiatan (2026-12-25): ada client yang semua pesertanya lengkap -> "Ajukan permohonan TemanK3" (oranye);
+/* Notifikasi tahap kegiatan (2026-12-25): minimal 1 peserta lengkap -> "Ajukan permohonan TemanK3" (oranye);
    sesudah koordinator menekan Running (mk_jadwal/{jid}/run) -> "Upload Seluruh Data Peserta" (biru). */
 function notifKeg(j, ls) {
   if (j.run && j.run.id) return '<span class="ntf up">Upload Seluruh Data Peserta</span>';
-  const siap = ls.some(l => { const ps = M.pesertaList(l); return ps.length && ps.every(p => M.lengkap(p, l.jadwal || j)); });
+  const siap = ls.some(l => M.pesertaList(l).some(p => M.lengkap(p, l.jadwal || j))); // minimal 1 peserta (dari client mana pun) sudah lengkap
   return siap ? '<span class="ntf tk">Ajukan permohonan TemanK3</span>' : '';
 }
 function vKeg() {
