@@ -20,12 +20,17 @@
  */
 
 const ROOT_NAME = 'Daftar Hadir & Dokumentasi - LPMI';
-const API_VER = 15; // dibaca aplikasi lewat aksi 'ping' untuk memastikan Code.gs sudah versi terbaru
+const API_VER = 16; // dibaca aplikasi lewat aksi 'ping' untuk memastikan Code.gs sudah versi terbaru
 const PARENT_NAME = 'Ruangk3.com'; // folder induk di Google Drive (dicari lewat nama, ID tidak disimpan di repo)
 const SHEET_NAME = 'Database Induk - Daftar Hadir LPMI';
 const MAX_DAYS = 7;
 const KEG_HEAD = ['ID Kegiatan', 'Nama Kegiatan', 'Tanggal Mulai', 'Tanggal Selesai', 'Jumlah Hari', 'Daftar Tanggal', 'Tempat', 'Narasumber',
-  'Jumlah Peserta', 'Foto Terisi', 'TTD Peserta Terisi', 'TTD Penyelenggara', 'Folder Drive', 'Diperbarui', 'Folder ID'];
+  'Jumlah Peserta', 'Foto Terisi', 'TTD Peserta Terisi', 'TTD Penyelenggara', 'Folder Drive', 'Diperbarui', 'Folder ID', 'PJK3'];
+/* PJK3 pemilik kegiatan (acara.pjk3): '' / 'lpmi' = PJK3 LPMI (LPMI01), 'jabar' = PJK3 LPMI JAWA BARAT (LPMI02, folder kegiatannya di subfolder JABAR_NAME). */
+const JABAR_NAME = 'PJK3 LPMI JAWA BARAT';
+const PJK3_NAMA = { lpmi: 'PJK3 LPMI', jabar: 'PJK3 LPMI JAWA BARAT' };
+const pjk3Of_ = function (ev) { return (ev && ev.acara && ev.acara.pjk3 === 'jabar') ? 'jabar' : 'lpmi'; };
+const KOL_FID = 15; // kolom "Folder ID" (1-based); kolom PJK3 ditambahkan sesudahnya
 const PES_HEAD = ['ID Kegiatan', 'Nama Kegiatan', 'Tanggal Mulai', 'No', 'Nama Peserta', 'Perusahaan', 'Foto Dokumentasi']
   .concat(Array.from({ length: MAX_DAYS }, function (_, i) { return 'TTD Hari ' + (i + 1); }))
   .concat(['Diperbarui', 'ID Peserta']);
@@ -189,8 +194,13 @@ function out_(obj) {
  * ke SATU Google Spreadsheet "Database Peserta - Daftar Hadir LPMI" (di folder Daftar Hadir) dengan sheet Lulus, Cancel, Remedial.
  * Isi sheet diganti penuh tiap kali tombol ditekan; berkasnya tetap sama (link tidak berubah). ID di Script Property DB_PESERTA_ID.
  */
+/* Database Peserta format 2 (req.format = 2, 2026-12-25): satu sheet per PJK3 ("PJK3 LPMI", "PJK3 LPMI JAWA BARAT"), warna baris per status
+   (req.sheets[nm].warna[i], dianggap warna bawaan sehingga tidak tercatat sebagai tandaan pengguna). Hanya sheet yang dikirim yang ditulis ulang
+   (akun LPMI02 hanya mengirim sheetnya sendiri). Sheet lama Lulus/Cancel/Remedial: tandaannya dipindah ke sheet baru lalu sheet lama dihapus. */
+const DB_LAMA = ['Lulus', 'Cancel', 'Remedial'], DB_WARNA_BAWAAN = ['#d9f2e1', '#fff2a8', '#f9c6c1'];
 function saveDatabase_(req) {
-  const data = req.sheets || {}, NAMA = ['Lulus', 'Cancel', 'Remedial'], WARNA = { Lulus: '#1b8a4c', Cancel: '#c62828', Remedial: '#b8860b' };
+  const f2 = +req.format === 2;
+  const data = req.sheets || {}, NAMA = f2 ? Object.keys(data) : ['Lulus', 'Cancel', 'Remedial'], WARNA = { Lulus: '#1b8a4c', Cancel: '#c62828', Remedial: '#b8860b', 'PJK3 LPMI': '#1f4e8c', 'PJK3 LPMI JAWA BARAT': '#0f766e' };
   const props = PropertiesService.getScriptProperties();
   let ss = null;
   const id = props.getProperty('DB_PESERTA_ID');
@@ -209,6 +219,7 @@ function saveDatabase_(req) {
       sh = (i === 0 && ss.getSheets().length === 1 && s0.getLastRow() === 0 && NAMA.indexOf(s0.getName()) < 0) ? s0.setName(nm) : ss.insertSheet(nm);
     }
     tandaAmbil_(sh, nm, TD); // warna yang ditandai pengguna dicatat dulu sebelum isi sheet ditulis ulang
+    if (f2) DB_LAMA.forEach(function (lm) { const so = ss.getSheetByName(lm); if (so) tandaAmbil_(so, lm, TD); });
     const keys = d.keys || [], pakaiKunci = keys.length === (d.rows || []).length && keys.length > 0;
     const head = pakaiKunci ? d.head.concat(TANDA_KUNCI) : d.head, w = head.length;
     const rows = [head].concat((d.rows || []).map(function (r, ri) { const x = []; for (let c = 0; c < d.head.length; c++) x.push(r[c] == null ? '' : String(r[c])); if (pakaiKunci) x.push(String(keys[ri] || '')); return x; }));
@@ -219,7 +230,8 @@ function saveDatabase_(req) {
     const rg = sh.getRange(1, 1, rows.length, w);
     rg.setNumberFormat('@'); // teks apa adanya: tanggal & nilai tidak diubah Google Sheets
     rg.setValues(rows);
-    if (rows.length > 1) tandaPasang_(sh, nm, rows, TD);
+    if (f2 && rows.length > 1) { const wr = d.warna || [], bgs = []; for (let i = 1; i < rows.length; i++) { const c = String(wr[i - 1] || '#ffffff'); bgs.push(head.map(function () { return c; })); } sh.getRange(2, 1, rows.length - 1, w).setBackgrounds(bgs).setFontColors(bgs.map(function (b) { return b.map(function () { return '#000000'; }); })); }
+    if (rows.length > 1) tandaPasang_(sh, nm, rows, TD, f2 ? DB_LAMA : null, d.warna);
     sh.getRange(1, 1, 1, w).setFontWeight('bold').setBackground(WARNA[nm]).setFontColor('#ffffff');
     if (pakaiKunci) { try { sh.showColumns(1, w); } catch (e) { } sh.hideColumns(w); }
     sh.setFrozenRows(1);
@@ -227,9 +239,13 @@ function saveDatabase_(req) {
     (d.lebar || []).forEach(function (px, c) { if (c < w && px) sh.setColumnWidth(c + 1, px); });
     n[nm] = rows.length - 1;
   });
-  NAMA.forEach(function (nm, i) { const sh = ss.getSheetByName(nm); if (sh) { ss.setActiveSheet(sh); ss.moveActiveSheet(i + 1); } });
+  if (f2) {
+    const urut = ['PJK3 LPMI', 'PJK3 LPMI JAWA BARAT'];
+    urut.forEach(function (nm, i) { const sh = ss.getSheetByName(nm); if (sh) { ss.setActiveSheet(sh); ss.moveActiveSheet(Math.min(i + 1, ss.getSheets().length)); } });
+    if (NAMA.indexOf('PJK3 LPMI') >= 0) DB_LAMA.forEach(function (lm) { const so = ss.getSheetByName(lm); if (so && ss.getSheets().length > 1) ss.deleteSheet(so); }); // isi sudah ada di sheet baru (tandaan dipindah)
+  } else NAMA.forEach(function (nm, i) { const sh = ss.getSheetByName(nm); if (sh) { ss.setActiveSheet(sh); ss.moveActiveSheet(i + 1); } });
   tandaSimpan_(ss, TD);
-  const s1 = ss.getSheetByName('Lulus'); if (s1) ss.setActiveSheet(s1);
+  const s1 = ss.getSheetByName(f2 ? NAMA[0] : 'Lulus'); if (s1) ss.setActiveSheet(s1);
   return { ok: true, url: ss.getUrl(), n: n };
 }
 
@@ -258,20 +274,22 @@ function tandaAmbil_(sh, nm, TD) {
     hd.forEach(function (h, c) {
       if (c === kc || !h) return;
       const b = String(bg[i][c] || '').toLowerCase(), f = String(fc[i][c] || '').toLowerCase();
-      const bb = b && b !== '#ffffff' ? b : '', ff = f && f !== '#000000' ? f : '';
+      const bb = b && b !== '#ffffff' && DB_WARNA_BAWAAN.indexOf(b) < 0 ? b : '', ff = f && f !== '#000000' ? f : '';
       if (bb || ff) o[h] = { b: bb, f: ff };
     });
     [k, alt].forEach(function (kk) { if (kk) TD[nm + '\u0001' + kk] = o; }); // baris yang ada di sheet: tandanya diganti keadaan sekarang (warna yang dihapus ikut hilang)
   });
 }
-function tandaPasang_(sh, nm, rows, TD) {
+function tandaPasang_(sh, nm, rows, TD, lama, warna) { // lama: nama sheet lama yang tandaannya juga dicari (pindah ke format 2); warna: latar bawaan per baris
   const hd = rows[0], kc = hd.indexOf(TANDA_KUNCI), iN = hd.indexOf('Nama Peserta'), iK = hd.indexOf('Nama Kegiatan Pelatihan'), iM = hd.indexOf('Tanggal Mulai');
   const w = hd.length, bg = [], fc = []; let ada = false;
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i], k = kc >= 0 ? r[kc] : '', alt = iN >= 0 && iK >= 0 ? tandaAlt_(r[iN], r[iK], iM >= 0 ? r[iM] : '') : '';
-    const t = (k && TD[nm + '\u0001' + k]) || (alt && TD[nm + '\u0001' + alt]) || null;
+    let t = (k && TD[nm + '\u0001' + k]) || (alt && TD[nm + '\u0001' + alt]) || null;
+    if (!t && lama) lama.some(function (lm) { t = (k && TD[lm + '\u0001' + k]) || (alt && TD[lm + '\u0001' + alt]) || null; return !!t; });
+    const dasar = (warna && warna[i - 1]) || '#ffffff';
     const b = [], f = [];
-    for (let c = 0; c < w; c++) { const x = t && t[hd[c]]; b.push(x && x.b ? x.b : '#ffffff'); f.push(x && x.f ? x.f : '#000000'); if (x) ada = true; }
+    for (let c = 0; c < w; c++) { const x = t && t[hd[c]]; b.push(x && x.b ? x.b : dasar); f.push(x && x.f ? x.f : '#000000'); if (x) ada = true; }
     bg.push(b); fc.push(f);
     if (t && k && alt) { TD[nm + '\u0001' + k] = t; TD[nm + '\u0001' + alt] = t; } // tanda lama (kunci cadangan) ikut tersimpan di kunci tetap
   }
@@ -361,6 +379,17 @@ function getRoot_() {
   return f;
 }
 
+/** Folder induk kegiatan per PJK3: PJK3 LPMI = folder utama Daftar Hadir; PJK3 LPMI JAWA BARAT = subfolder JABAR_NAME di dalamnya (Script Property JABAR_ID). */
+function rootPjk3_(pjk3) {
+  const root = getRoot_();
+  if (pjk3 !== 'jabar') return root;
+  const props = PropertiesService.getScriptProperties(), id = props.getProperty('JABAR_ID');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) { } }
+  const it = root.getFoldersByName(JABAR_NAME), f = it.hasNext() ? it.next() : root.createFolder(JABAR_NAME);
+  props.setProperty('JABAR_ID', f.getId());
+  return f;
+}
+
 function getSheet_() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty('SHEET_ID');
@@ -391,6 +420,7 @@ function migrateSheet_(ss) {
     k.insertColumnAfter(head.indexOf('Jumlah Hari') + 1);
     k.getRange(1, head.indexOf('Jumlah Hari') + 2).setValue('Daftar Tanggal');
   }
+  if (head.indexOf('PJK3') < 0 && k.getRange(1, KOL_FID).getValue() === 'Folder ID') k.getRange(1, KOL_FID + 1).setValue('PJK3').setFontWeight('bold').setBackground('#f58220').setFontColor('#ffffff');
 }
 
 function folderName_(ev) {
@@ -416,7 +446,7 @@ function findEventFolder_(id) {
   const sh = getSheet_().getSheetByName('Kegiatan');
   const row = findEventRow_(sh, id);
   if (row < 0) return null;
-  const fid = sh.getRange(row, KEG_HEAD.length).getValue();
+  const fid = sh.getRange(row, KOL_FID).getValue();
   if (!fid) return null;
   try { const f = DriveApp.getFolderById(fid); return f.isTrashed() ? null : f; } catch (e) { return null; }
 }
@@ -426,15 +456,16 @@ function eventFolder_(id, ev) {
   let f = findEventFolder_(id);
   if (f) {
     if (ev && ev.acara && ev.acara.kegiatan) { const nm = folderName_(ev); if (f.getName() !== nm) f.setName(nm); }
+    if (pjk3Of_(ev) === 'jabar') { try { const jb = rootPjk3_('jabar'), ps = f.getParents(); if (!ps.hasNext() || ps.next().getId() !== jb.getId()) f.moveTo(jb); } catch (e) { } }
     return f;
   }
-  f = getRoot_().createFolder(folderName_(ev));
+  f = rootPjk3_(pjk3Of_(ev)).createFolder(folderName_(ev));
   const sh = getSheet_().getSheetByName('Kegiatan');
   const row = findEventRow_(sh, id);
-  if (row > 0) sh.getRange(row, KEG_HEAD.length).setValue(f.getId());
+  if (row > 0) sh.getRange(row, KOL_FID).setValue(f.getId());
   else {
     const r = KEG_HEAD.map(function () { return ''; });
-    r[0] = id; r[1] = (ev && ev.acara && ev.acara.kegiatan) || ''; r[KI('Folder Drive')] = f.getUrl(); r[KI('Folder ID')] = f.getId();
+    r[0] = id; r[1] = (ev && ev.acara && ev.acara.kegiatan) || ''; r[KI('Folder Drive')] = f.getUrl(); r[KI('Folder ID')] = f.getId(); r[KI('PJK3')] = PJK3_NAMA[pjk3Of_(ev)];
     sh.appendRow(r);
   }
   return f;
@@ -714,7 +745,7 @@ function tulisSheet_(ev, folder, map) {
   const ks = ss.getSheetByName('Kegiatan');
   const vals = [ev.id, a.kegiatan || '', days[0] || '', days[days.length - 1] || '', days.length, days.join(', '), a.tempat || '', a.narasumber || '',
     pes.length, fotoN + '/' + pes.length, ttdN + '/' + (pes.length * days.length), map['ttd-org'] ? 'Sudah' : 'Belum',
-    folder.getUrl(), now, folder.getId()];
+    folder.getUrl(), now, folder.getId(), PJK3_NAMA[pjk3Of_(ev)]];
   const row = findEventRow_(ks, ev.id);
   const rw = row < 0 ? ks.getLastRow() + 1 : row; // kolom "x/y" ditulis sebagai TEKS (jika tidak, Sheets mengubah mis. 11/11 jadi tanggal)
   ks.getRange(rw, KI('Foto Terisi') + 1, 1, 2).setNumberFormat('@');
@@ -753,7 +784,7 @@ function listEvents_() {
         id: String(r[0]), kegiatan: r[1], tanggal: fmtDate_(r[2]), tanggal2: fmtDate_(r[3]), jumlahHari: r[4],
         hari: String(r[KI('Daftar Tanggal')] || '').split(/\s*,\s*/).filter(String),
         tempat: r[KI('Tempat')], n: r[KI('Jumlah Peserta')], foto: frac_(r[KI('Foto Terisi')]), ttdPeserta: frac_(r[KI('TTD Peserta Terisi')]),
-        ttdOrg: r[KI('TTD Penyelenggara')], folderUrl: r[KI('Folder Drive')],
+        ttdOrg: r[KI('TTD Penyelenggara')], folderUrl: r[KI('Folder Drive')], pjk3: String(r[KI('PJK3')] || '') === PJK3_NAMA.jabar ? 'jabar' : 'lpmi',
         updated: upd instanceof Date ? upd.getTime() : upd
       };
     })
@@ -774,11 +805,14 @@ function deleteEvent_(req) {
   const f1 = findEventFolder_(id);
   if (f1) ditemukan.push(f1);
   else { // baris sheet hilang / ID folder kosong: cari folder yatim lewat data.json di dalam folder induk
-    const it = getRoot_().getFolders(); let n = 0;
-    while (it.hasNext() && n++ < 300) {
-      const f = it.next();
-      try { const t = readText_(f, 'data.json'); if (t && String(JSON.parse(t).id) === id) ditemukan.push(f); } catch (e) { }
-    }
+    const root = getRoot_(), induk = [root], jb = root.getFoldersByName(JABAR_NAME); if (jb.hasNext()) induk.push(jb.next()); let n = 0;
+    induk.forEach(function (ind) {
+      const it = ind.getFolders();
+      while (it.hasNext() && n++ < 300) {
+        const f = it.next(); if (f.getName() === JABAR_NAME) continue;
+        try { const t = readText_(f, 'data.json'); if (t && String(JSON.parse(t).id) === id) ditemukan.push(f); } catch (e) { }
+      }
+    });
   }
   let permanen = 0, sampah = 0;
   ditemukan.forEach(function (f) { if (hapusFolder_(f)) permanen++; else sampah++; });
@@ -1131,6 +1165,7 @@ function kegDariNode_(kid, k) {
   const a = { kegiatan: k.kegiatan || k.nama || '', jenis: k.jenis || '', hari: hari, tanggal: hari[0] || '', tanggal2: hari[hari.length - 1] || '', tempat: k.tempat || '', kota: k.kota || '',
     zona: k.zona || 'WITA', jamMulai: k.jamMulai || '', jamSelesai: k.jamSelesai || '', papa: !!k.papa, damkar: !!k.damkar, kelas: kls, alat: [], kelasDamkar: '',
     tglTtd: k.tglTtd || hari[hari.length - 1] || '', jabatanTtd: k.jabTtd || 'PIC', namaTtd: k.namaTtd || '', barisKosong: +k.bk || 0, ttd: '', narasumber: '' };
+  if (k.pjk3 === 'jabar') { a.pjk3 = 'jabar'; a.penyelenggara = PJK3_NAMA.jabar; } // kegiatan PJK3 LPMI Jawa Barat (LPMI02): folder di subfolder JABAR_NAME
   if (+k.fmt >= 2) a.fmt = 2; // kegiatan format laporan baru (dibuat setelah 2026-12-22); kegiatan lama tanpa penanda tetap format lama
   if (a.jenis === 'angkat') a.alat = kls.map(function (l, i) { const m = /^(.*?)(?:\s+Kelas\s+(\d))?$/.exec(l); return { id: 'apk' + i, k: m[1], kls: m[2] || '' }; });
   if (a.jenis === 'damkar') { const m = /KELAS\s+([A-D])\)/i.exec(a.kegiatan); a.kelasDamkar = m ? m[1].toUpperCase() : ''; }

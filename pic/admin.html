@@ -93,6 +93,11 @@ const auth = getAuth(app), db = getDatabase(app);
 const P = path => ref(db, `${ROOT}/${path}`);
 let PIC = {}, KEG = {}, HAS = {}, loaded = { pic: false, keg: false, has: false }, fbErr = '';
 const ST = { msg: '' };
+/* PJK3 akun panel admin (window.parent.__rk3Pjk3): 'jabar' = LPMI02 -> hanya akun PIC PJK3 LPMI Jawa Barat, akun baru otomatis 'jabar';
+   Admin Utama / LPMI01 melihat semua akun dan bisa memilih PJK3 tiap akun. dh_pic/{uid}.pjk3: 'jabar' atau kosong (= PJK3 LPMI). */
+const PJ = (() => { try { return window.parent !== window ? (window.parent.__rk3Pjk3 || '') : ''; } catch (e) { return ''; } })();
+const pjOf = p => p && p.pjk3 === 'jabar' ? 'jabar' : 'lpmi', PJ_NAMA = { lpmi: 'PJK3 LPMI', jabar: 'PJK3 LPMI Jawa Barat' };
+const kegPj = pj => Object.values(KEG).filter(k => k && ((k.pjk3 === 'jabar') === (pj === 'jabar'))).length;
 
 (async () => {
   try { await Promise.race([signInAnonymously(auth), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 15000))]); } catch (e) {}
@@ -120,12 +125,13 @@ function render(fresh) {
 }
 
 function viewPic() {
-  const list = Object.entries(PIC).map(([u, p]) => ({ uid: u, ...p })).sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
+  const list = Object.entries(PIC).map(([u, p]) => ({ uid: u, ...p })).filter(p => PJ !== 'jabar' || pjOf(p) === 'jabar').sort((a, b) => String(a.nama).localeCompare(String(b.nama)));
+  const pjSel = p => PJ === 'jabar' ? '' : `<td><select class="pjsel" data-pj="${p.uid}" aria-label="PJK3 akun ${esc(p.nama)}">${Object.entries(PJ_NAMA).map(([v, n]) => `<option value="${v}"${pjOf(p) === v ? ' selected' : ''}>${n}</option>`).join('')}</select></td>`;
   const n = u => Object.values(HAS).filter(k => k && k[u]).length;
-  const rows = list.map(p => `<tr><td><b>${esc(p.nama)}</b></td><td>${esc(p.user || '')}</td><td>${esc(p.hp || '–')}</td><td class="num">${n(p.uid)}</td><td>${p.aktif === false ? '<span class="pill bad">Nonaktif</span>' : '<span class="pill ok">Aktif</span>'}</td><td>${esc(waktuFmt(p.dibuat))}</td>
+  const rows = list.map(p => `<tr><td><b>${esc(p.nama)}</b></td>${pjSel(p)}<td>${esc(p.user || '')}</td><td>${esc(p.hp || '–')}</td><td class="num">${n(p.uid)}</td><td>${p.aktif === false ? '<span class="pill bad">Nonaktif</span>' : '<span class="pill ok">Aktif</span>'}</td><td>${esc(waktuFmt(p.dibuat))}</td>
     <td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-a="picReset" data-u="${p.uid}">Reset kata sandi</button><button class="btn sm ${p.aktif === false ? '' : 'bad'}" data-a="picToggle" data-u="${p.uid}">${p.aktif === false ? 'Aktifkan' : 'Nonaktifkan'}</button></div></td></tr>`).join('');
   return `<div class="stack">
-    <div class="note">Akun PIC hanya untuk masuk ke aplikasi <b>Portal PIC</b>. Semua PIC melihat <b>semua kegiatan</b> yang Anda input di tab <b>Input Kegiatan</b> (${Object.keys(KEG).length} kegiatan terkirim ke aplikasi PIC); tidak ada yang perlu diinput ulang di sini.</div>
+    <div class="note">Akun PIC hanya untuk masuk ke aplikasi <b>Portal PIC</b>. ${PJ === 'jabar' ? `PIC <b>PJK3 LPMI Jawa Barat</b> melihat semua kegiatan PJK3 LPMI Jawa Barat yang Anda input di tab <b>Input Kegiatan</b> (${kegPj('jabar')} kegiatan terkirim ke aplikasi PIC)` : `PIC melihat semua kegiatan <b>PJK3-nya</b> yang diinput di tab <b>Input Kegiatan</b>: PIC PJK3 LPMI ${kegPj('lpmi')} kegiatan, PIC PJK3 LPMI Jawa Barat ${kegPj('jabar')} kegiatan`}; tidak ada yang perlu diinput ulang di sini.</div>
     ${ST.msg ? `<div class="note ok">${esc(ST.msg)}</div>` : ''}
     <form class="card stack" id="fPic"><h3>Tambah akun PIC</h3>
       <div class="grid">
@@ -133,11 +139,12 @@ function viewPic() {
         <div class="field"><label for="pUser">Email atau username</label><input id="pUser" required autocapitalize="none" spellcheck="false" placeholder="rina@gmail.com atau rina"><span class="h">Dipakai untuk masuk di aplikasi. Email asli memungkinkan reset kata sandi lewat email; tanpa @ akan menjadi <code>username@${DOMAIN}</code>.</span></div>
         <div class="field"><label for="pPw">Kata sandi awal</label><input id="pPw" type="password" required minlength="6" autocomplete="new-password"><span class="h">Minimal 6 karakter. PIC bisa menggantinya sendiri di aplikasi.</span></div>
         <div class="field"><label for="pHp">No. HP (opsional)</label><input id="pHp" inputmode="tel"></div>
+        ${PJ === 'jabar' ? '' : `<div class="field"><label for="pPj">PJK3</label><select id="pPj">${Object.entries(PJ_NAMA).map(([v, n]) => `<option value="${v}"${(PJ || 'lpmi') === v ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="h">PIC hanya melihat kegiatan PJK3 ini di aplikasi.</span></div>`}
       </div>
       <div id="pErr" class="note bad hide"></div>
       <div class="row"><button class="btn pri" type="submit" id="pBtn">Buat akun PIC</button></div></form>
     <div class="card stack"><div class="row between"><h3>Akun PIC</h3><small>${list.length} akun</small></div>
-      ${list.length ? `<div class="tw"><table class="t" style="min-width:680px"><thead><tr><th>Nama</th><th>Masuk dengan</th><th>HP</th><th class="num">Kegiatan dikerjakan</th><th>Status</th><th>Dibuat</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Belum ada akun PIC. Isi formulir di atas untuk membuat akun pertama.</div>'}
+      ${list.length ? `<div class="tw"><table class="t" style="min-width:680px"><thead><tr><th>Nama</th>${PJ === 'jabar' ? '' : '<th>PJK3</th>'}<th>Masuk dengan</th><th>HP</th><th class="num">Kegiatan dikerjakan</th><th>Status</th><th>Dibuat</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Belum ada akun PIC. Isi formulir di atas untuk membuat akun pertama.</div>'}
       <small>Akun yang dinonaktifkan tidak bisa mengirim data dan otomatis keluar dari aplikasi begitu HP mendapat sinyal.</small></div></div>`;
 }
 
@@ -151,6 +158,10 @@ document.addEventListener('click', async e => {
     try { const a2 = getAuth(initializeApp(cfg, 'pic-pembuat-' + uid())); await sendPasswordResetEmail(a2, p.user); setMsg(`Tautan reset kata sandi dikirim ke ${p.user}.`); } catch (er) { setMsg('Gagal mengirim email reset: ' + (er.code || er.message)); }
   }
 });
+document.addEventListener('change', async e => {
+  const t = e.target; if (!t.dataset || !t.dataset.pj || PJ === 'jabar') return;
+  try { await set(P(`dh_pic/${t.dataset.pj}/pjk3`), t.value === 'jabar' ? 'jabar' : null); setMsg(`PJK3 akun ${(PIC[t.dataset.pj] || {}).nama || ''} diubah ke ${PJ_NAMA[t.value === 'jabar' ? 'jabar' : 'lpmi']}.`); } catch (er) { setMsg('Gagal mengubah PJK3: ' + er.message); }
+});
 document.addEventListener('submit', async e => {
   e.preventDefault();
   if (false) {}
@@ -163,7 +174,8 @@ document.addEventListener('submit', async e => {
     try {
       const a2 = getAuth(initializeApp(cfg, 'pic-pembuat-' + uid()));
       const cred = await createUserWithEmailAndPassword(a2, email, pw);
-      await set(P(`dh_pic/${cred.user.uid}`), { nama, user: email, hp, aktif: true, dibuat: Date.now() });
+      const pj = PJ === 'jabar' ? 'jabar' : (($('#pPj') && $('#pPj').value) || 'lpmi');
+      await set(P(`dh_pic/${cred.user.uid}`), { nama, user: email, hp, aktif: true, dibuat: Date.now(), ...(pj === 'jabar' ? { pjk3: 'jabar' } : {}) });
       await signOut(a2).catch(() => {});
       setMsg(`Akun PIC ${nama} dibuat. Beri tahu PIC: masuk dengan "${raw}" dan kata sandi awalnya.`);
     } catch (er) {

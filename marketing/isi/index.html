@@ -9,7 +9,7 @@
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../mk.css?v=4">
+<link rel="stylesheet" href="../mk.css?v=5">
 <style>
 /* Link client (tanpa login): ruangk3.com/marketing/isi/?k=<kode>. Data hanya bisa dibaca dengan kode di link. */
 .intro{padding:28px 20px 24px;display:flex;flex-direction:column;gap:22px;background:#fff}
@@ -127,7 +127,7 @@ function view() {
 /* ---------- simpan ---------- */
 async function simpanP(p) {
   const now = Date.now(), lama = (L.peserta || {})[ST.pid] || {};
-  const obj = { nik: p.nik || '', nama: p.nama || '', tempat: p.tempat || '', tgl: p.tgl || '', pt: L.pt, alamat: p.alamat || '', alat: p.alat || '', kls: p.kls || '', kelas: M.kelasPeserta(p, J()), ijazah: p.ijazah === 'kopi' ? 'kopi' : 'asli', berkas: lama.berkas || p.berkas || {}, t0: lama.t0 || now, t: now, by: lama.by || 'client' };
+  const obj = { nik: p.nik || '', nama: p.nama || '', tempat: p.tempat || '', tgl: p.tgl || '', hp: p.hp || '', pt: L.pt, alamat: p.alamat || '', alat: p.alat || '', kls: p.kls || '', kelas: M.kelasPeserta(p, J()), ijazah: p.ijazah === 'kopi' ? 'kopi' : 'asli', berkas: lama.berkas || p.berkas || {}, t0: lama.t0 || now, t: now, by: lama.by || 'client' };
   await M.withTimeout(set(P(`mk_link/${KEY}/peserta/${ST.pid}`), obj));
   L.peserta = { ...(L.peserta || {}), [ST.pid]: obj }; // ringkasan dihitung dari data terbaru (tidak menunggu pendengar)
   await ringkasSimpan();

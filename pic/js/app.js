@@ -323,7 +323,10 @@ const nrOf = (h, k, d, raw) => { const o = { kid: '', nama: '', nip: '', inst: '
 const kelasArr = k => Array.isArray(k && k.kelas) ? k.kelas : Object.values((k && k.kelas) || {});
 const urutKelas = (k, list) => { if (!k || !k.papa) return list; const ks = kelasArr(k), ki = p => { const i = ks.indexOf(p.kelas); return i < 0 ? 999 : i; }; return list.slice().sort((a, b) => ki(a) - ki(b)); };
 const instKel = p => esc(p.instansi || '') + (p.kelas ? (p.instansi ? ' · ' : '') + '<b class="kls">' + esc(p.kelas) + '</b>' : '');
-const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v108';
+const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v109';
+/* PJK3 akun PIC (dh_pic/{uid}.pjk3, 2026-12-25): 'jabar' = PJK3 LPMI Jawa Barat (hanya kegiatan LPMI02), selain itu PJK3 LPMI (kegiatan LPMI01).
+   Kegiatan PJK3 lain hanya DISEMBUNYIKAN dari daftar (tidak dihapus dari HP, isian yang belum terkirim tetap dikirim). */
+const pjkMilik = k => !k ? false : ((ME && ME.pjk3 === 'jabar') ? k.pjk3 === 'jabar' : k.pjk3 !== 'jabar');
 /* Bidang PAPA (pesawat angkat): semua isian peserta + narasumber dipisah PER ALAT. Dokumentasi Harian, TTD PIC & penandatangan nilai tetap satu untuk semua alat.
    Kunci narasumber per alat = '<kunciAlat>~<hari>' (kunciAlat = kelasKey(label), rumus sama dengan web Daftar Hadir & Apps Script). */
 const kelasKey = l => 'k' + fnv(String(l)).split(':')[0];
@@ -940,6 +943,7 @@ async function pull(force) {
     if (!prof) { await doLogout(true, 'Akun PIC ini sudah dihapus oleh admin utama.'); return; }
     if (prof.aktif === false) { await doLogout(true, 'Akun ini dinonaktifkan oleh admin utama.'); return; }
     if (prof.nama && prof.nama !== ME.nama) { ME.nama = prof.nama; iPut('me', ME); }
+    if ((prof.pjk3 === 'jabar' ? 'jabar' : '') !== (ME.pjk3 || '')) { ME.pjk3 = prof.pjk3 === 'jabar' ? 'jabar' : ''; iPut('me', ME); renderSoft(); } // PJK3 akun diubah admin
     if (!srv || !await applyKegs(srv)) { if (pullErr) { pullErr = ''; renderSoft(); } }
   } catch (e) { pullErr = friendlyErr(e); }
 }
@@ -953,12 +957,12 @@ function ingKata() { // kata-kata nama PIC untuk akun yang sedang masuk
 }
 function ingMilik(k) { const t = ingTok(k && k.namaTtd); if (!t.length) return false; const w = ingKata(); return t.some(x => w.has(x)); }
 function ingDaftar() {
-  return Object.keys(KEGS).filter(kid => { const k = KEGS[kid]; return k && !selesaiEff(kid) && ingMilik(k) && statusKeg(kid)[0] === 'Belum lengkap'; })
+  return Object.keys(KEGS).filter(kid => { const k = KEGS[kid]; return k && pjkMilik(k) && !selesaiEff(kid) && ingMilik(k) && statusKeg(kid)[0] === 'Belum lengkap'; })
     .sort((a, b) => String((KEGS[b].tgl || [])[0] || '').localeCompare(String((KEGS[a].tgl || [])[0] || '')))
     .map(kid => { let kurang = []; try { kurang = lapCek(kid).secs.filter(x => x.st !== 'ok').map(x => (x.grp ? x.grp + ' – ' : '') + x.judul + (x.kosong ? ' (belum ada data)' : ' (' + x.ok + '/' + x.total + ')')); } catch (e) { } return { kid, k: KEGS[kid], kurang }; });
 }
 function ingLengkap() { // kegiatan milik akun ini yang laporannya sudah 100% tetapi belum ditekan Selesai
-  return Object.keys(KEGS).filter(kid => { const k = KEGS[kid]; return k && !selesaiEff(kid) && ingMilik(k) && lapSemua(kid); })
+  return Object.keys(KEGS).filter(kid => { const k = KEGS[kid]; return k && pjkMilik(k) && !selesaiEff(kid) && ingMilik(k) && lapSemua(kid); })
     .sort((a, b) => String((KEGS[b].tgl || [])[0] || '').localeCompare(String((KEGS[a].tgl || [])[0] || ''))).map(kid => ({ kid, k: KEGS[kid] }));
 }
 let INGAT = false, INGT = null, INGHTML = ''; // INGHTML: isi pop up yang sedang tampil (render() membuat ulang #ovl, jadi pop up dipasang lagi sampai ditutup)
@@ -1359,11 +1363,11 @@ function render() {
   } else if (P.screen === 'home') {
     const hari = todayIso(), qq = (P.hq || '').trim().toLowerCase();
     const akhir = x => (x.tgl && x.tgl[x.tgl.length - 1]) || '', awal = x => (x.tgl && x.tgl[0]) || '';
-    const semua = Object.values(KEGS), selesaiNya = x => selesaiEff(x.id), all = P.showDone ? semua.filter(selesaiNya) : semua.filter(x => !selesaiNya(x)), nSelesai = semua.filter(selesaiNya).length;
+    const semua = Object.values(KEGS).filter(pjkMilik), selesaiNya = x => selesaiEff(x.id), all = P.showDone ? semua.filter(selesaiNya) : semua.filter(x => !selesaiNya(x)), nSelesai = semua.filter(selesaiNya).length;
     // yang sedang/akan berlangsung di atas (terdekat dulu), lalu yang sudah lewat (terbaru dulu)
     const list = all.filter(x => !qq || String(x.nama).toLowerCase().includes(qq) || namaTampil(x).toLowerCase().includes(qq) || String(x.tempat || '').toLowerCase().includes(qq))
       .sort((a, b) => awal(b).localeCompare(awal(a)) || String(a.nama || '').localeCompare(String(b.nama || ''))); // urut menurut tanggal mulai kegiatan (terbaru di atas)
-    h = appbar('Portal PIC', ME.nama, false) + `<div class="screen">${hasilDenied ? `<div class="card2" style="border-color:var(--warn)"><b>⚠ Data akun PIC lain belum bisa dibaca</b><div class="hint">Aturan Firebase belum mengizinkan akun PIC membaca hasil akun PIC lain, jadi tanda "sudah TTD oleh PIC lain" belum muncul. Minta admin memperbarui aturan <b>dh_hasil</b> (lihat pic/README.md). Data Anda sendiri tetap tersimpan dan terkirim.</div></div>` : ''}<div class="hello"><h2>Daftar kegiatan</h2><p class="hint" style="margin:4px 0 0">${qq ? `${list.length} dari ${all.length} kegiatan` : `${all.length} kegiatan ${P.showDone ? 'yang sudah selesai' : 'dari admin utama'}`}.</p></div>
+    h = appbar('Portal PIC', ME.nama + (ME.pjk3 === 'jabar' ? ' · PJK3 LPMI Jawa Barat' : ''), false) + `<div class="screen">${hasilDenied ? `<div class="card2" style="border-color:var(--warn)"><b>⚠ Data akun PIC lain belum bisa dibaca</b><div class="hint">Aturan Firebase belum mengizinkan akun PIC membaca hasil akun PIC lain, jadi tanda "sudah TTD oleh PIC lain" belum muncul. Minta admin memperbarui aturan <b>dh_hasil</b> (lihat pic/README.md). Data Anda sendiri tetap tersimpan dan terkirim.</div></div>` : ''}<div class="hello"><h2>Daftar kegiatan</h2><p class="hint" style="margin:4px 0 0">${qq ? `${list.length} dari ${all.length} kegiatan` : `${all.length} kegiatan ${P.showDone ? 'yang sudah selesai' : 'dari admin utama'}`}.</p></div>
       ${all.length > 4 ? `<div class="field"><input id="homeQ" type="search" placeholder="Cari nama kegiatan atau tempat" aria-label="Cari kegiatan" value="${esc(P.hq || '')}"></div>` : ''}
       ${list.length ? list.map(x => { const s = stat(x.id), st = statusKeg(x.id); return `<button type="button" class="kcard" data-act="open" data-id="${esc(x.id)}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3>${esc(namaTampil(x))}${x.sfx ? ` <span style="display:inline-block;font-size:12px;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:0 7px;vertical-align:2px" title="Ada kegiatan lain dengan nama & tanggal yang sama">${esc(x.sfx)}</span>` : ''}</h3><span class="pill ${st[1]}"${String(x.namaTtd || '').trim() ? ' style="white-space:normal;text-align:right;max-width:52%;border-radius:14px;line-height:1.3"' : ''}>${st[0]}${String(x.namaTtd || '').trim() ? ' · ' + esc(String(x.namaTtd).trim()) : ''}</span></div>
         <div class="meta"><span>${esc(rentang(x.tgl))}</span><span>${esc(x.tempat || '')}</span><span>${(x.peserta || []).length} peserta</span></div>

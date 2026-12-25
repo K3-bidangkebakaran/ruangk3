@@ -19,6 +19,10 @@ Alur (sesuai prototipe desain Adrian, artifact "Aplikasi marketing pendaftaran p
 - Pustaka PDF di `marketing/vendor/` (pdf-lib 1.17.1, pdf.js 3.11.174), dimuat hanya saat dibutuhkan.
 - Apps Script **API_VER 4**: `upload` menerima `gabung` (membuang berkas ijazah & SPTJM lama, berkas yang masih dipakai jenis lain tidak dibuang), `lihat` boleh dipakai client (tanpa akun, sebelum link tutup) hanya untuk ijazah/SPTJM pesertanya sendiri (`pid`). Apps Script lama tetap berjalan: berkas disimpan terpisah seperti dulu. **Tempel ulang `apps-script/Code.gs` lalu Deploy versi baru.**
 
+## Time of payment & No. HP
+
+`mk_link/{kode}/top` = `{termin: cash|7|14|30|45|60|lain, ket, jt (YYYY-MM-DD jatuh tempo), t, by}`: diisi marketing pemilik link atau koordinator (Kelola client / Semua peserta). Jatuh tempo bawaan = tanggal selesai kegiatan + termin (cash = tanggal mulai), bisa diubah. Peserta punya `hp` (No. HP / WhatsApp, wajib untuk peserta baru). Saat Running, `hp`, nama marketing, dan time of payment ikut ke Daftar Hadir dan masuk Database Peserta. Aturan Firebase tidak berubah (ditulis lewat aturan `mk_link/$k` yang sudah ada).
+
 ## Submit seluruh peserta (client)
 
 Tombol client **"Submit seluruh peserta"** (dulu "Semua peserta sudah diisi") menulis `mk_link/{kode}/selesai` = waktu submit (boleh diulang; tidak memeriksa kelengkapan berkas). Aplikasi marketing: akun marketing pemilik link mendapat **pop up di beranda** (`popSub`) untuk setiap submit baru, ditandai sudah dilihat lewat `mk_link/{kode}/subLihat` = waktu submit yang dilihat; menu Client saya, Kelola client, dan Semua peserta menampilkan keterangan "✓ Data peserta tersubmit · <waktu>".

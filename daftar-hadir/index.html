@@ -1564,7 +1564,7 @@ function migTtd(d) {
   return (d.peserta || []).map(p => {
     const t = {}, src = p.ttd && typeof p.ttd === "object" ? p.ttd : {};
     Object.keys(src).forEach(k => { const m = /^h(\d+)$/.exec(k); const key = m ? old[+m[1] - 1] : k; if (key && src[k]) t[key] = src[k]; });
-    return { id: p.id || uid(), nama: p.nama || "", instansi: p.instansi || "", foto: p.foto || "", foto2: p.foto2 || "", foto3: p.foto3 || "", foto4: p.foto4 || "", foto5: p.foto5 || "", foto6: p.foto6 || "", ttd: t, sf: sfNorm(p.sf), kelas: String(p.kelas || "").trim(), batal: !!p.batal, remedial: !!p.remedial && !p.batal, ut: String(p.ut || ""), up: String(p.up || ""), sm: String(p.sm || ""), nl: nlNorm(p.nl), et: String(p.et || ""), hasil: p.hasil === "lulus" || p.hasil === "tidak" ? p.hasil : "" };
+    return { id: p.id || uid(), nama: p.nama || "", instansi: p.instansi || "", ...(p.hp ? { hp: String(p.hp) } : {}), ...(p.mk ? { mk: String(p.mk) } : {}), ...(p.top ? { top: String(p.top) } : {}), foto: p.foto || "", foto2: p.foto2 || "", foto3: p.foto3 || "", foto4: p.foto4 || "", foto5: p.foto5 || "", foto6: p.foto6 || "", ttd: t, sf: sfNorm(p.sf), kelas: String(p.kelas || "").trim(), batal: !!p.batal, remedial: !!p.remedial && !p.batal, ut: String(p.ut || ""), up: String(p.up || ""), sm: String(p.sm || ""), nl: nlNorm(p.nl), et: String(p.et || ""), hasil: p.hasil === "lulus" || p.hasil === "tidak" ? p.hasil : "" };
   });
 }
 function judulRigger(ev) { // judul tersimpan lama "(OPERATOR RIGGER)" -> "(JURU IKAT RIGGER)"
@@ -1591,7 +1591,7 @@ const normalize0 = d => {
 const meta = x => {
   const named = x.peserta.filter(p => (p.nama || "").trim() && !p.batal);
   return { id: x.id, created: x.created, updated: Date.now(), kegiatan: x.acara.kegiatan, jenis: jenisOf(x.acara), kelas: x.acara.jenis === "damkar" ? (x.acara.kelasDamkar ? "Kelas " + x.acara.kelasDamkar : "") : kelasList(x.acara).join(", "), tanggal: x.acara.tanggal, tanggal2: x.acara.tanggal2, hari: hariList(x.acara).filter(Boolean),
-           tempat: x.acara.tempat, n: named.length, foto: named.filter(p => fotoOk(p, x.acara)).length, ttd: !!x.acara.ttd,
+           tempat: x.acara.tempat, ...(x.acara.pjk3 === "jabar" ? { pjk3: "jabar" } : {}), n: named.length, foto: named.filter(p => fotoOk(p, x.acara)).length, ttd: !!x.acara.ttd,
            cloud: !!(x.sync && x.sync.at && (x.sync.sv || 0) >= (x.sync.v || 0)), ru: (x.sync && x.sync.ru) || 0 }; // ru = waktu 'Diperbarui' di Drive yang terakhir cocok dengan salinan ini
 };
 /* Penanda A/B/C: bila ada lebih dari satu kegiatan dengan nama & tanggal yang sama (B3), atau kegiatan Damkar / PAPA sejenis yang berjalan bersamaan (ada hari yang sama), daftar/rekap/APK memberi huruf pembeda.
@@ -1755,7 +1755,7 @@ function lapTexts(ev) {
    Urutan: Laporan Penyelenggaraan, Daftar Nama Peserta + Penutup, Lampiran SKP, Berita Acara, Rundown, Daftar Hadir, (Selfie), Daftar Nilai,
    Absensi Narasumber, Dokumentasi Harian, Dokumentasi Peserta. SKP per bidang + TTD & cap Direktur = aset tetap di Drive (Code.gs aksi aset*). */
 const FMT2 = ev => +((ev && ev.acara && ev.acara.fmt) || 0) >= 2;
-const blankBaru = () => { const b = blank(); b.acara.fmt = 2; return b; }; // lembar kosong yang BARU akan menjadi kegiatan bila diisi (bukan untuk normalize data lama)
+const blankBaru = () => { const b = blank(); b.acara.fmt = 2; capPjk3(b); return b; }; // lembar kosong yang BARU akan menjadi kegiatan bila diisi (bukan untuk normalize data lama)
 const SKP_BID = [
   { k: "b3", n: "Lingkungan Kerja dan Bahan Berbahaya", bp: "Lingkungan Kerja Bahan Berbahaya Dan Beracun", no: "5/001228/AS.01.02.3370.6.14/VIII/2026", s: "29 Agustus 2028" },
   { k: "damkar", n: "Penanggulangan Kebakaran", bp: "Penanggulangan Kebakaran", no: "5/000291/AS.01.02.642.6.9/III/2025", s: "5 Maret 2027" },
@@ -3105,7 +3105,7 @@ const Ev = {
   },
   render() {
     const q = norm($("#evSearch").value);
-    const list = [...EV].sort((x, y) => String(y.tanggal || "").localeCompare(String(x.tanggal || "")) || String(x.kegiatan || "").localeCompare(String(y.kegiatan || ""))).filter(e => !q || norm(`${e.kegiatan} ${e.tempat}`).includes(q));
+    const list = EV.filter(bolehPjk3).sort((x, y) => String(y.tanggal || "").localeCompare(String(x.tanggal || "")) || String(x.kegiatan || "").localeCompare(String(y.kegiatan || ""))).filter(e => !q || norm(`${e.kegiatan} ${e.tempat}`).includes(q));
     const tgl = e => this.tgl(e);
     this.quick(); const sm = sufMap();
     const upd = t => new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(t));
@@ -3159,6 +3159,7 @@ const Ev = {
       b.acara.tglTtd = lastDay(b.acara) || b.acara.tglTtd;
       b.acara.fmt = 2;
     }
+    capPjk3(b);
     S = b; await doSave(); idbPut(CUR, S.id).catch(() => { });
     applyState(); setTab("data");
     toast(from ? "Kegiatan disalin. Foto & semua tanda tangan dikosongkan." : "Kegiatan baru dibuat. Kegiatan sebelumnya tetap tersimpan.");
@@ -3204,7 +3205,7 @@ const Ev = {
 Ev.quick = function () {
   const NAMA = { damkar: "Damkar", angkat: "PAPA (Pesawat Angkat/Angkut)", ...Object.fromEntries(Object.entries(PROG_BID).map(([k, v]) => [k, v.n])), lain: "Kegiatan lainnya" };
   const grup = { damkar: [], angkat: [], ...Object.fromEntries(Object.keys(PROG_BID).map(k => [k, []])), lain: [] };
-  [...EV].sort((x, y) => String(y.tanggal || "").localeCompare(String(x.tanggal || "")) || y.updated - x.updated).forEach(e => grup[this.jenisIdx(e)].push(e));
+  EV.filter(bolehPjk3).sort((x, y) => String(y.tanggal || "").localeCompare(String(x.tanggal || "")) || y.updated - x.updated).forEach(e => grup[this.jenisIdx(e)].push(e));
   { // kegiatan yang ada di Google Drive tetapi belum ada di perangkat ini: ikut tampil (ikon awan), klik = unduh & buka
     const mati = new Set([...Cloud.gone]);
     (Cloud.remote || []).filter(e => e && e.id && !EV.some(x => x.id === e.id) && !mati.has(e.id)).sort((x, y) => String(y.tanggal || "").localeCompare(String(x.tanggal || ""))).forEach(e => grup[this.jenisIdx(e)].push({ ...e, remote: true }));
@@ -3244,7 +3245,7 @@ function kpRender() {
   sideRender();
   const el = KPS.el; if (el.hidden) return;
   const info = kpPar("dhPanelInfo"), IE = (info && info.ev) || {}, sm = sufMap();
-  const all = [...EV]; { const mati = new Set([...Cloud.gone]); (Cloud.remote || []).filter(e => e && e.id && !EV.some(x => x.id === e.id) && !mati.has(e.id)).forEach(e => all.push({ ...e, remote: true })); }
+  const all = EV.filter(bolehPjk3); { const mati = new Set([...Cloud.gone]); (Cloud.remote || []).filter(e => e && e.id && !EV.some(x => x.id === e.id) && !mati.has(e.id) && bolehPjk3(e)).forEach(e => all.push({ ...e, remote: true })); }
   const akhir = e => { const h = (e.hari || []).filter(Boolean); return h.length ? h[h.length - 1] : (e.tanggal2 || e.tanggal || ""); };
   const sel = e => { const x = IE[e.id]; if (x && x.selesai != null) return !!x.selesai; return !!akhir(e) && akhir(e) < today; };
   const nJ = all.filter(e => !sel(e)).length, nS = all.length - nJ;
@@ -3268,7 +3269,7 @@ function kpRender() {
   if (L._h !== h2) { L._h = h2; L.innerHTML = h2; }
 }
 /* kolom kanan (Kelengkapan laporan + Aktivitas APK), kepala kegiatan (status Draf/Berjalan/Laporan/Selesai) dan navigasi ‹ › — hanya tampilan */
-function kpUrut() { return [...EV].sort((x, y) => String(y.tanggal || "").localeCompare(String(x.tanggal || "")) || (y.updated || 0) - (x.updated || 0)); }
+function kpUrut() { return EV.filter(bolehPjk3).sort((x, y) => String(y.tanggal || "").localeCompare(String(x.tanggal || "")) || (y.updated || 0) - (x.updated || 0)); }
 function sideRender() {
   const info = kpPar("dhPanelInfo"), x = (info && info.ev && info.ev[S.id]) || null;
   // navigasi ‹ ›
@@ -3884,14 +3885,14 @@ function sortPeserta() { S.peserta.sort(cmpNama); }
    Admin tinggal melengkapi PIC, narasumber, jam, penandatangan. */
 async function dariMarketing(d) {
   await flush();
-  const b = blank(), A = b.acara; A.fmt = 2; A.mkJid = d.jid || "";
+  const b = capPjk3(blank()), A = b.acara; A.fmt = 2; A.mkJid = d.jid || "";
   const hari = []; for (let t = new Date(d.mulai + "T00:00:00"), e = new Date((d.selesai || d.mulai) + "T00:00:00"); t <= e && hari.length < MAX_DAYS; t.setDate(t.getDate() + 1)) hari.push(isoOf(t));
   A.hari = hari; A.tanggal = hari[0] || today; A.tanggal2 = hari.length > 1 ? hari[hari.length - 1] : ""; A.tglTtd = hari[hari.length - 1] || today;
   if (d.tempat) { A.tempat = String(d.tempat); A.kota = String(d.tempat); }
   if (d.zona) A.zona = d.zona;
   const jenis = d.jenis || "lain"; A.jenis = jenis;
   const ps = (d.peserta || []).filter(p => String(p.nama || "").trim());
-  b.peserta = ps.map(p => ({ id: uid(), nama: String(p.nama).trim(), instansi: String(p.pt || "").trim(), foto: "", ttd: {}, kelas: "" }));
+  b.peserta = ps.map(p => ({ id: uid(), nama: String(p.nama).trim(), instansi: String(p.pt || "").trim(), ...(p.hp ? { hp: String(p.hp) } : {}), ...(p.mk ? { mk: String(p.mk) } : {}), ...(p.top ? { top: String(p.top) } : {}), foto: "", ttd: {}, kelas: "" })); // hp / nama marketing / time of payment dari aplikasi marketing (untuk Database Peserta)
   S = b;
   if (jenis === "damkar") { A.damkar = true; A.papa = false; A.kelasDamkar = d.kelasDamkar || ""; A.kegiatan = judulAuto(A); }
   else if (jenis === "angkat") {
@@ -4267,7 +4268,7 @@ let pulihJalan = false, pulihOpenId = "";
 async function pulihTick() {
   if (loadBusy || pulihJalan || !Cloud.ready() || !navigator.onLine || document.hidden) return;
   const hari = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), now = Date.now();
-  const urut = [S.id && !landingOn && EV.some(e => e.id === S.id) ? S.id : "", ...EV.filter(e => String(e.tanggal2 || e.tanggal || "") >= hari).sort((a, b) => String(b.tanggal || "").localeCompare(String(a.tanggal || ""))).map(e => e.id)].filter(Boolean);
+  const urut = [S.id && !landingOn && EV.some(e => e.id === S.id) ? S.id : "", ...EV.filter(e => bolehPjk3(e) && String(e.tanggal2 || e.tanggal || "") >= hari).sort((a, b) => String(b.tanggal || "").localeCompare(String(a.tanggal || ""))).map(e => e.id)].filter(Boolean);
   const dibukaBaru = S.id && S.id !== pulihOpenId;
   const id = urut.find(x => now - (pulihCek[x] || 0) > (x === S.id ? (dibukaBaru ? 0 : 20 * 60e3) : 3 * 3600e3));
   if (!id) return;
@@ -4289,7 +4290,7 @@ setTimeout(() => { try { tenantAuto(); } catch (e) { } setInterval(() => { try {
 }
 
 /* ---------- sinkron Google Drive (lewat Google Apps Script) ---------- */
-const CFG_LS = "rk3_dh_cfg", CFG_HAD = "rk3_dh_had", CFG_BAK = "rk3_dh_bak", DRIVE_URL_OK = /^https:\/\/script\.google(usercontent)?\.com\//, API_VER = 14; // API_VER: versi Code.gs yang dibutuhkan aplikasi ini
+const CFG_LS = "rk3_dh_cfg", CFG_HAD = "rk3_dh_had", CFG_BAK = "rk3_dh_bak", DRIVE_URL_OK = /^https:\/\/script\.google(usercontent)?\.com\//, API_VER = 16; // API_VER: versi Code.gs yang dibutuhkan aplikasi ini
 const REMOTE_KEY = "cloud-remote-list"; // salinan terakhir daftar kegiatan di Drive (supaya langsung tampil)
 const CLOUD_KEY = "cloud-config", CLOUD_BAK = "cloud-config-bak", DEL_KEY = "cloud-del"; // DEL_KEY: antrean kegiatan yang harus dihapus juga di Google Drive
 function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + ":" + str.length; }
@@ -5242,7 +5243,7 @@ const Cloud = {
     return {
       id: ev.id, created: ev.created, acara: a, wm: ev.wm, days, lap,
       hariTanggal: hariTanggal(ev.acara, days), waktu: waktu(ev.acara),
-      peserta: [...ev.peserta].filter(p => (p.nama || "").trim()).map(p => ({ id: p.id, nama: p.nama, instansi: p.instansi, kelas: p.kelas || "", foto: !!p.foto, foto2: !!p.foto2, foto3: !!p.foto3, foto4: !!p.foto4, foto5: !!p.foto5, foto6: !!p.foto6, batal: !!p.batal, remedial: !!p.remedial, ut: p.ut || "", up: p.up || "", sm: p.sm || "", et: p.et || "", hasil: p.hasil || "", ttd: Object.keys(p.ttd || {}).filter(k => p.ttd[k]) }))
+      peserta: [...ev.peserta].filter(p => (p.nama || "").trim()).map(p => ({ id: p.id, nama: p.nama, instansi: p.instansi, ...(p.hp ? { hp: String(p.hp) } : {}), ...(p.mk ? { mk: String(p.mk) } : {}), ...(p.top ? { top: String(p.top) } : {}), kelas: p.kelas || "", foto: !!p.foto, foto2: !!p.foto2, foto3: !!p.foto3, foto4: !!p.foto4, foto5: !!p.foto5, foto6: !!p.foto6, batal: !!p.batal, remedial: !!p.remedial, ut: p.ut || "", up: p.up || "", sm: p.sm || "", et: p.et || "", hasil: p.hasil || "", ttd: Object.keys(p.ttd || {}).filter(k => p.ttd[k]) }))
     };
   },
   async sync(manual, evArg) {
@@ -5414,7 +5415,7 @@ const Cloud = {
     this.remote = list; this.remoteAt = list ? Date.now() : 0; if (Pic.sfxSync) Pic.sfxSync();
     if (list) idbPut(REMOTE_KEY, list).catch(() => { }); else idbDel(REMOTE_KEY).catch(() => { });
   },
-  remoteList() { const mati = new Set([...this.gone]); return (this.remote || []).filter(e => e && e.id && !mati.has(e.id)); },
+  remoteList() { const mati = new Set([...this.gone]); return (this.remote || []).filter(e => e && e.id && !mati.has(e.id) && bolehPjk3(e)); }, // LPMI02: hanya kegiatan PJK3 LPMI Jawa Barat (tidak diunduh ke perangkat)
   /** keadaan salinan di perangkat ini dibanding Drive: new (belum ada) | stale (Drive lebih baru) | unsent (ada perubahan belum terkirim) | same */
   stateOf(e) {
     const loc = EV.find(x => x.id === e.id); if (!loc) return "new";
@@ -5516,7 +5517,7 @@ const Cloud = {
       id: d.id, created: d.created, wm: d.wm,
       acara: { ...d.acara, ttd: "" },
       lap: (lp => ({ ...lp, s1: { ...(lp.s1 || {}), ttd: "" }, s2: { ...(lp.s2 || {}), ttd: "" }, hari: Object.fromEntries(Object.entries(lp.hari || {}).map(([k, h]) => [k, { materi: (h && h.materi) || "", fotos: [], ...(h && h.mk ? { mk: h.mk } : {}) }])), nr: Object.fromEntries(Object.entries(lp.nr || {}).map(([k, r]) => [k, { ...(r || {}), ttd: "" }])), nrk: Object.fromEntries(Object.entries(lp.nrk || {}).map(([kk, D]) => [kk, Object.fromEntries(Object.entries(D || {}).map(([k, r]) => [k, { ...(r || {}), ttd: "" }]))])) }))(d.lap || {}),
-      peserta: (d.peserta || []).map(p => ({ id: p.id, nama: p.nama, instansi: p.instansi, kelas: p.kelas || "", foto: "", foto2: "", foto3: "", foto4: "", foto5: "", foto6: "", ttd: {}, sf: {}, batal: !!p.batal, remedial: !!p.remedial, ut: p.ut, up: p.up, sm: p.sm, nl: p.nl, et: p.et, hasil: p.hasil }))
+      peserta: (d.peserta || []).map(p => ({ id: p.id, nama: p.nama, instansi: p.instansi, ...(p.hp ? { hp: String(p.hp) } : {}), ...(p.mk ? { mk: String(p.mk) } : {}), ...(p.top ? { top: String(p.top) } : {}), kelas: p.kelas || "", foto: "", foto2: "", foto3: "", foto4: "", foto5: "", foto6: "", ttd: {}, sf: {}, batal: !!p.batal, remedial: !!p.remedial, ut: p.ut, up: p.up, sm: p.sm, nl: p.nl, et: p.et, hasil: p.hasil }))
     });
     if (noFiles) return ev;
     const keys = Object.keys(files).filter(k => !k.startsWith("doc:")); // berkas Word tidak perlu diunduh
@@ -5709,6 +5710,17 @@ window.addEventListener("online", () => { Cloud.schedule(1000); Cloud.flushDelet
    dari Drive; selain itu data diambil dari Drive (getEvent) TANPA menyimpan/menimpa apa pun. Dipanggil dari panel admin (tab Database)
    lewat window.dhDatabase. PAPA/B3/PTP: nama kegiatan per alat/program (kelasGroups) sama dengan judul laporan. */
 const PJK3_DEF = "PJK3 LPMI";
+/* PJK3 pemilik kegiatan (acara.pjk3): "" / "lpmi" = PJK3 LPMI (akun LPMI01 & Admin Utama), "jabar" = PJK3 LPMI JAWA BARAT (akun LPMI02).
+   Ditentukan saat kegiatan dibuat dari akun yang masuk di panel admin (window.parent.__rk3Pjk3). LPMI02 hanya melihat kegiatan "jabar". */
+const PJK3_SHEET = { lpmi: "PJK3 LPMI", jabar: "PJK3 LPMI JAWA BARAT" };
+/** akun panel admin yang sedang masuk: "jabar" = Admin LPMI Jawa Barat (LPMI02); "" = Admin Utama / LPMI01 (melihat semua kegiatan) */
+const pjk3Saya = () => { try { return (window.parent !== window && window.parent.__rk3Pjk3 === "jabar") ? "jabar" : ""; } catch (e) { return ""; } };
+const pjk3Ev = ev => (ev && ev.acara && ev.acara.pjk3 === "jabar") ? "jabar" : "lpmi";
+/** kegiatan / baris daftar (meta, listEvents) boleh tampil untuk akun ini? LPMI02 hanya kegiatan PJK3 LPMI Jawa Barat. */
+const bolehPjk3 = x => pjk3Saya() !== "jabar" || (x && (x.pjk3 === "jabar" || (x.acara && x.acara.pjk3 === "jabar")));
+/** kegiatan baru dari akun LPMI02 ditandai PJK3 LPMI Jawa Barat (folder Drive & sheet Database terpisah) */
+function capPjk3(b) { if (pjk3Saya() === "jabar") { b.acara.pjk3 = "jabar"; b.acara.penyelenggara = PJK3_SHEET.jabar; } return b; }
+const DB_WARNA = { "Lulus": "#d9f2e1", "Lulus setelah remedial": "#d9f2e1", "Remedial": "#fff2a8", "Cancel": "#f9c6c1" };
 const Db = {
   res: null, at: 0, busy: null,
   async kumpul(prog, maxAge, hanya) { // hanya: daftar id kegiatan yang boleh masuk (mis. yang sudah Selesai di APK PIC); kosong/null = semua
@@ -5724,8 +5736,8 @@ const Db = {
         try { const r = await Cloud.api("listEvents"); rem = r.events || []; Cloud.setRemote(rem); } catch (e) { rem = Cloud.remoteList(); if (!rem.length && !EV.length) throw new Error("Google Drive tidak dapat dihubungi: " + Cloud.friendly(e.message)); }
       }
       const mati = new Set([...Cloud.gone]), ids = [], seen = new Set();
-      (rem || []).forEach(e => { if (e && e.id && !mati.has(e.id) && !seen.has(e.id)) { seen.add(e.id); ids.push({ id: e.id, r: e }); } });
-      EV.forEach(e => { if (e && e.id && !mati.has(e.id) && !seen.has(e.id)) { seen.add(e.id); ids.push({ id: e.id, r: null }); } });
+      (rem || []).forEach(e => { if (e && e.id && !mati.has(e.id) && !seen.has(e.id) && bolehPjk3(e)) { seen.add(e.id); ids.push({ id: e.id, r: e }); } });
+      EV.forEach(e => { if (e && e.id && !mati.has(e.id) && !seen.has(e.id) && bolehPjk3(e)) { seen.add(e.id); ids.push({ id: e.id, r: null }); } });
       if (izin) { const sisa = ids.filter(x => izin.has(x.id)); ids.length = 0; ids.push(...sisa); } // kegiatan belum Selesai tidak diunduh sama sekali
       const evs = [], gagal = []; let i = 0, n = 0;
       const ambil = async ({ id, r }) => {
@@ -5746,7 +5758,7 @@ const Db = {
           const ea = e.acara, days = hariList(ea).filter(Boolean);
           e.peserta.forEach(p => {
             const nama = String(p.nama || "").trim(); if (!nama) return;
-            rows.push({ nama, instansi: String(p.instansi || "").trim(), kegiatan: String(ea.kegiatan || "").trim() || "(tanpa nama)", tgl: hariTanggal(ea, days), mulai: days[0] || "", selesai: days[days.length - 1] || "", tempat: String(ea.tempat || "").trim(), pj,
+            rows.push({ pjk3: pjk3Ev(ev), hp: p.hp || "", mk: p.mk || "", top: p.top || "", nama, instansi: String(p.instansi || "").trim(), kegiatan: String(ea.kegiatan || "").trim() || "(tanpa nama)", tgl: hariTanggal(ea, days), mulai: days[0] || "", selesai: days[days.length - 1] || "", tempat: String(ea.tempat || "").trim(), pj,
               batal: !!p.batal, remedial: !p.batal && !!p.remedial, hasil: p.batal ? "" : (p.hasil || ""), ut: p.ut || "", up: p.up || "", ev: ev.id, k: ev.id + "|" + (kl || "") + "|" + (p.id || nama) });
           });
         });
@@ -5766,32 +5778,37 @@ const Db = {
       kosong: rows.filter(r => !r.batal && !r.hasil).length
     };
   },
-  tabel(rows) { // isi 3 sheet (dipakai Google Sheets di Drive & cadangan unduh .xlsx)
-    const b = this.bagi(rows), tgl = d => d ? fmtTglPendek(d) : "";
-    const HEAD = ["No", "Nama Peserta", "Instansi / Perusahaan", "Nama Kegiatan Pelatihan", "Tanggal Kegiatan", "Tanggal Mulai", "Tanggal Selesai", "Tempat", "Penyelenggara"], LB = [5, 32, 32, 58, 30, 16, 16, 26, 22];
-    const nilai = ["Nilai Ujian Teori", "Nilai Ujian Praktek"];
-    const sheet = (list, h, f) => ({ head: HEAD.concat(h), lebar: LB.concat(h.map(() => 18)).map(w => Math.round(w * 7.5)), wch: LB.concat(h.map(() => 18)),
-      rows: list.map((r, i) => [i + 1, r.nama, r.instansi, r.kegiatan, r.tgl, tgl(r.mulai), tgl(r.selesai), r.tempat, r.pj].concat(f(r))), keys: list.map(r => r.k) }); // keys: kunci tetap per peserta agar warna tandaan di spreadsheet tidak hilang saat diperbarui
-    return {
-      Lulus: sheet(b.lulus, nilai.concat("Keterangan"), r => [r.ut, r.up, r.remedial ? "Lulus setelah remedial" : "Lulus"]),
-      Cancel: sheet(b.cancel, ["Keterangan"], () => ["Cancel"]),
-      Remedial: sheet(b.remedial, nilai.concat("Hasil Akhir"), r => [r.ut, r.up, r.hasil === "lulus" ? "Lulus" : r.hasil === "tidak" ? "Tidak lulus" : "Belum ada keterangan"])
-    };
+  /* Database Peserta (2026-12-25): SATU sheet per PJK3 ("PJK3 LPMI" = LPMI01, "PJK3 LPMI JAWA BARAT" = LPMI02), peserta Lulus / Remedial / Cancel
+     dalam satu sheet dibedakan warna baris (DB_WARNA) + kolom Status. Admin LPMI Jawa Barat hanya menulis sheet-nya sendiri. */
+  status(r) { return r.batal ? "Cancel" : r.remedial ? (r.hasil === "lulus" ? "Lulus setelah remedial" : "Remedial") : "Lulus"; },
+  tabel(rows, hanyaPj) { // -> { <nama sheet>: {head, rows, keys, warna, lebar, wch} } (dipakai Google Sheets di Drive & cadangan unduh .xlsx)
+    const b = this.bagi(rows), tgl = d => d ? fmtTglPendek(d) : "", ikut = b.lulus.concat(b.cancel, b.remedial.filter(r => !(r.hasil === "lulus")));
+    ikut.sort((x, y) => String(y.mulai).localeCompare(String(x.mulai)) || x.kegiatan.localeCompare(y.kegiatan) || x.nama.localeCompare(y.nama, "id", { sensitivity: "base" }));
+    const HEAD = ["No", "Nama Peserta", "No. HP", "Instansi / Perusahaan", "Nama Kegiatan Pelatihan", "Tanggal Kegiatan", "Tanggal Mulai", "Tanggal Selesai", "Tempat", "Penyelenggara", "Nilai Ujian Teori", "Nilai Ujian Praktek", "Status", "Marketing", "Time of Payment"],
+      LB = [5, 32, 16, 32, 58, 30, 16, 16, 26, 22, 16, 16, 22, 22, 36], out = {};
+    Object.entries(PJK3_SHEET).forEach(([pj, nm]) => {
+      if (hanyaPj && pj !== hanyaPj) return;
+      const list = ikut.filter(r => (r.pjk3 || "lpmi") === pj);
+      out[nm] = { head: HEAD, lebar: LB.map(w => Math.round(w * 7.5)), wch: LB, keys: list.map(r => r.k), warna: list.map(r => DB_WARNA[this.status(r)]),
+        rows: list.map((r, i) => [i + 1, r.nama, r.hp, r.instansi, r.kegiatan, r.tgl, tgl(r.mulai), tgl(r.selesai), r.tempat, r.pj, r.ut, r.up, this.status(r), r.mk, r.top]) };
+    });
+    return out;
   },
   /** Tulis ke Google Spreadsheet "Database Peserta" di Drive (Code.gs aksi saveDatabase, berkas & link tetap sama) -> { url, ... } */
   async keDrive(prog, hanya) {
     if (!Cloud.ready()) throw new Error("Google Drive belum terhubung di perangkat ini.");
-    const res = await this.kumpul(prog, 60000, hanya), T = this.tabel(res.rows);
+    const res = await this.kumpul(prog, 60000, hanya), T = this.tabel(res.rows, pjk3Saya() === "jabar" ? "jabar" : "");
     if (prog) prog("Menyimpan Database Peserta ke Google Drive…");
-    const sheets = {}; Object.keys(T).forEach(k => { sheets[k] = { head: T[k].head, rows: T[k].rows, lebar: T[k].lebar, keys: T[k].keys }; });
+    const sheets = {}; Object.keys(T).forEach(k => { sheets[k] = { head: T[k].head, rows: T[k].rows, lebar: T[k].lebar, keys: T[k].keys, warna: T[k].warna }; });
     let r;
-    try { r = await this.api("saveDatabase", { sheets }); }
+    try { const pg = await this.api("ping"); if ((pg.ver || 0) < 16) { const x = new Error("Apps Script Daftar Hadir belum diperbarui (Database Peserta per PJK3 perlu Code.gs versi 16)."); x.lama = true; throw x; } } catch (e) { if (e.lama) throw e; }
+    try { r = await this.api("saveDatabase", { sheets, format: 2 }); }
     catch (e) { if (/aksi tidak dikenal/i.test(e.message || "")) { const x = new Error("Apps Script Daftar Hadir belum diperbarui (perlu Code.gs versi " + API_VER + ")."); x.lama = true; throw x; } throw e; }
     return { ...res, ...this.ringkas(res.rows), url: r.url };
   },
   api(a, b) { return Cloud.api(a, b); },
   async unduh(prog) {
-    const res = await this.kumpul(prog, 300000), T = this.tabel(res.rows);
+    const res = await this.kumpul(prog, 300000), T = this.tabel(res.rows, pjk3Saya() === "jabar" ? "jabar" : "");
     if (prog) prog("Menyusun spreadsheet…");
     const XLSX = await loadXLSX(), wb = XLSX.utils.book_new();
     Object.keys(T).forEach(k => {
@@ -5939,7 +5956,7 @@ const Pic = {
     const hkMap = {}; if (a.papa) kelasList(a).forEach(l => { const hk = hariKelas(ev, l); if (hk) hkMap[kelasKey(l)] = hk; }); // alat dengan hari lebih sedikit (hari ke-5 dst. khusus Kelas 1)
     const nrPic = D => Object.fromEntries(Object.entries(D || {}).map(([d, r]) => [d, { kid: String(r.kid || "").startsWith("u_") ? "_m" : (r.kid || ""), nama: r.nama || "", nip: r.nip || "", inst: r.inst || "", mid: r.mid || "", mtxt: r.mtxt || "", ttd: r.ttd ? 1 : 0 }]));
     return {
-      nama: judulDasar(a), jenis: a.jenis || "", kegiatan: String(a.kegiatan || "").trim(), bk: Math.max(0, +a.barisKosong || 0), sfx: sufMap().get(ev.id) || "", tgl: hari, tempat: a.tempat || "", damkar: fotoDua(a), papa: !!a.papa, b3: isB3(a), kelas: kelasList(a), kota: a.kota || "", jamMulai: a.jamMulai || "", jamSelesai: a.jamSelesai || "", zona: a.zona || "WIB",
+      nama: judulDasar(a), jenis: a.jenis || "", kegiatan: String(a.kegiatan || "").trim(), bk: Math.max(0, +a.barisKosong || 0), sfx: sufMap().get(ev.id) || "", ...(a.pjk3 === "jabar" ? { pjk3: "jabar" } : {}), tgl: hari, tempat: a.tempat || "", damkar: fotoDua(a), papa: !!a.papa, b3: isB3(a), kelas: kelasList(a), kota: a.kota || "", jamMulai: a.jamMulai || "", jamSelesai: a.jamSelesai || "", zona: a.zona || "WIB",
       ttdWeb: !!a.ttd, ...(FMT2({ acara: a }) ? { fmt: 2 } : {}), hk: hkMap, tglTtd: a.tglTtd || "", jabTtd: a.jabatanTtd || "", namaTtd: a.namaTtd || "",
       peserta: ev.peserta.filter(p => (p.nama || "").trim()).map(p => { // wt = tanggal yang sudah ditandatangani di website, wf/wf2 = foto sudah ada di website (supaya APK tidak menampilkan "belum" untuk yang sudah selesai di web)
         const o = { id: p.id, nama: p.nama.trim(), instansi: p.instansi || "", kelas: a.papa ? (kt || p.kelas || "") : "", batal: !!p.batal, remedial: !!p.remedial && !p.batal, ut: p.ut || "", up: p.up || "", sm: p.sm || "", nl: p.nl || {}, et: p.et || "", hasil: p.hasil || "" };

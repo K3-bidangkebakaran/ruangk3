@@ -109,3 +109,10 @@ select.in{padding:0 10px}
 .pop-r{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line2)}.pop-r:last-child{border-bottom:0}
 .pop-r .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px}.pop-r .tx small{color:var(--muted);font-size:12px}
 .pop-r .btn{flex:none;width:auto;padding:0 14px}
+/* Time of payment per client */
+.topt{display:block;margin-top:3px;font-size:12px;font-weight:600;color:var(--pri)}.topt.kosong{color:var(--warn2)}
+.ptl.top-on{flex-direction:column;align-items:stretch;gap:8px}.ptl-a{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.tope{display:flex;flex-direction:column;gap:6px;margin-top:6px;padding:10px 12px;background:#F4F7FB;border:1px solid var(--line2);border-radius:10px;font-weight:400}
+.tope .lb{font-size:13px}.tope-r{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}.tope .in{height:44px;font-size:15px}.tope .hint{font-size:12px}
+@media (max-width:420px){.tope-r{grid-template-columns:1fr}}
+.ptl.top-on{padding:10px 12px 12px 14px}.ptl .tope span{flex:none;font-weight:400}.ptl .ptl-a>span{flex:1}

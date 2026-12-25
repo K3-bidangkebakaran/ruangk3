@@ -85,7 +85,16 @@ export function kursorPulih(n, lama, pos) {
     else { const k = [...String(lama).slice(0, pos)].filter(x => ISI_RX.test(x)).length; c = 0; for (let i = 0, m = 0; i < v.length && m < k; i++) { if (ISI_RX.test(v[i])) m++; c = i + 1; } } }
   try { n.setSelectionRange(c, c); } catch (e) { }
 }
-export const DATA_WAJIB = [['nik', 'NIK'], ['nama', 'nama peserta'], ['tempat', 'tempat lahir'], ['tgl', 'tanggal lahir'], ['pt', 'nama perusahaan'], ['alamat', 'alamat perusahaan']];
+export const DATA_WAJIB = [['nik', 'NIK'], ['nama', 'nama peserta'], ['tempat', 'tempat lahir'], ['tgl', 'tanggal lahir'], ['hp', 'no. HP'], ['pt', 'nama perusahaan'], ['alamat', 'alamat perusahaan']];
+/* No. HP / WhatsApp peserta: wajib untuk peserta yang didaftarkan sejak fitur ini ada (peserta lama tetap dianggap lengkap tanpa no. HP). */
+export const HP_SEJAK = Date.parse('2026-12-25T12:00:00Z');
+export const hpOk = v => /^(0|62)8\d{7,12}$/.test(String(v || ''));
+const hpWajib = p => !p.t0 || +p.t0 >= HP_SEJAK;
+/* Time of payment (TOP) per client: mk_link/{kode}/top = {termin, ket, jt (YYYY-MM-DD), t, by}. Jatuh tempo bawaan dihitung dari tanggal kegiatan. */
+export const TERMIN = [['cash', 'Cash / lunas sebelum kegiatan'], ['7', '7 hari setelah kegiatan'], ['14', '14 hari setelah kegiatan'], ['30', '30 hari setelah kegiatan'], ['45', '45 hari setelah kegiatan'], ['60', '60 hari setelah kegiatan'], ['lain', 'Lainnya (tulis sendiri)']];
+export function jtBawaan(termin, j) { j = j || {}; if (!termin || termin === 'lain') return ''; if (termin === 'cash') return j.mulai || ''; const d = new Date((j.selesai || j.mulai) + 'T00:00:00Z'); if (isNaN(d)) return ''; d.setUTCDate(d.getUTCDate() + +termin); return d.toISOString().slice(0, 10); }
+export const tglIndo = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '')); return m ? `${+m[3]} ${BULAN[+m[2] - 1]} ${m[1]}` : ''; };
+export function topTxt(l) { const t = l && l.top; if (!t || !t.termin) return ''; const n = t.termin === 'lain' ? (t.ket || 'Lainnya') : (TERMIN.find(x => x[0] === t.termin) || [, t.termin])[1]; return n + (t.jt ? ' · jatuh tempo ' + tglIndo(t.jt) : ''); }
 export const nikOk = v => /^\d{16}$/.test(String(v || ''));
 export function tglOk(t) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(t || '')); if (!m) return false; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 && +m[3] >= 1900 && d < new Date(); }
 /* ---------- nama kegiatan & kelas (sama dengan Input Kegiatan Daftar Hadir, marketing/kegiatan.js) ----------
@@ -120,7 +129,7 @@ export function kelasPeserta(p, j) {
 }
 export const judulKelas = (p, j) => { const t = j && j.jenis, k = kelasPeserta(p, j); if (!k) return ''; if (t === 'angkat') return `${J_ANGKAT} (${angkatLabel(k)})`; if (PROG_BID[t]) return `${PROG_BID[t].j} (${k.toUpperCase()})`; return k; };
 export function kurangData(p, j) {
-  const out = DATA_WAJIB.filter(([k]) => k === 'nik' ? !nikOk(p.nik) : k === 'tgl' ? !tglOk(p.tgl) : !String(p[k] || '').trim()).map(x => x[1]);
+  const out = DATA_WAJIB.filter(([k]) => k === 'nik' ? !nikOk(p.nik) : k === 'tgl' ? !tglOk(p.tgl) : k === 'hp' ? hpWajib(p) && !hpOk(p.hp) : !String(p[k] || '').trim()).map(x => x[1]);
   const pk = pilihanKelas(j);
   if (pk && pk.mode === 'alat' && (!p.alat || (ALAT_KLS[p.alat] && !(ALAT_KLS[p.alat] || []).includes(p.kls)))) out.unshift(p.alat ? 'kelas alat' : 'jenis alat');
   if (pk && pk.mode === 'prog' && !p.kelas) out.unshift('program');
@@ -129,6 +138,7 @@ export function kurangData(p, j) {
 /** isi satu kolom formulir peserta (NIK angka saja, tanggal HH/BB/TTTT, alat/kelas/program apa adanya, lainnya huruf besar) */
 export function isiKolom(p, f, v) {
   if (f === 'nik') p.nik = String(v).replace(/\D/g, '').slice(0, 16);
+  else if (f === 'hp') { let d = String(v).replace(/\D/g, ''); if (d.startsWith('628')) d = '0' + d.slice(2); p.hp = d.slice(0, 15); }
   else if (f === 'tgl') { const d = String(v).replace(/\D/g, '').slice(0, 8); p.tgl = [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/'); }
   else if (f === 'alat') { p.alat = v; if (!(ALAT_KLS[v] || []).includes(p.kls)) p.kls = ''; }
   else if (f === 'kls' || f === 'kelas') p[f] = v;
@@ -303,8 +313,8 @@ export function xlsx(judul, rows) {
 }
 export function unduh(blob, nama) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 export function barisPeserta(links, nik) {
-  const rows = [['No', 'Nama Peserta', ...(nik ? ['NIK'] : []), 'Kegiatan (jenis alat / program)', 'Tempat Lahir', 'Tanggal Lahir', 'Perusahaan', 'Alamat Perusahaan', 'Ijazah', 'Marketing', 'Status', 'Kekurangan']]; let no = 0;
-  links.forEach(l => pesertaList(l).forEach(p => { const kb = kurangBerkas(p, l.jadwal).map(k => labelBerkas(k, p)), kd = kurangData(p, l.jadwal); rows.push([++no, p.nama || '', ...(nik ? [p.nik || ''] : []), judulKelas(p, l.jadwal) || judulJadwal(l.jadwal || {}), p.tempat || '', p.tgl || '', p.pt || l.pt || '', p.alamat || '', p.ijazah === 'kopi' ? 'Fotokopi legalisir' : 'Asli', l.mkNama || '', kd.length || kb.length ? 'Belum lengkap' : 'Lengkap', kd.concat(kb).join(', ')]); }));
+  const rows = [['No', 'Nama Peserta', ...(nik ? ['NIK'] : []), 'Kegiatan (jenis alat / program)', 'Tempat Lahir', 'Tanggal Lahir', 'No. HP', 'Perusahaan', 'Alamat Perusahaan', 'Ijazah', 'Marketing', 'Time of Payment', 'Status', 'Kekurangan']]; let no = 0;
+  links.forEach(l => pesertaList(l).forEach(p => { const kb = kurangBerkas(p, l.jadwal).map(k => labelBerkas(k, p)), kd = kurangData(p, l.jadwal); rows.push([++no, p.nama || '', ...(nik ? [p.nik || ''] : []), judulKelas(p, l.jadwal) || judulJadwal(l.jadwal || {}), p.tempat || '', p.tgl || '', p.hp || '', p.pt || l.pt || '', p.alamat || '', p.ijazah === 'kopi' ? 'Fotokopi legalisir' : 'Asli', l.mkNama || '', topTxt(l), kd.length || kb.length ? 'Belum lengkap' : 'Lengkap', kd.concat(kb).join(', ')]); }));
   return rows;
 }
 
@@ -327,6 +337,7 @@ export function formHtml(p, o) {
     <div class="g2"><div class="fl"><label for="f-tempat" class="lb">Tempat lahir</label><input id="f-tempat" data-f="tempat" class="in up" autocapitalize="characters" autocomplete="off" placeholder="KOTA" value="${esc(p.tempat)}"></div>
       <div class="fl"><label for="f-tgl" class="lb">Tanggal lahir</label><input id="f-tgl" data-f="tgl" class="in${salahTgl ? ' bad' : ''}" inputmode="numeric" autocomplete="off" placeholder="HH/BB/TTTT" value="${esc(p.tgl)}"></div></div>
     ${salahTgl ? '<span class="err" role="alert">Tanggal lahir tidak valid. Tulis hari/bulan/tahun, contoh 17/08/1990.</span>' : ''}
+    <div class="fl"><label for="f-hp" class="lb">No. HP / WhatsApp peserta</label><input id="f-hp" data-f="hp" class="in${String(p.hp || '').length >= 10 && !hpOk(p.hp) ? ' bad' : ''}" type="tel" inputmode="tel" autocomplete="off" placeholder="08xxxxxxxxxx" value="${esc(p.hp)}">${String(p.hp || '').length >= 10 && !hpOk(p.hp) ? '<span class="err" role="alert">Nomor HP tidak valid. Contoh: 081234567890.</span>' : ''}</div>
     <div class="fl"><label for="f-pt" class="lb">Nama perusahaan</label>${o.ptKunci ? `<input id="f-pt" class="in" value="${esc(p.pt)}" readonly aria-readonly="true">` : `<input id="f-pt" data-f="pt" class="in up" autocapitalize="characters" autocomplete="off" placeholder="NAMA PERUSAHAAN" value="${esc(p.pt)}">`}</div>
     <div class="fl"><label for="f-alamat" class="lb">Alamat perusahaan</label><textarea id="f-alamat" data-f="alamat" class="in up" rows="3" autocapitalize="characters" placeholder="JALAN, NOMOR, KOTA">${esc(p.alamat)}</textarea>${o.alamatKet ? `<span class="hint">${esc(o.alamatKet)}</span>` : ''}</div>
   </div>
