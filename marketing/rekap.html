@@ -206,9 +206,12 @@ function vDet() {
       <div class="kv">${d.map(([k, v], i) => `<div class="k">${esc(k)}</div><div class="v">${esc(v || '–')}</div><div><button class="btn sm" data-a="salin" data-i="${i}" ${v ? '' : 'disabled'} aria-label="Salin ${esc(k)}">Salin</button></div>`).join('')}</div></div>
     <div class="card stack"><h3>Berkas terlampir</h3>
       <div class="tw"><table class="t" style="min-width:560px"><thead><tr><th>Berkas</th><th>Format</th><th>Nama berkas</th><th></th></tr></thead><tbody>
-      ${w.concat(ekstra).map(k => { const f = b[k]; return `<tr><td><b>${esc(M.labelBerkas(k, x))}</b></td><td><span class="fmt">${M.FORMAT_TXT[M.FORMAT[k] || 'any']}</span></td><td>${f && f.id ? esc(f.name || '–') : '<span class="pill warn">Belum diunggah</span>'}</td><td>${f && f.id ? `<button class="btn sm pri" data-a="unduh" data-j="${k}"${S.sibuk ? ' disabled' : ''}>${S.sibuk === k ? 'Mengunduh…' : 'Unduh'}</button>` : ''}</td></tr>`; }).join('')}
+      ${barisBerkas(w.concat(ekstra), x).map(k => { const f = k === 'kopi' ? berkasKopi(b) : b[k]; return `<tr><td><b>${esc(k === 'kopi' ? 'Fotokopi ijazah + SPTJM' : M.labelBerkas(k, x))}</b></td><td><span class="fmt">${M.FORMAT_TXT[M.FORMAT[k] || 'any']}</span></td><td>${f && f.id ? esc(f.name || '–') : '<span class="pill warn">Belum diunggah</span>'}</td><td>${f && f.id ? `<button class="btn sm pri" data-a="unduh" data-j="${k}"${S.sibuk ? ' disabled' : ''}>${S.sibuk === k ? 'Mengunduh…' : 'Unduh'}</button>` : ''}</td></tr>`; }).join('')}
       </tbody></table></div>${!S.drive ? '<div class="note warn">URL Apps Script berkas belum diatur (aplikasi marketing → Pengaturan).</div>' : ''}</div></div>`;
 }
+/* Ijazah fotokopi + SPTJM tampil sebagai SATU berkas (PDF gabungan). Data lama yang masih terpisah digabung saat diunduh. */
+function barisBerkas(ks, x) { if (x.ijazah !== 'kopi') return ks; const o = []; ks.forEach(k => { if (k === 'ijazah' || k === 'surat') { if (!o.includes('kopi')) o.push('kopi'); } else o.push(k); }); return o; }
+function berkasKopi(b) { const i = b.ijazah, s = b.surat; if (!(i && i.id) && !(s && s.id)) return null; if (i && s && i.id === s.id) return i; return { id: (i && i.id) || s.id, name: [i && i.id ? i.name : 'SPTJM belum diunggah', s && s.id ? s.name : 'ijazah belum diunggah'].filter(Boolean).join(' + ') }; }
 async function salin(t) {
   try { await navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (er) { } a.remove(); }
 }
@@ -236,12 +239,14 @@ document.addEventListener('click', async e => {
       else { await salin(d.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n')); toastMsg('Semua data peserta disalin. Tempel (Ctrl+V) di tempat tujuan.'); }
     }
     else if (a === 'unduh') {
-      const l = S.links[S.key], x = (l.peserta || {})[S.pid], k = b.dataset.j, f = (x.berkas || {})[k]; if (!f) return;
+      const l = S.links[S.key], x = (l.peserta || {})[S.pid], k = b.dataset.j, bb = x.berkas || {}, f = k === 'kopi' ? berkasKopi(bb) : bb[k]; if (!f) return;
       S.sibuk = k; S.err = ''; render();
       try {
-        const r = await M.api(S.drive, S.me.admin ? { action: 'lihat', key: S.key, id: f.id, kode: kodeAdmin() } : { action: 'lihat', key: S.key, id: f.id, idToken: await auth.currentUser.getIdToken() });
-        const blob = await (await fetch(r.dataUrl)).blob();
-        M.unduh(blob, `${M.labelBerkas(k, x)} - ${x.nama || 'PESERTA'}.${ekst(blob.type)}`.replace(/[\\/:*?"<>|]+/g, ' '));
+        const ambil = async id => M.api(S.drive, S.me.admin ? { action: 'lihat', key: S.key, id, kode: kodeAdmin() } : { action: 'lihat', key: S.key, id, idToken: await auth.currentUser.getIdToken() });
+        const dua = k === 'kopi' && bb.ijazah && bb.surat && bb.ijazah.id && bb.surat.id && bb.ijazah.id !== bb.surat.id;
+        const url = dua ? (await M.gabungPdf([(await ambil(bb.ijazah.id)).dataUrl, (await ambil(bb.surat.id)).dataUrl])).data : (await ambil(f.id)).dataUrl;
+        const blob = await (await fetch(url)).blob(), lbl = k === 'kopi' ? (bb.ijazah && bb.ijazah.id && bb.surat && bb.surat.id ? 'Ijazah + SPTJM' : bb.ijazah && bb.ijazah.id ? M.labelBerkas('ijazah', x) : 'SPTJM') : M.labelBerkas(k, x);
+        M.unduh(blob, `${lbl} - ${x.nama || 'PESERTA'}.${ekst(blob.type)}`.replace(/[\\/:*?"<>|]+/g, ' '));
       } catch (er) { S.err = S.me.admin && /Tidak berhak/.test(er.message || '') ? 'Apps Script marketing belum diperbarui untuk admin web: tempel Code.gs terbaru, isi & jalankan aturKodeAdmin, lalu Deploy versi baru.' : S.me.admin && !kodeAdmin() ? 'Kode Akses Daftar Hadir belum ada di perangkat ini. Buka menu Daftar Hadir & Dokumentasi sekali agar Drive terhubung.' : M.ramahErr(er); }
       S.sibuk = ''; render();
     }

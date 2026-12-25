@@ -12,6 +12,13 @@ Alur (sesuai prototipe desain Adrian, artifact "Aplikasi marketing pendaftaran p
 4. H-1 link tertutup; marketing menambah peserta / melengkapi berkas sendiri.
 5. Koordinator melihat semua peserta (dengan NIK) dan mengunduh Excel; marketing melihat NIK peserta client-nya sendiri saja.
 
+## Berkas: kompres otomatis & gabung ijazah fotokopi + SPTJM (API_VER 4)
+
+- Semua berkas dikompres di perangkat sebelum dikirim sampai **< 2 MB** (`siapkanBerkas`; foto JPEG diperkecil bertahap, PDF > 2 MB dirender ulang per halaman jadi JPEG lewat pdf.js). Berkas asli boleh sampai 30 MB.
+- Peserta dengan **ijazah fotokopi**: begitu fotokopi ijazah dan SPTJM sama-sama ada, keduanya disimpan sebagai **satu PDF** "Ijazah + SPTJM - NAMA.pdf" (`unggahBerkas` + `gabungPdf`, ijazah dulu lalu SPTJM). `berkas.ijazah` dan `berkas.surat` menunjuk berkas Drive yang sama, `{gabung:1, hal}` (`hal` = jumlah halaman bagian ijazah, dipakai saat salah satu bagian diganti). Rekap Kegiatan Marketing menampilkan satu baris "Fotokopi ijazah + SPTJM"; data lama yang masih terpisah digabung saat diunduh.
+- Pustaka PDF di `marketing/vendor/` (pdf-lib 1.17.1, pdf.js 3.11.174), dimuat hanya saat dibutuhkan.
+- Apps Script **API_VER 4**: `upload` menerima `gabung` (membuang berkas ijazah & SPTJM lama, berkas yang masih dipakai jenis lain tidak dibuang), `lihat` boleh dipakai client (tanpa akun, sebelum link tutup) hanya untuk ijazah/SPTJM pesertanya sendiri (`pid`). Apps Script lama tetap berjalan: berkas disimpan terpisah seperti dulu. **Tempel ulang `apps-script/Code.gs` lalu Deploy versi baru.**
+
 ## Persyaratan peserta (tetap)
 
 Lima persyaratan **wajib** untuk semua jadwal (tidak bisa dimatikan): KTP, pas foto, ijazah (+ SPTJM bila fotokopi), surat keterangan aktif bekerja, pakta integritas. **Persyaratan tambahan** yang dicentang koordinator per jadwal: surat keterangan sehat dan CV (`syarat.sehat` / `syarat.cv`; jadwal lama tanpa isian = otomatis bila judul mengandung "Ahli"). Format dokumen tetap (Word) di `marketing/format/`: `Pakta-Integritas-LPMI.docx` dan `SPTJM-Ijazah-Fotokopi.docx` (`M.FORMAT_DOK`), tidak lagi diunggah per jadwal.

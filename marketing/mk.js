@@ -67,6 +67,16 @@ export const FORMAT_TXT = { img: 'JPG/PNG', any: 'PDF/JPG/PNG', pdf: 'PDF' };
 /** kegiatan Ahli K3 (semua bidang): wajib surat keterangan sehat + CV (dari judul per peserta, mis. program/alat Ahli, atau judul jadwal) */
 export const butuhAhli = (p, j) => /\bAHLI\b/i.test((p && j ? judulKelas(p, j) : '') || judulJadwal(j || {}) || (j && j.nama) || '');
 export function wajib(p, j) { const s = syaratOn(j), w = ['ktp', 'foto', 'ijazah', 'sk', 'pakta'].filter(k => s[k]); if (s.ijazah && p && p.ijazah === 'kopi') w.splice(w.indexOf('ijazah') + 1, 0, 'surat'); const ah = butuhAhli(p, j); if (s.sehat ?? ah) w.push('sehat'); if (s.cv ?? ah) w.push('cv'); return w; }
+/* Kursor setelah render ulang: kolom yang diformat otomatis (tanggal lahir menambah '/', NIK membuang selain angka) mengubah panjang teks,
+   jadi posisi kursor dihitung dari jumlah huruf/angka di depannya, bukan indeks lama (dulu kursor melompat ke tempat yang salah). */
+const ISI_RX = /[0-9A-Za-z]/;
+export function kursorPulih(n, lama, pos) {
+  if (!n || pos == null || !n.setSelectionRange) return;
+  const v = n.value; let c = pos;
+  if (v !== lama) { if (pos >= String(lama).length) c = v.length; // mengetik di akhir: kursor tetap di akhir
+    else { const k = [...String(lama).slice(0, pos)].filter(x => ISI_RX.test(x)).length; c = 0; for (let i = 0, m = 0; i < v.length && m < k; i++) { if (ISI_RX.test(v[i])) m++; c = i + 1; } } }
+  try { n.setSelectionRange(c, c); } catch (e) { }
+}
 export const DATA_WAJIB = [['nik', 'NIK'], ['nama', 'nama peserta'], ['tempat', 'tempat lahir'], ['tgl', 'tanggal lahir'], ['pt', 'nama perusahaan'], ['alamat', 'alamat perusahaan']];
 export const nikOk = v => /^\d{16}$/.test(String(v || ''));
 export function tglOk(t) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(t || '')); if (!m) return false; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 && +m[3] >= 1900 && d < new Date(); }
@@ -124,56 +134,116 @@ export const pesertaList = l => Object.entries((l && l.peserta) || {}).map(([id,
 export function ringkas(l) { const ps = {}; pesertaList(l).forEach(p => { ps[p.id] = { nama: p.nama || '', ok: lengkap(p, l.jadwal) ? 1 : 0 }; }); return { pt: l.pt || '', mk: l.mk || '', mkNama: l.mkNama || '', n: Object.keys(ps).length, peserta: ps, t: Date.now() }; }
 
 /* ---------- berkas ---------- */
-export const MAX_BERKAS = 5 * 1024 * 1024;
+/* Semua berkas yang dikirim ke Drive dikompres otomatis sampai < 2 MB (foto: JPEG diperkecil bertahap; PDF > 2 MB: tiap halaman dirender ulang
+   jadi gambar JPEG lewat pdf.js). Berkas asli boleh sampai 30 MB. Pustaka PDF (marketing/vendor/) hanya dimuat saat dibutuhkan. */
+export const MAX_BERKAS = 30 * 1024 * 1024, TARGET_BERKAS = 1950 * 1024;
 const bacaUrl = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(new Error('Berkas tidak bisa dibaca')); r.readAsDataURL(f); });
-/** Foto besar dikecilkan (sisi terpanjang 2000 px, JPEG 0,85) agar unggah ringan di sinyal lemah; PDF apa adanya. */
-/** JPEG (dataUrl) -> PDF satu halaman A4 (tanpa pustaka) */
-function jpegKePdf(jpegUrl, w, h) {
-  const b64 = jpegUrl.split(',')[1], bin = atob(b64), img = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) img[i] = bin.charCodeAt(i);
-  const PW = 595.28, PH = 841.89, M = 24, sc = Math.min((PW - 2 * M) / w, (PH - 2 * M) / h), dw = w * sc, dh = h * sc, x = (PW - dw) / 2, y = (PH - dh) / 2;
-  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+export const ukuranData = u => { const i = String(u).indexOf(','); return Math.floor((String(u).length - i - 1) * 3 / 4); };
+const keBytes = u => { const b = atob(String(u).split(',')[1]), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+const keUrl = (bytes, mime) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return `data:${mime};base64,` + btoa(s); };
+const VENDOR = n => new URL('vendor/' + n, import.meta.url).href, MUAT = {};
+function muatJs(n, glob) {
+  if (window[glob]) return Promise.resolve(window[glob]);
+  return MUAT[n] || (MUAT[n] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = VENDOR(n); s.onload = () => window[glob] ? res(window[glob]) : rej(new Error('Pustaka PDF tidak bisa dipakai')); s.onerror = () => { delete MUAT[n]; s.remove(); rej(new Error('Pustaka PDF gagal dimuat. Periksa sinyal lalu coba lagi.')); }; document.head.appendChild(s); }));
+}
+async function pdfjs() { const L = await muatJs('pdf.min.js', 'pdfjsLib'); L.GlobalWorkerOptions.workerSrc = VENDOR('pdf.worker.min.js'); return L; }
+const pdfLib = () => muatJs('pdf-lib.min.js', 'PDFLib');
+const bukaGambar = url => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Foto tidak bisa dibuka')); i.src = url; });
+function kanvas(src, w, h, sisi) { const sc = Math.min(1, sisi / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * sc)); c.height = Math.max(1, Math.round(h * sc)); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(src, 0, 0, c.width, c.height); return c; }
+/** foto -> JPEG < batas (sisi terpanjang & kualitas diturunkan bertahap) */
+async function fotoKecil(url, batas = TARGET_BERKAS) {
+  const im = await bukaGambar(url);
+  for (const sisi of [2000, 1600, 1300, 1100, 900]) { const c = kanvas(im, im.width, im.height, sisi); for (const q of [0.85, 0.72, 0.6, 0.5]) { const o = c.toDataURL('image/jpeg', q); if (ukuranData(o) <= batas) return { url: o, w: c.width, h: c.height }; } }
+  throw new Error('Foto tidak bisa dikecilkan di bawah 2 MB. Foto ulang dengan resolusi lebih kecil.');
+}
+/** JPEG (dataUrl) -> PDF A4 (tanpa pustaka); hal = [{url, w, h}] satu gambar per halaman */
+function jpegKePdf(hal) {
+  const PW = 595.28, PH = 841.89, M = 24, enc = new TextEncoder(), parts = [], offs = []; let len = 0;
   const add = d => { const u = typeof d === 'string' ? enc.encode(d) : d; parts.push(u); len += u.length; };
-  const isi = `q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm /Im0 Do Q`;
+  const n = hal.length, kids = hal.map((_, i) => `${3 + i * 3} 0 R`).join(' ');
+  const obj = (no, body) => { offs[no] = len; add(`${no} 0 obj\n`); body(); add('\nendobj\n'); };
   add('%PDF-1.4\n');
-  const obj = (n, body) => { offs[n] = len; add(`${n} 0 obj\n`); body(); add('\nendobj\n'); };
   obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
-  obj(2, () => add('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'));
-  obj(3, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`));
-  obj(4, () => { add(`<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`); add(img); add('\nendstream'); });
-  obj(5, () => add(`<< /Length ${isi.length} >>\nstream\n${isi}\nendstream`));
-  const xref = len; add(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map(n => String(offs[n]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  obj(2, () => add(`<< /Type /Pages /Kids [${kids}] /Count ${n} >>`));
+  hal.forEach((h, i) => {
+    const pg = 3 + i * 3, im = pg + 1, ct = pg + 2, img = keBytes(h.url), land = h.w > h.h, W = land ? PH : PW, H = land ? PW : PH;
+    const sc = Math.min((W - 2 * M) / h.w, (H - 2 * M) / h.h), dw = h.w * sc, dh = h.h * sc, isi = `q ${dw.toFixed(2)} 0 0 ${dh.toFixed(2)} ${((W - dw) / 2).toFixed(2)} ${((H - dh) / 2).toFixed(2)} cm /Im0 Do Q`;
+    obj(pg, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>`));
+    obj(im, () => { add(`<< /Type /XObject /Subtype /Image /Width ${h.w} /Height ${h.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`); add(img); add('\nendstream'); });
+    obj(ct, () => add(`<< /Length ${isi.length} >>\nstream\n${isi}\nendstream`));
+  });
+  const tot = 3 + n * 3, xref = len;
+  add(`xref\n0 ${tot}\n0000000000 65535 f \n${Array.from({ length: tot - 1 }, (_, i) => String(offs[i + 1]).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
   const all = new Uint8Array(len); let o = 0; parts.forEach(u => { all.set(u, o); o += u.length; });
-  let s = ''; for (let i = 0; i < all.length; i += 0x8000) s += String.fromCharCode.apply(null, all.subarray(i, i + 0x8000));
-  return 'data:application/pdf;base64,' + btoa(s);
+  return keUrl(all, 'application/pdf');
 }
-export async function siapkanBerkas(file, jenis) {
-  const fmt = FORMAT[jenis] || 'any', pdf0 = file && (/pdf/i.test(file.type) || /\.pdf$/i.test(file.name));
-  if (file && fmt === 'img' && (pdf0 || !/^image\/(jpe?g|png)$/i.test(file.type))) throw new Error((BERKAS[jenis] || ['Berkas'])[0] + ' harus foto JPG/PNG.');
-  if (file && fmt === 'pdf' && !pdf0) { // foto dari HP -> PDF
-    if (!/^image\//.test(file.type)) throw new Error((BERKAS[jenis] || ['Berkas'])[0] + ' harus PDF.');
-    const url = await bacaUrl(file), im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Foto tidak bisa dibuka')); i.src = url; });
-    const sc = Math.min(1, 2000 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
-    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-    const out = jpegKePdf(c.toDataURL('image/jpeg', 0.85), c.width, c.height);
-    if (out.length * 0.75 > MAX_BERKAS) throw new Error('Berkas terlalu besar (maks. 5 MB)');
-    return { data: out, name: file.name.replace(/\.[^.]+$/, '') + '.pdf' };
+/** PDF > 2 MB -> tiap halaman dirender ulang jadi JPEG (resolusi & kualitas diturunkan bertahap) sampai < 2 MB. Jumlah halaman tetap. */
+export async function kompresPdf(url, batas = TARGET_BERKAS) {
+  if (ukuranData(url) <= batas) return url;
+  const L = await pdfjs(); let doc;
+  try { doc = await L.getDocument({ data: keBytes(url) }).promise; } catch (e) { throw new Error(/password/i.test(e && e.name || '') ? 'PDF dikunci kata sandi. Buka kuncinya dulu atau unggah versi tanpa kata sandi.' : 'PDF tidak bisa dibaca. Coba simpan ulang PDF-nya.'); }
+  const n = doc.numPages, cv = [];
+  try {
+    for (const [sisi, q] of [[1700, 0.72], [1400, 0.62], [1150, 0.55], [950, 0.5], [800, 0.45]]) {
+      const hal = []; let tot = 0;
+      for (let i = 1; i <= n; i++) {
+        if (!cv[i]) { const pg = await doc.getPage(i), v0 = pg.getViewport({ scale: 1 }), sc = Math.min(2.2, 1700 / Math.max(v0.width, v0.height)), vp = pg.getViewport({ scale: sc }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); await pg.render({ canvasContext: x, viewport: vp }).promise; cv[i] = c; }
+        const c = kanvas(cv[i], cv[i].width, cv[i].height, sisi), o = c.toDataURL('image/jpeg', q); tot += ukuranData(o); hal.push({ url: o, w: c.width, h: c.height });
+        if (tot > batas) break;
+      }
+      if (tot <= batas && hal.length === n) return jpegKePdf(hal);
+    }
+  } finally { try { doc.destroy(); } catch (e) { } }
+  throw new Error(`PDF terlalu besar untuk dikecilkan di bawah 2 MB (${n} halaman). Kurangi jumlah halaman atau pindai ulang dengan resolusi lebih kecil.`);
+}
+/** Gabung beberapa berkas (PDF / JPG / PNG, dataUrl) jadi satu PDF berurutan, dikompres < 2 MB. → {data, hal: [jumlah halaman tiap bagian]} */
+export async function gabungPdf(bagian) {
+  const P = await pdfLib(), doc = await P.PDFDocument.create(), hal = [];
+  for (const u of bagian) {
+    const mime = /^data:([^;,]+)/.exec(u)[1], b = keBytes(u);
+    if (/pdf/.test(mime)) { const src = await P.PDFDocument.load(b, { ignoreEncryption: true }), ps = await doc.copyPages(src, src.getPageIndices()); ps.forEach(p => doc.addPage(p)); hal.push(ps.length); }
+    else { const im = /png/.test(mime) ? await doc.embedPng(b) : await doc.embedJpg(b), land = im.width > im.height, W = land ? 841.89 : 595.28, H = land ? 595.28 : 841.89, sc = Math.min((W - 48) / im.width, (H - 48) / im.height), pg = doc.addPage([W, H]); pg.drawImage(im, { x: (W - im.width * sc) / 2, y: (H - im.height * sc) / 2, width: im.width * sc, height: im.height * sc }); hal.push(1); }
   }
-  return siapkanAsli(file);
+  return { data: await kompresPdf(keUrl(await doc.save(), 'application/pdf')), hal };
 }
-async function siapkanAsli(file) {
+/** Ambil halaman [dari, sampai) dari PDF gabungan (untuk mengganti salah satu bagian). */
+export async function potongPdf(url, dari, sampai) {
+  const P = await pdfLib(), src = await P.PDFDocument.load(keBytes(url), { ignoreEncryption: true }), doc = await P.PDFDocument.create();
+  const idx = src.getPageIndices().slice(dari, sampai), ps = await doc.copyPages(src, idx); ps.forEach(p => doc.addPage(p));
+  return keUrl(await doc.save(), 'application/pdf');
+}
+/** Siapkan berkas sesuai jenisnya: format diperiksa, foto ke PDF bila jenisnya PDF, semua dikompres < 2 MB. → {data, name} */
+export async function siapkanBerkas(file, jenis) {
   if (!file) throw new Error('Pilih berkas dulu');
-  const pdf = /pdf/i.test(file.type) || /\.pdf$/i.test(file.name);
-  if (!pdf && !/^image\//.test(file.type)) throw new Error('Hanya foto (JPG/PNG) atau PDF');
-  if (pdf) { if (file.size > MAX_BERKAS) throw new Error('PDF terlalu besar (maks. 5 MB). Kecilkan dulu atau foto ulang.'); return { data: await bacaUrl(file), name: file.name }; }
+  const fmt = FORMAT[jenis] || 'any', nm = (BERKAS[jenis] || ['Berkas'])[0], pdf = /pdf/i.test(file.type) || /\.pdf$/i.test(file.name), img = /^image\//.test(file.type), dasar = file.name.replace(/\.[^.]+$/, '');
+  if (fmt === 'img' && (pdf || !/^image\/(jpe?g|png)$/i.test(file.type))) throw new Error(nm + ' harus foto JPG/PNG.');
+  if (!pdf && !img) throw new Error(nm + (fmt === 'pdf' ? ' harus PDF (atau foto dari HP).' : ' harus PDF atau foto JPG/PNG.'));
+  if (file.size > MAX_BERKAS) throw new Error('Berkas terlalu besar (maks. 30 MB sebelum dikompres).');
   const url = await bacaUrl(file);
-  if (file.size <= 900 * 1024 && /jpe?g|png/i.test(file.type)) return { data: url, name: file.name };
-  const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Foto tidak bisa dibuka')); i.src = url; });
-  const sc = Math.min(1, 2000 / Math.max(im.width, im.height)), c = document.createElement('canvas');
-  c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc);
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
-  const out = c.toDataURL('image/jpeg', 0.85);
-  if (out.length * 0.75 > MAX_BERKAS) throw new Error('Foto terlalu besar (maks. 5 MB)');
-  return { data: out, name: file.name.replace(/\.[^.]+$/, '') + '.jpg' };
+  if (pdf) return { data: await kompresPdf(url), name: dasar + '.pdf' };
+  const kecil = file.size <= TARGET_BERKAS && /jpe?g|png/i.test(file.type);
+  if (fmt === 'pdf') return { data: jpegKePdf([await fotoKecil(url, TARGET_BERKAS - 2048)]), name: dasar + '.pdf' }; // foto dari HP -> PDF A4 (lewat kanvas: selalu JPEG RGB)
+  if (kecil) return { data: url, name: file.name };
+  return { data: (await fotoKecil(url)).url, name: dasar + '.jpg' };
+}
+/** Ijazah fotokopi + SPTJM disimpan sebagai SATU PDF gabungan (ijazah dulu, lalu SPTJM). Dipakai halaman client & aplikasi marketing.
+    o = {drive, key, pid, jenis, d (hasil siapkanBerkas), berkas (berkas peserta saat ini), kopi, auth ({idToken} atau {} untuk client)}.
+    → patch berkas {jenis: {id, name, ...}}; bila tergabung, ijazah & surat menunjuk berkas yang sama ({gabung:1, hal}). */
+export async function unggahBerkas(o) {
+  const { drive, key, pid, jenis, d, berkas = {}, kopi, auth = {} } = o, lain = jenis === 'ijazah' ? 'surat' : 'ijazah', ol = berkas[lain];
+  if (kopi && (jenis === 'ijazah' || jenis === 'surat') && ol && ol.id) {
+    try {
+      const r0 = await api(drive, { action: 'lihat', key, pid, id: ol.id, ...auth });
+      let bag = r0.dataUrl;
+      if (ol.gabung) { const h = +ol.hal || 0; if (!h) throw new Error('tanpa hal'); bag = await potongPdf(r0.dataUrl, lain === 'ijazah' ? 0 : h, lain === 'ijazah' ? h : undefined); }
+      const urut = jenis === 'ijazah' ? [d.data, bag] : [bag, d.data], g = await gabungPdf(urut);
+      const r = await api(drive, { action: 'upload', key, pid, jenis: 'ijazah', gabung: 1, data: g.data, name: 'Ijazah + SPTJM.pdf', ...auth });
+      if (r.gabung) { const ob = { id: r.id, name: r.name, gabung: 1, hal: g.hal[0] }; return { ijazah: ob, surat: { ...ob } }; }
+      return { ijazah: { id: r.id, name: r.name } }; // Apps Script lama: tersimpan sebagai ijazah saja
+    } catch (e) { if (/Waktu habis|sinyal|terlalu besar|dikunci|tidak bisa dibaca|dikecilkan|Pustaka/i.test(e.message || '')) throw e; /* Apps Script lama / tidak berhak / tanpa catatan halaman: unggah terpisah seperti dulu */ }
+  }
+  const r = await api(drive, { action: 'upload', key, pid, jenis, data: d.data, name: d.name, ...auth });
+  return { [jenis]: { id: r.id, name: r.name } };
 }
 /** Panggil Apps Script marketing (POST text/plain: tanpa preflight CORS). */
 export async function api(url, body, ms = 120000) {
@@ -268,10 +338,10 @@ export function ikatForm(root, p, onChange) {
 export function berkasHtml(p, j, o) {
   const s = syaratOn(j), b = p.berkas || {}, w = wajib(p, j), n = w.filter(k => b[k] && b[k].id).length, kopi = p.ijazah === 'kopi';
   const baris = k => { const lb = k === 'ijazah' && kopi ? BERKAS.ijazahKopi : BERKAS[k], ada = b[k] && b[k].id, sib = o.sibuk === k;
-    return `<div class="bk${ada ? ' ada' : ''}"><div class="bk-t"><b>${esc(lb[0])} <small class="fmt">${FORMAT_TXT[FORMAT[k] || 'any']}</small></b><span class="${ada ? 'okc' : 'muted'}">${sib ? 'Mengunggah…' : ada ? esc(b[k].name || 'Terunggah') : esc(lb[1])}</span></div>
+    return `<div class="bk${ada ? ' ada' : ''}"><div class="bk-t"><b>${esc(lb[0])} <small class="fmt">${FORMAT_TXT[FORMAT[k] || 'any']}</small></b><span class="${ada ? 'okc' : 'muted'}">${sib ? 'Menyiapkan & mengunggah…' : ada ? esc(b[k].name || 'Terunggah') + (b[k].gabung ? ' (ijazah & SPTJM digabung jadi 1 PDF)' : '') : esc(lb[1])}</span></div>
       <label class="btn ${ada ? 'sec' : 'dark'} sm${sib || o.sibuk ? ' dis' : ''}">${ada ? 'Ganti' : 'Unggah'}<input type="file" accept="${FORMAT[k] === 'img' ? 'image/jpeg,image/png' : FORMAT[k] === 'pdf' ? 'application/pdf,image/*' : 'application/pdf,image/jpeg,image/png'}" data-up="${k}" aria-label="${ada ? 'Ganti' : 'Unggah'} ${esc(lb[0])}"${o.sibuk ? ' disabled' : ''}></label>${ada && o.lihat ? `<button type="button" class="btn sec sm" data-a="lihat" data-id="${esc(b[k].id)}" aria-label="Lihat ${esc(lb[0])}">Lihat</button>` : ''}</div>`; };
   const tpl = (k, t) => FORMAT_DOK[k] ? `<a class="unduh" href="${esc(FORMAT_DOK[k])}" download>${t}</a>` : '';
-  let h = `<p class="muted">Maksimal 5 MB per berkas. Berkas PDF boleh dipotret: foto otomatis dijadikan PDF.</p><div class="bklist">`;
+  let h = `<p class="muted">Berkas dikecilkan otomatis di bawah 2 MB. Berkas PDF boleh dipotret: foto otomatis dijadikan PDF. Fotokopi ijazah dan SPTJM digabung otomatis jadi 1 PDF.</p><div class="bklist">`;
   if (s.ktp) h += baris('ktp');
   if (s.foto) h += baris('foto');
   if (s.ijazah) h += `<fieldset class="ij"><legend>Ijazah</legend>

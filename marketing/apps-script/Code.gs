@@ -14,7 +14,7 @@
  *  - marketing / koordinator mengirim idToken Firebase; akun harus terdaftar & aktif di `mk_akun`,
  *    marketing hanya untuk link miliknya, koordinator untuk semua link.
  */
-const API_VER = 3;
+const API_VER = 4;
 const FB_API_KEY = 'AIzaSyA2ow2lR4Z3lX7zBcZC5Xg3eWlDm7KNAAg'; // kunci web Firebase (publik, sama dengan yang ada di aplikasi)
 const FB_DB = 'https://portal-k3-bidang-kebakaran-default-rtdb.asia-southeast1.firebasedatabase.app';
 const FB_ROOT = 'artifacts/k3-kebakaran-app-v5/public/data';
@@ -171,19 +171,32 @@ function upload_(req) {
   if (!JENIS[jenis]) throw new Error('Jenis berkas tidak dikenal');
   const p = (l.peserta || {})[String(req.pid || '')];
   if (!p) throw new Error('Data peserta belum tersimpan. Isi data peserta dulu.');
-  const d = decode_(req), dir = folderPeserta_(l, p);
-  const lama = ((p.berkas || {})[jenis] || {}).id;
-  if (lama) { try { DriveApp.getFileById(lama).setTrashed(true); } catch (e) { } }
-  const nm = nama_(JENIS[jenis] + ' - ' + (p.nama || '')) + '.' + d.ext;
+  const d = decode_(req), dir = folderPeserta_(l, p), b = p.berkas || {};
+  /* gabung: ijazah fotokopi + SPTJM dalam SATU PDF (disusun aplikasi), menggantikan berkas ijazah & SPTJM lama. */
+  const gabung = !!req.gabung && jenis === 'ijazah' && d.mime === 'application/pdf';
+  const buang = gabung ? ['ijazah', 'surat'] : [jenis];
+  buang.forEach(function (j) {
+    const lama = (b[j] || {}).id; if (!lama) return;
+    // berkas yang masih dipakai jenis lain (mis. PDF gabungan ijazah + SPTJM) tidak dibuang
+    const dipakai = Object.keys(b).some(function (k) { return buang.indexOf(k) < 0 && b[k] && b[k].id === lama; });
+    if (!dipakai) { try { DriveApp.getFileById(lama).setTrashed(true); } catch (e) { } }
+  });
+  const nm = nama_((gabung ? 'Ijazah + SPTJM' : JENIS[jenis]) + ' - ' + (p.nama || '')) + '.' + d.ext;
   const f = dir.createFile(Utilities.newBlob(d.bytes, d.mime, nm));
-  f.setDescription('mk=' + req.key + ';pid=' + req.pid + ';jenis=' + jenis + ';oleh=' + (a.client ? 'client' : a.uid));
-  return { ok: true, id: f.getId(), name: nm, sz: d.bytes.length, mime: d.mime };
+  f.setDescription('mk=' + req.key + ';pid=' + req.pid + ';jenis=' + (gabung ? 'ijazah+surat' : jenis) + ';oleh=' + (a.client ? 'client' : a.uid));
+  return { ok: true, id: f.getId(), name: nm, sz: d.bytes.length, mime: d.mime, gabung: gabung };
 }
 
-/** lihat {key, id, idToken} → {dataUrl, name}: hanya marketing pemilik link / koordinator. */
+/** lihat {key, id, idToken | kode | pid} → {dataUrl, name}: marketing pemilik link / koordinator / admin web (kode);
+    client (tanpa akun, sebelum link tutup) hanya berkas ijazah/SPTJM pesertanya sendiri (pid), untuk menyusun PDF gabungan. */
 function lihat_(req) {
   const l = link_(req.key);
-  if (req.kode) { if (!adminOk_(req.kode)) throw new Error(PropertiesService.getScriptProperties().getProperty('KODE_ADMIN') ? 'Kode Akses admin salah. Samakan dengan Kode Akses Daftar Hadir (jalankan aturKodeAdmin).' : 'Kode Akses admin belum diatur di Apps Script marketing (jalankan aturKodeAdmin).'); } // admin web (panel admin)
+  if (!req.kode && !req.idToken && req.pid) {
+    if (Date.now() >= (+l.tutup || 0)) throw new Error('Pengisian lewat link sudah ditutup (H-1). Hubungi marketing Anda.');
+    const bp = ((l.peserta || {})[String(req.pid)] || {}).berkas || {}, id0 = String(req.id || '');
+    if (!['ijazah', 'surat'].some(function (j) { return bp[j] && bp[j].id === id0; })) throw new Error('Tidak berhak melihat berkas ini');
+  }
+  else if (req.kode) { if (!adminOk_(req.kode)) throw new Error(PropertiesService.getScriptProperties().getProperty('KODE_ADMIN') ? 'Kode Akses admin salah. Samakan dengan Kode Akses Daftar Hadir (jalankan aturKodeAdmin).' : 'Kode Akses admin belum diatur di Apps Script marketing (jalankan aturKodeAdmin).'); } // admin web (panel admin)
   else { const a = akun_(req.idToken); if (!a || !(a.koor || a.uid === l.mk)) throw new Error('Tidak berhak melihat berkas ini'); }
   const id = String(req.id || ''), milik = Object.keys(l.peserta || {}).some(function (k) { const b = (l.peserta[k] || {}).berkas || {}; return Object.keys(b).some(function (j) { return b[j] && b[j].id === id; }); });
   if (!milik) throw new Error('Berkas tidak termasuk link ini');
