@@ -271,7 +271,8 @@ function vMatriks() {
 /* Tombol Running (koordinator): kirim kegiatan ke Input Kegiatan Daftar Hadir PJK3 LPMI atau PJK3 LPMI JAWA BARAT (lewat mk_runreq, diproses panel admin web) */
 function runBox(j, lj, np) {
   const rq = (S.runReq || {})[j.id], ok = lj.reduce((n, l) => n + M.pesertaList(l).filter(p => M.lengkap(p, l.jadwal || j)).length, 0);
-  if (j.run && j.run.id) return `<div class="runb ok">✓ Sudah Running${j.run.pjk3 ? ' · ' + esc(M.PJK3_RUN[j.run.pjk3] || '') : ''}. Kegiatan sudah ada di Input Kegiatan Daftar Hadir.</div>`;
+  if (j.run && j.run.id) return `<div class="runb ok"><span>✓ Sudah Running${j.run.pjk3 ? ' · ' + esc(M.PJK3_RUN[j.run.pjk3] || '') : ''}. Kegiatan sudah ada di Input Kegiatan Daftar Hadir.</span>
+    <div class="row"><button class="btn sm" type="button" data-a="pdfTd" data-id="${j.id}"${S.pdfSibuk === j.id ? ' disabled' : ''}>${S.pdfSibuk === j.id ? 'Menyiapkan PDF…' : 'Unduh peserta terdaftar (PDF)'}</button></div></div>`;
   if (rq) return `<div class="runb tunggu"><span>${rq.err ? `Gagal diproses admin web: ${esc(rq.err)}` : `Menunggu diproses admin web <b>${esc(M.PJK3_RUN[rq.pjk3] || '')}</b>. Kegiatan masuk otomatis begitu panel admin web ${rq.pjk3 === 'jabar' ? 'LPMI02' : 'LPMI01'} / Admin Utama terbuka.`}</span><button class="btn out sm" type="button" data-a="runBatal" data-id="${j.id}">Batalkan</button></div>`;
   const siap = np > 0 && ok === np;
   return `<div class="runb"><span class="lb">Running ke Input Kegiatan</span>${siap ? '' : `<span class="hint">${np ? `${np - ok} dari ${np} peserta belum lengkap. Running bisa setelah semua peserta lengkap.` : 'Belum ada peserta.'}</span>`}
@@ -551,6 +552,11 @@ document.addEventListener('click', async e => {
       const d = M.runPayload(j, b.dataset.id, linksJ(b.dataset.id));
       await M.withTimeout(set(P(`mk_runreq/${b.dataset.id}`), { pjk3: pj, d, nama: j.nama || '', t: Date.now(), by: S.me.uid, byNama: S.me.nama || '' }));
       toast(`Running dikirim ke ${M.PJK3_RUN[pj]}. Kegiatan masuk Input Kegiatan saat panel admin web terbuka.`);
+    }
+    else if (a === 'pdfTd' && koor()) { // Daftar Peserta Terdaftar: semua peserta yang diinput client di jadwal ini (tanpa NIK)
+      const j = S.jadwal[b.dataset.id]; if (!j || S.pdfSibuk) return; S.pdfSibuk = b.dataset.id; render();
+      try { const r = await M.pdfTerdaftar(j, linksJ(b.dataset.id)); M.unduh(r.blob, r.nama); toast(`PDF ${r.n} peserta terdaftar diunduh.`); }
+      catch (er) { S.err = 'Gagal membuat PDF: ' + M.ramahErr(er); } finally { S.pdfSibuk = ''; render(); }
     }
     else if (a === 'runBatal' && koor()) { await M.withTimeout(remove(P(`mk_runreq/${b.dataset.id}`))); }
     else if (a === 'go') { const o = { ...b.dataset }; delete o.a; const s = o.s; delete o.s; S.p = null; if (s === 'set') S.msg = ''; go(s, o); }

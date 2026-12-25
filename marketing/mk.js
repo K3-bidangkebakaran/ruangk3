@@ -379,3 +379,48 @@ export function berkasHtml(p, j, o) {
   h += `</div>${o.err ? `<div class="err box" role="alert">${esc(o.err)}</div>` : ''}`;
   return { html: h, n, total: w.length };
 }
+
+/* ===== Daftar Peserta Terdaftar (PDF) – sesudah Running (2026-12-25, contoh dari Adrian) =====
+   Kop LPMI (img/kop-head.png, kop-foot.png), judul "DAFTAR NAMA PESERTA <kegiatan per alat/program>", tanggal, tabel NO/NAMA/INSTANSI/KETERANGAN (TERDAFTAR),
+   peserta urut A-Z per kelompok kegiatan, lalu halaman "E. PENUTUP" + QR Direktur Utama (sama dengan lembar Daftar Nama Peserta di Daftar Hadir). Tanpa NIK. */
+function muatPlugin(n) { // pustaka tambahan yang tidak punya nama global sendiri (plugin jsPDF)
+  return MUAT[n] || (MUAT[n] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = VENDOR(n); s.onload = () => res(); s.onerror = () => { delete MUAT[n]; s.remove(); rej(new Error('Pustaka PDF gagal dimuat. Periksa sinyal lalu coba lagi.')); }; document.head.appendChild(s); }));
+}
+const ASET = n => new URL('img/' + n, import.meta.url).href;
+async function gambarUrl(n) { const r = await fetch(ASET(n), { cache: 'force-cache' }); if (!r.ok) throw new Error('Gambar kop tidak bisa dimuat'); const b = new Uint8Array(await r.arrayBuffer()); return keUrl(b, 'image/png'); }
+export function kelompokTerdaftar(j, links) {
+  const g = new Map();
+  (links || []).forEach(l => pesertaList(l).forEach(p => { const jj = l.jadwal || j, t = jj.jenis, jud = String((t === 'angkat' || (PROG_BID[t] && t !== 'damkar') ? judulKelas(p, jj) : '') || judulJadwal(jj)).toUpperCase(); if (!g.has(jud)) g.set(jud, []); g.get(jud).push({ nama: String(p.nama || '').trim().toUpperCase(), pt: String(p.pt || l.pt || '').trim().toUpperCase() }); }));
+  return [...g.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([judul, ps]) => ({ judul, ps: ps.filter(x => x.nama).sort((a, b) => a.nama.localeCompare(b.nama) || a.pt.localeCompare(b.pt)) })).filter(x => x.ps.length);
+}
+export async function pdfTerdaftar(j, links) {
+  const grup = kelompokTerdaftar(j, links); if (!grup.length) throw new Error('Belum ada peserta.');
+  await muatJs('jspdf.umd.min.js', 'jspdf'); if (typeof window.jspdf.jsPDF.API.autoTable !== 'function') { await muatPlugin('jspdf.plugin.autotable.min.js'); }
+  const [kh, kf, qr] = await Promise.all([gambarUrl('kop-head.png'), gambarUrl('kop-foot.png'), gambarUrl('qr-direktur.png')]);
+  const doc = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4' }), W = 210, H = 297, HH = W * 172 / 996, FH = W * 84 / 996;
+  const kop = () => { doc.addImage(kh, 'PNG', 0, 0, W, HH); doc.addImage(kf, 'PNG', 0, H - FH, W, FH); };
+  const tgl = rentang(j.mulai, j.selesai).toUpperCase().replace(/\s*\u2013\s*/g, ' \u2013 ');
+  grup.forEach((g, gi) => {
+    if (gi) doc.addPage(); kop();
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(12.5);
+    const t = doc.splitTextToSize('DAFTAR NAMA PESERTA ' + g.judul, 160); let y = HH + 12;
+    t.forEach(s => { doc.text(s, W / 2, y, { align: 'center' }); y += 6; }); y += 1; doc.text(tgl, W / 2, y, { align: 'center' }); y += 5;
+    doc.autoTable({
+      startY: y, margin: { left: 10, right: 10, top: HH + 8, bottom: FH + 6 }, theme: 'grid',
+      head: [['NO', 'NAMA', 'INSTANSI', 'KETERANGAN']], body: g.ps.map((p, i) => [String(i + 1), p.nama, p.pt, 'TERDAFTAR']),
+      styles: { font: 'helvetica', fontSize: 9, textColor: [0, 0, 0], lineColor: [0, 0, 0], lineWidth: 0.2, cellPadding: { top: 1.1, bottom: 1.1, left: 1.8, right: 1.8 }, valign: 'middle' },
+      headStyles: { fillColor: [255, 255, 0], textColor: [0, 32, 96], fontStyle: 'bold', halign: 'center' },
+      columnStyles: { 0: { cellWidth: 10, halign: 'center' }, 1: { cellWidth: 64 }, 2: { cellWidth: 89, halign: 'center' }, 3: { cellWidth: 27, halign: 'center' } },
+      didDrawPage: () => kop()
+    });
+  });
+  doc.addPage(); kop();
+  let y = HH + 12; doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+  doc.text('E.   PENUTUP', 16, y); doc.text('Demikian Laporan ini kami sampaikan dengan data yang sebenar benarnya', 22, y + 5);
+  const cx = 148; y += 16; doc.text('HORMAT KAMI,', cx, y, { align: 'center' }); doc.text('LINTAS PENGEMBANGAN MANAJEMEN INDONESIA', cx, y + 5, { align: 'center' });
+  doc.addImage(qr, 'PNG', cx - 13, y + 6.5, 26, 26); doc.setFont('helvetica', 'bold'); const nm = 'CHRISTIEN CHANDRA PANCA', w = doc.getTextWidth(nm);
+  doc.text(nm, cx, y + 37, { align: 'center' }); doc.setLineWidth(0.3); doc.line(cx - w / 2, y + 38, cx + w / 2, y + 38);
+  doc.setFont('helvetica', 'normal'); doc.text('DIREKTUR UTAMA', cx, y + 42.5, { align: 'center' });
+  const n = grup.reduce((a, g) => a + g.ps.length, 0);
+  return { blob: doc.output('blob'), nama: `Daftar Peserta Terdaftar ${grup.length === 1 ? grup[0].judul : judulJadwal(j)} ${rentang(j.mulai, j.selesai)}.pdf`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' '), n };
+}
