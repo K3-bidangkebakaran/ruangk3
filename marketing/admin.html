@@ -84,6 +84,8 @@ import { getDatabase, ref, set, update, remove, onValue } from 'https://www.gsta
 
 const cfg = { apiKey: 'AIzaSyA2ow2lR4Z3lX7zBcZC5Xg3eWlDm7KNAAg', authDomain: 'portal-k3-bidang-kebakaran.firebaseapp.com', databaseURL: 'https://portal-k3-bidang-kebakaran-default-rtdb.asia-southeast1.firebasedatabase.app', projectId: 'portal-k3-bidang-kebakaran', storageBucket: 'portal-k3-bidang-kebakaran.firebasestorage.app', messagingSenderId: '497833559757', appId: '1:497833559757:web:01c2de15cd5f56dbb18b84' };
 const ROOT = 'artifacts/k3-kebakaran-app-v5/public/data';
+const PJ = (() => { try { return window.parent !== window ? (window.parent.__rk3Pjk3 || '') : ''; } catch (e) { return ''; } })(); // 'jabar' = admin LPMI02 (hanya akun PJK3 LPMI Jawa Barat), 'lpmi'/'' = LPMI01 / Admin Utama (semua)
+const PJN = { lpmi: 'PJK3 LPMI', jabar: 'PJK3 LPMI Jawa Barat' }, pjOf = p => p && p.pjk3 === 'jabar' ? 'jabar' : 'lpmi';
 const NODE = 'mk_akun'; // akun aplikasi marketing: {nama, user, hp, peran: 'marketing'|'koordinator', aktif, dibuat} (uid = Firebase Auth email/kata sandi)
 const DOMAIN = 'marketing.ruangk3.com';
 const PERAN = { marketing: 'Marketing', koordinator: 'Koordinator marketing' };
@@ -123,10 +125,10 @@ function render(fresh) {
 }
 
 function view() {
-  const semua = Object.entries(AK).map(([u, p]) => ({ uid: u, ...p, peran: p.peran === 'koordinator' ? 'koordinator' : 'marketing' })).sort((a, b) => (a.peran === b.peran ? 0 : a.peran === 'koordinator' ? -1 : 1) || String(a.nama).localeCompare(String(b.nama)));
+  const semua = Object.entries(AK).filter(([, p]) => PJ !== 'jabar' || pjOf(p) === 'jabar').map(([u, p]) => ({ uid: u, ...p, peran: p.peran === 'koordinator' ? 'koordinator' : 'marketing' })).sort((a, b) => (a.peran === b.peran ? 0 : a.peran === 'koordinator' ? -1 : 1) || String(a.nama).localeCompare(String(b.nama)));
   const n = k => semua.filter(p => p.peran === k).length, aktif = semua.filter(p => p.aktif !== false).length;
   const list = ST.f ? semua.filter(p => p.peran === ST.f) : semua;
-  const rows = list.map(p => `<tr><td><b>${esc(p.nama)}</b></td><td><select data-peran="${p.uid}" aria-label="Peran ${esc(p.nama)}">${Object.entries(PERAN).map(([k, l]) => `<option value="${k}"${p.peran === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td><td>${esc(p.user || '')}</td><td>${esc(p.hp || '–')}</td><td>${p.aktif === false ? '<span class="pill bad">Nonaktif</span>' : '<span class="pill ok">Aktif</span>'}</td><td>${esc(waktuFmt(p.dibuat))}</td>
+  const rows = list.map(p => `<tr><td><b>${esc(p.nama)}</b></td><td><select data-peran="${p.uid}" aria-label="Peran ${esc(p.nama)}">${Object.entries(PERAN).map(([k, l]) => `<option value="${k}"${p.peran === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td>${PJ === 'jabar' ? '' : `<td><select data-pj="${p.uid}" aria-label="PJK3 ${esc(p.nama)}">${Object.entries(PJN).map(([k, l]) => `<option value="${k}"${pjOf(p) === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td>`}<td>${esc(p.user || '')}</td><td>${esc(p.hp || '–')}</td><td>${p.aktif === false ? '<span class="pill bad">Nonaktif</span>' : '<span class="pill ok">Aktif</span>'}</td><td>${esc(waktuFmt(p.dibuat))}</td>
     <td><div class="row" style="flex-wrap:nowrap"><button class="btn sm" data-a="reset" data-u="${p.uid}">Reset kata sandi</button><button class="btn sm ${p.aktif === false ? '' : 'bad'}" data-a="toggle" data-u="${p.uid}">${p.aktif === false ? 'Aktifkan' : 'Nonaktifkan'}</button><button class="btn sm bad" data-a="hapus" data-u="${p.uid}" aria-label="Hapus akun ${esc(p.nama)}">${ST.hapus === p.uid ? 'Yakin hapus?' : 'Hapus'}</button></div></td></tr>`).join('');
   const seg = [['', 'Semua', semua.length], ['koordinator', 'Koordinator', n('koordinator')], ['marketing', 'Marketing', n('marketing')]].map(([k, l, c]) => `<button type="button" data-f="${k}" aria-pressed="${ST.f === k}">${l} (${c})</button>`).join('');
   return `<div class="stack">
@@ -137,6 +139,7 @@ function view() {
       <div class="grid">
         <div class="field"><label for="aNama">Nama lengkap</label><input id="aNama" required placeholder="Nama sesuai KTP"></div>
         <div class="field"><label for="aPeran">Peran</label><select id="aPeran"><option value="marketing">Marketing</option><option value="koordinator">Koordinator marketing</option></select></div>
+        ${PJ === 'jabar' ? '' : `<div class="field"><label for="aPj">PJK3</label><select id="aPj">${Object.entries(PJN).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select><span class="h">Marketing & koordinator hanya melihat jadwal PJK3-nya sendiri.</span></div>`}
         <div class="field"><label for="aUser">Email atau username</label><input id="aUser" required autocapitalize="none" spellcheck="false" placeholder="nama@gmail.com atau nama"><span class="h">Dipakai untuk masuk di aplikasi. Email asli memungkinkan reset kata sandi lewat email; tanpa @ akan menjadi <code>username@${DOMAIN}</code>.</span></div>
         <div class="field"><label for="aPw">Kata sandi awal</label><input id="aPw" type="password" required minlength="6" autocomplete="new-password"><span class="h">Minimal 6 karakter.</span></div>
         <div class="field"><label for="aHp">No. HP / WhatsApp (opsional)</label><input id="aHp" inputmode="tel"></div>
@@ -144,7 +147,7 @@ function view() {
       <div id="aErr" class="note bad hide"></div>
       <div class="row"><button class="btn pri" type="submit" id="aBtn">Buat akun</button></div></form>
     <div class="card stack"><div class="row between"><h3>Akun marketing &amp; koordinator</h3><div class="seg" role="group" aria-label="Saring peran">${seg}</div></div>
-      ${list.length ? `<div class="tw"><table class="t" style="min-width:760px"><thead><tr><th>Nama</th><th>Peran</th><th>Masuk dengan</th><th>HP</th><th>Status</th><th>Dibuat</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${semua.length ? 'Tidak ada akun dengan peran ini.' : 'Belum ada akun. Isi formulir di atas untuk membuat akun pertama.'}</div>`}
+      ${list.length ? `<div class="tw"><table class="t" style="min-width:760px"><thead><tr><th>Nama</th><th>Peran</th>${PJ === 'jabar' ? '' : '<th>PJK3</th>'}<th>Masuk dengan</th><th>HP</th><th>Status</th><th>Dibuat</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : `<div class="empty">${semua.length ? 'Tidak ada akun dengan peran ini.' : 'Belum ada akun. Isi formulir di atas untuk membuat akun pertama.'}</div>`}
       <small>Akun yang dinonaktifkan tidak bisa masuk dan tidak bisa mengirim data. <b>Hapus</b> (ketuk 2 kali) membuang akun dari daftar: ia tidak bisa masuk lagi, data client & peserta yang sudah dibuatnya tetap ada. Email/username akun yang dihapus tidak bisa dipakai untuk akun baru (pakai email/username lain).</small></div></div>`;
 }
 
@@ -164,6 +167,8 @@ document.addEventListener('click', async e => {
   }
 });
 document.addEventListener('change', async e => {
+  const sp = e.target.closest('[data-pj]');
+  if (sp && AK[sp.dataset.pj] && PJ !== 'jabar') { const p = AK[sp.dataset.pj]; try { await withTimeout(update(P(`${NODE}/${sp.dataset.pj}`), { pjk3: sp.value === 'jabar' ? 'jabar' : 'lpmi' })); setMsg(`${p.nama} kini ${PJN[sp.value]}.`); } catch (er) { setMsg('Gagal mengubah PJK3: ' + er.message); render(); } return; }
   const s = e.target.closest('[data-peran]'); if (!s) return;
   const p = AK[s.dataset.peran]; if (!p) return;
   try { await withTimeout(update(P(`${NODE}/${s.dataset.peran}`), { peran: s.value })); setMsg(`${p.nama} kini ${PERAN[s.value]}.`); } catch (er) { setMsg('Gagal mengubah peran: ' + er.message); render(); }
@@ -179,7 +184,7 @@ document.addEventListener('submit', async e => {
   try {
     const a2 = getAuth(initializeApp(cfg, 'mk-pembuat-' + uid()));
     const cred = await withTimeout(createUserWithEmailAndPassword(a2, email, pw));
-    await withTimeout(set(P(`${NODE}/${cred.user.uid}`), { nama, user: email, hp, peran, aktif: true, dibuat: Date.now() }));
+    await withTimeout(set(P(`${NODE}/${cred.user.uid}`), { nama, user: email, hp, peran, aktif: true, dibuat: Date.now(), pjk3: PJ === 'jabar' ? 'jabar' : (($('#aPj') || {}).value === 'jabar' ? 'jabar' : 'lpmi') }));
     await signOut(a2).catch(() => {});
     setMsg(`Akun ${PERAN[peran]} ${nama} dibuat. Masuk dengan "${raw}" dan kata sandi awalnya.`);
   } catch (er) {

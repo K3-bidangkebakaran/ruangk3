@@ -68,6 +68,9 @@ table.t{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
 .crumb button{border:0;background:none;color:#1565C0;font-weight:700;padding:4px 2px;cursor:pointer}
 .crumb span{color:var(--muted)}
 .t tbody tr.klik{cursor:pointer}.t tbody tr.klik:hover td{background:#F6F8FB}
+.pjsec{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.pjh{margin:0;font-size:14px;letter-spacing:.04em;padding:4px 12px;border-radius:8px;display:inline-block}
+.pjh.lpmi{background:#E8F1FF;color:#0F4C9C}.pjh.jabar{background:#E9F7EE;color:#14632F}
 .ntf{display:inline-block;margin:4px 0 0 8px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.4;vertical-align:middle;white-space:nowrap}
 .ntf.tk{background:#FFF1E0;color:#9A4A00;border:1px solid #F5B66B}
 .ntf.up{background:#E6F0FF;color:#0F4C9C;border:1px solid #8DB5EC}
@@ -91,7 +94,12 @@ const { $, esc } = M;
 const { auth, P } = M.fb('mk-rekap');
 const S = { runSibuk: '', user: null, me: null, meErr: '', jadwal: {}, links: {}, ok: { j: false, l: false }, drive: '', err: '', msg: '', v: 'keg', jid: '', key: '', pid: '', q: '', fMk: '', sibuk: '' };
 const unsub = [];
-const jadwalList = () => Object.entries(S.jadwal).map(([id, j]) => ({ id, ...j })).sort((a, b) => String(b.mulai).localeCompare(String(a.mulai)) || String(a.nama).localeCompare(String(b.nama)));
+/* PJK3 (2026-12-25): jadwal mk_jadwal.pjk3 'jabar' = PJK3 LPMI Jawa Barat, lainnya PJK3 LPMI. Admin web Utama/LPMI01 melihat kedua bagian,
+   admin web LPMI02 hanya bagian Jawa Barat, koordinator hanya PJK3 akunnya. */
+const PJ_WEB = (() => { try { return window.parent !== window ? (window.parent.__rk3Pjk3 || '') : ''; } catch (e) { return ''; } })();
+const PJN = { lpmi: 'PJK3 LPMI', jabar: 'PJK3 LPMI JAWA BARAT' }, pjkJ = j => j && j.pjk3 === 'jabar' ? 'jabar' : 'lpmi';
+const pjBoleh = () => S.me && S.me.admin ? (PJ_WEB === 'jabar' ? ['jabar'] : ['lpmi', 'jabar']) : [S.me && S.me.pjk3 === 'jabar' ? 'jabar' : 'lpmi'];
+const jadwalList = () => Object.entries(S.jadwal).filter(([, j]) => j && pjBoleh().includes(pjkJ(j))).map(([id, j]) => ({ id, ...j })).sort((a, b) => String(b.mulai).localeCompare(String(a.mulai)) || String(a.nama).localeCompare(String(b.nama)));
 const linksJ = jid => Object.entries(S.links).filter(([, l]) => l && l.jid === jid).map(([k, l]) => ({ ...l, key: k })).sort((a, b) => String(a.pt).localeCompare(String(b.pt)));
 const pesertaJ = jid => linksJ(jid).flatMap(l => M.pesertaList(l).map(p => ({ ...p, l })));
 const toastMsg = m => { S.msg = m; render(); clearTimeout(S._t); S._t = setTimeout(() => { S.msg = ''; render(); }, 3500); };
@@ -158,7 +166,7 @@ function kirimRun(jid) {
   const j = S.jadwal[jid]; if (!j) return;
   const ps = pesertaJ(jid).map(x => { const jj = x.l.jadwal || j; return { nama: x.nama || '', pt: x.pt || x.l.pt || '', kelas: M.kelasPeserta(x, jj), alat: x.alat || '', kls: x.kls || '', hp: x.hp || '', mk: x.l.mkNama || '', top: M.topTxt(x.l) }; });
   S.runSibuk = jid; render();
-  window.parent.postMessage({ rk3: 'mk-running', d: { jid, jenis: j.jenis || 'lain', kelasDamkar: j.kelasDamkar || '', prog: j.prog || [], nama: j.nama || '', mulai: j.mulai, selesai: j.selesai || j.mulai, tempat: j.tempat || '', zona: j.zona || 'WITA', peserta: ps } }, location.origin);
+  window.parent.postMessage({ rk3: 'mk-running', d: { jid, jenis: j.jenis || 'lain', kelasDamkar: j.kelasDamkar || '', prog: j.prog || [], nama: j.nama || '', mulai: j.mulai, selesai: j.selesai || j.mulai, tempat: j.tempat || '', zona: j.zona || 'WITA', peserta: ps, pjk3: pjkJ(j) } }, location.origin);
   setTimeout(() => { if (S.runSibuk === jid) { S.runSibuk = ''; S.err = 'Aplikasi Daftar Hadir belum menanggapi. Pastikan Google Drive Daftar Hadir terhubung, lalu coba lagi.'; render(); } }, 60000);
 }
 window.addEventListener('message', async e => {
@@ -176,12 +184,14 @@ function notifKeg(j, ls) {
 }
 function vKeg() {
   const q = S.q.trim().toLowerCase(), js = jadwalList().filter(j => !q || `${j.nama} ${j.tempat || ''}`.toLowerCase().includes(q));
-  const rows = js.map(j => { const ls = linksJ(j.id), ps = ls.flatMap(l => M.pesertaList(l).map(p => ({ p, l }))), ok = ps.filter(x => M.lengkap(x.p, x.l.jadwal || j)).length;
-    return `<tr class="klik" data-a="buka" data-jid="${j.id}"><td><button class="lk" data-a="buka" data-jid="${j.id}">${esc(j.nama)}</button>${notifKeg(j, ls)}</td><td>${esc(M.rentang(j.mulai, j.selesai, true))}</td><td>${esc(j.tempat || '–')}</td><td class="num">${ls.length}</td><td class="num">${ps.length}</td><td>${ps.length ? `<span class="pill ${ok === ps.length ? 'ok' : 'warn'}">${ok} dari ${ps.length} lengkap</span>` : '<span class="pill">Belum ada</span>'}</td>${diPanel ? `<td>${tombolRun(j)}</td>` : ''}</tr>`; }).join('');
+  const baris = j => { const ls = linksJ(j.id), ps = ls.flatMap(l => M.pesertaList(l).map(p => ({ p, l }))), ok = ps.filter(x => M.lengkap(x.p, x.l.jadwal || j)).length;
+    return `<tr class="klik" data-a="buka" data-jid="${j.id}"><td><button class="lk" data-a="buka" data-jid="${j.id}">${esc(j.nama)}</button>${notifKeg(j, ls)}</td><td>${esc(M.rentang(j.mulai, j.selesai, true))}</td><td>${esc(j.tempat || '–')}</td><td class="num">${ls.length}</td><td class="num">${ps.length}</td><td>${ps.length ? `<span class="pill ${ok === ps.length ? 'ok' : 'warn'}">${ok} dari ${ps.length} lengkap</span>` : '<span class="pill">Belum ada</span>'}</td>${diPanel ? `<td>${tombolRun(j)}</td>` : ''}</tr>`; };
+  const tabel = list => `<div class="tw"><table class="t"><thead><tr><th>Nama kegiatan</th><th>Tanggal</th><th>Tempat</th><th class="num">Client</th><th class="num">Peserta</th><th>Kelengkapan</th>${diPanel ? '<th></th>' : ''}</tr></thead><tbody>${list.map(baris).join('')}</tbody></table></div>`;
+  const bag = pjBoleh(), isi = bag.map(pj => { const l = js.filter(j => pjkJ(j) === pj); return bag.length > 1 ? `<section class="pjsec"><div class="row between"><h4 class="pjh ${pj}">${PJN[pj]}</h4><small>${l.length} kegiatan</small></div>${l.length ? tabel(l) : '<div class="empty">Belum ada kegiatan.</div>'}</section>` : (l.length ? tabel(l) : ''); }).join('');
   return `<div class="stack">${kepala('<span>Rekap Kegiatan Marketing</span>')}${atas()}
     <div class="card stack"><div class="row between"><h3>Kegiatan dari koordinator marketing</h3><small>${js.length} kegiatan</small></div>
       <div class="field" style="max-width:360px"><label for="q">Cari kegiatan</label><input id="q" data-a2="q" value="${esc(S.q)}" placeholder="Nama kegiatan atau tempat"></div>
-      ${rows ? `<div class="tw"><table class="t"><thead><tr><th>Nama kegiatan</th><th>Tanggal</th><th>Tempat</th><th class="num">Client</th><th class="num">Peserta</th><th>Kelengkapan</th>${diPanel ? '<th></th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>` : '<div class="empty">Belum ada kegiatan.</div>'}
+      ${isi || '<div class="empty">Belum ada kegiatan.</div>'}
       <small>Klik nama kegiatan untuk melihat daftar peserta.</small></div></div>`;
 }
 function vPes() {
