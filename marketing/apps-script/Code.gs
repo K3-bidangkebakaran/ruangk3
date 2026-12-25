@@ -14,7 +14,7 @@
  *  - marketing / koordinator mengirim idToken Firebase; akun harus terdaftar & aktif di `mk_akun`,
  *    marketing hanya untuk link miliknya, koordinator untuk semua link.
  */
-const API_VER = 2;
+const API_VER = 3;
 const FB_API_KEY = 'AIzaSyA2ow2lR4Z3lX7zBcZC5Xg3eWlDm7KNAAg'; // kunci web Firebase (publik, sama dengan yang ada di aplikasi)
 const FB_DB = 'https://portal-k3-bidang-kebakaran-default-rtdb.asia-southeast1.firebasedatabase.app';
 const FB_ROOT = 'artifacts/k3-kebakaran-app-v5/public/data';
@@ -33,6 +33,16 @@ function setup() {
   Logger.log('Folder berkas: ' + root.getName() + ' di dalam "' + (ps.hasNext() ? ps.next().getName() : '-') + '" → ' + root.getUrl());
   Logger.log('Siap. Deploy sebagai Web app lalu tempel URL-nya di aplikasi marketing (akun Koordinator → Pengaturan).');
 }
+
+/** Sekali jalan di editor: Kode Akses admin web (SAMA dengan Kode Akses Daftar Hadir = Script Property TOKEN proyek Daftar Hadir).
+ *  Dipakai menu Rekap Kegiatan Marketing di panel admin untuk mengunduh berkas peserta tanpa login koordinator. JANGAN commit kode asli. */
+function aturKodeAdmin() {
+  const KODE = 'TEMPEL_KODE_AKSES_DAFTAR_HADIR';
+  if (/^TEMPEL_/.test(KODE) || KODE.length < 6) throw new Error('Ganti TEMPEL_KODE_AKSES_DAFTAR_HADIR dengan Kode Akses Daftar Hadir dulu');
+  PropertiesService.getScriptProperties().setProperty('KODE_ADMIN', KODE);
+  Logger.log('Kode Akses admin tersimpan. Unduh berkas di Rekap Kegiatan Marketing (panel admin) siap.');
+}
+function adminOk_(kode) { const k = PropertiesService.getScriptProperties().getProperty('KODE_ADMIN'); return !!k && String(kode || '') === k; }
 
 function doGet() { return out_({ ok: true, ver: API_VER, app: 'marketing-lpmi' }); }
 
@@ -172,8 +182,9 @@ function upload_(req) {
 
 /** lihat {key, id, idToken} → {dataUrl, name}: hanya marketing pemilik link / koordinator. */
 function lihat_(req) {
-  const l = link_(req.key), a = akun_(req.idToken);
-  if (!a || !(a.koor || a.uid === l.mk)) throw new Error('Tidak berhak melihat berkas ini');
+  const l = link_(req.key);
+  if (req.kode) { if (!adminOk_(req.kode)) throw new Error(PropertiesService.getScriptProperties().getProperty('KODE_ADMIN') ? 'Kode Akses admin salah. Samakan dengan Kode Akses Daftar Hadir (jalankan aturKodeAdmin).' : 'Kode Akses admin belum diatur di Apps Script marketing (jalankan aturKodeAdmin).'); } // admin web (panel admin)
+  else { const a = akun_(req.idToken); if (!a || !(a.koor || a.uid === l.mk)) throw new Error('Tidak berhak melihat berkas ini'); }
   const id = String(req.id || ''), milik = Object.keys(l.peserta || {}).some(function (k) { const b = (l.peserta[k] || {}).berkas || {}; return Object.keys(b).some(function (j) { return b[j] && b[j].id === id; }); });
   if (!milik) throw new Error('Berkas tidak termasuk link ini');
   const f = DriveApp.getFileById(id), b = f.getBlob();
