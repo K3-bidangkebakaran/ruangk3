@@ -153,7 +153,7 @@ function tombolRun(j, besar) {
 }
 function kirimRun(jid) {
   const j = S.jadwal[jid]; if (!j) return;
-  const ps = pesertaJ(jid).map(x => { const jj = x.l.jadwal || j; return { nama: x.nama || '', pt: x.pt || x.l.pt || '', kelas: M.kelasPeserta(x, jj), alat: x.alat || '', kls: x.kls || '' }; });
+  const ps = pesertaJ(jid).map(x => { const jj = x.l.jadwal || j; return { nama: x.nama || '', pt: x.pt || x.l.pt || '', kelas: M.kelasPeserta(x, jj), alat: x.alat || '', kls: x.kls || '', hp: x.hp || '', mk: x.l.mkNama || '', top: M.topTxt(x.l) }; });
   S.runSibuk = jid; render();
   window.parent.postMessage({ rk3: 'mk-running', d: { jid, jenis: j.jenis || 'lain', kelasDamkar: j.kelasDamkar || '', prog: j.prog || [], nama: j.nama || '', mulai: j.mulai, selesai: j.selesai || j.mulai, tempat: j.tempat || '', zona: j.zona || 'WITA', peserta: ps } }, location.origin);
   setTimeout(() => { if (S.runSibuk === jid) { S.runSibuk = ''; S.err = 'Aplikasi Daftar Hadir belum menanggapi. Pastikan Google Drive Daftar Hadir terhubung, lalu coba lagi.'; render(); } }, 60000);
@@ -191,10 +191,10 @@ function vPes() {
 }
 function dataP(x, j) {
   const jj = x.l.jadwal || j;
-  return [['Nama peserta', x.nama], ['NIK', x.nik], ['Tempat lahir', x.tempat], ['Tanggal lahir', x.tgl], ['Tempat, tanggal lahir', [x.tempat, x.tgl].filter(Boolean).join(', ')],
+  return [['Nama peserta', x.nama], ['NIK', x.nik], ['Tempat lahir', x.tempat], ['Tanggal lahir', x.tgl], ['No. HP / WhatsApp', x.hp], ['Tempat, tanggal lahir', [x.tempat, x.tgl].filter(Boolean).join(', ')],
     ...(M.kelasPeserta(x, jj) ? [[jj.jenis === 'angkat' ? 'Jenis alat & kelas' : 'Program / kelas', M.kelasPeserta(x, jj)]] : []),
     ['Kegiatan', M.judulKelas(x, jj) || jj.nama], ['Tanggal kegiatan', M.rentang(jj.mulai, jj.selesai)], ['Perusahaan', x.pt || x.l.pt], ['Alamat perusahaan', x.alamat],
-    ['Ijazah', x.ijazah === 'kopi' ? 'Fotokopi legalisir' : 'Asli'], ['Marketing', x.l.mkNama], ['Diisi oleh', x.by === 'client' ? 'Client (link)' : 'Marketing']].map(([k, v]) => [k, String(v || '')]);
+    ['Ijazah', x.ijazah === 'kopi' ? 'Fotokopi legalisir' : 'Asli'], ['Marketing', x.l.mkNama], ['Time of payment', M.topTxt(x.l)], ['Diisi oleh', x.by === 'client' ? 'Client (link)' : 'Marketing']].map(([k, v]) => [k, String(v || '')]);
 }
 function vDet() {
   const l = S.links[S.key], x0 = l && (l.peserta || {})[S.pid], j = S.jadwal[S.jid] || (l && l.jadwal) || {};

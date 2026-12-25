@@ -32,7 +32,7 @@ Tidak ada input kegiatan terpisah untuk PIC. Kegiatan yang dihapus di Input Kegi
 
 | Node | Isi |
 |---|---|
-| `dh_pic/{uid}` | profil PIC `{nama, user, hp, aktif, dibuat}` (uid = Firebase Auth email/kata sandi) |
+| `dh_pic/{uid}` | profil PIC `{nama, user, hp, aktif, dibuat, pjk3}` (`pjk3: 'jabar'` = PIC PJK3 LPMI Jawa Barat, hanya melihat kegiatan `dh_kegiatan` ber-`pjk3: 'jabar'`; kosong = PJK3 LPMI) (uid = Firebase Auth email/kata sandi) |
 | `dh_kegiatan/{kid}` | dari Input Kegiatan: `{nama, tgl[], tempat, kota, jamMulai, jamSelesai, zona, peserta[{id,nama,instansi,batal}], dibuat, upd}` |
 | `dh_hasil/{kid}/{uid}` | hasil satu akun PIC (tanda saja): `{batal{pid:true/false}, hadir{pid:{tanggal:1}}, foto{pid:1}, ttdPic, ttdPicNama, picNama, upd, rev, picUid}` |
 | `dh_media/{kid}/{kunci}` | gambar (dataURL): `s_<pid>_<tanggal>` TTD peserta, `f_<pid>` foto, `pic` TTD PIC |

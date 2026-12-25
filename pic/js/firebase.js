@@ -3,7 +3,7 @@
 // supaya sesi login PIC tidak tercampur dengan sesi admin/peserta di halaman utama (satu origin).
 //
 // Data di Realtime Database (di bawah artifacts/k3-kebakaran-app-v5/public/data):
-//   dh_pic/{uid}              profil akun PIC {nama, user, hp, aktif, dibuat}          (dikelola admin utama)
+//   dh_pic/{uid}              profil akun PIC {nama, user, hp, aktif, dibuat, pjk3 ('jabar' = PJK3 LPMI Jawa Barat)}          (dikelola admin utama)
 //   dh_kegiatan/{kid}         kegiatan dari lembar Input Kegiatan (aplikasi Daftar Hadir) {nama, tgl[], tempat, peserta[{id,nama,instansi,batal}], upd}
 //                             -> SEMUA akun PIC membaca semua kegiatan; hanya aplikasi Daftar Hadir (admin) yang menulisnya
 //   dh_hasil/{kid}/{uid}      hasil kerja satu akun PIC {batal, hadir, foto, ttdPic, ttdPicNama, picNama, upd, rev, picUid}
@@ -65,7 +65,7 @@ window.PicFB = {
       await signOut(auth).catch(() => {});
       throw p ? fail('inactive', 'Akun ini dinonaktifkan. Hubungi admin utama.') : fail('not_pic', 'Akun ini belum terdaftar sebagai PIC. Hubungi admin utama.');
     }
-    return { uid: cred.user.uid, nama: p.nama || user, user: p.user || user };
+    return { uid: cred.user.uid, nama: p.nama || user, user: p.user || user, ...(p.pjk3 === 'jabar' ? { pjk3: 'jabar' } : {}) };
   },
   async logout() { await signOut(auth); },
   // cek profil (akun masih aktif?) – mengembalikan null bila dihapus

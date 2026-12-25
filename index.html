@@ -864,6 +864,7 @@
         .tlk-det{margin-top:14px;padding:16px 18px}.tlk-det h3{margin:0 0 6px;font-size:18px;font-weight:700}
         .tlk-det dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:10px 0 0;font-size:14px}.tlk-det dt{color:#64748b}.tlk-det dd{margin:0}.tlk-det ul{margin:0;padding-left:18px;list-style:disc}
         .tlk-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.tlk-act button{min-height:40px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;padding:0 14px;font-size:14px;cursor:pointer}.tlk-act .p{background:#1f4e8c;border-color:#1f4e8c;color:#fff}
+        .tlk-note{align-self:center;font-size:13px;color:#64748b;margin-right:auto}
         .tlk-note{margin:12px 2px 0;font-size:12.5px;color:#64748b}
         .tlk button:focus-visible,.tlk select:focus-visible,.tlk tr:focus-visible{outline:2px solid #22c55e;outline-offset:2px}
         @media (max-width:640px){.tlk-cal .c{min-height:64px}.tlk-cal .ev small{display:none}.tlk-cal .ev small.ins{display:none}.tlk-cal .ev{font-size:11px;padding:2px 4px}.tlk-t thead{display:none}.tlk-t tr{display:grid;padding:8px 0}.tlk-t td{border:0;padding:2px 12px}.tlk-t td::before{content:attr(data-l);display:block;font-size:11px;color:#94a3b8}.tlk-bar .tlk-new{margin-left:0}}
@@ -1865,7 +1866,7 @@
                 <div id="dh-head-st" class="hidden" style="align-items:center;gap:8px;flex-wrap:wrap;margin-left:auto;margin-right:12px"><span id="dh-st-chips" style="display:contents"></span>
                     <button type="button" id="btn-dh-app-muat" class="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-md text-xs font-bold">Muat ulang</button>
                     <button type="button" id="btn-dh-app-penuh" class="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-md text-xs font-bold">Layar penuh</button>
-                    <button type="button" id="btn-lpmi-reset-pw" class="hidden px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 rounded-md text-[11px] font-bold" title="Mengembalikan password login Admin LPMI (Faros) ke LPMI01 bila lupa">Reset password Admin LPMI</button></div>
+                    <button type="button" id="btn-lpmi-reset-pw" class="hidden px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 rounded-md text-[11px] font-bold" title="Mengembalikan password login Admin LPMI (Faros) ke LPMI01 bila lupa">Reset password LPMI01</button><button type="button" id="btn-lpmi2-reset-pw" class="hidden px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 rounded-md text-[11px] font-bold" title="Mengembalikan password login Admin LPMI Jawa Barat ke LPMI02 bila lupa">Reset password LPMI02</button></div>
                 <div class="flex items-center space-x-3 md:border-l md:border-slate-200 md:pl-4">
                     <button type="button" id="btn-lpmi-ubah-pw" onclick="window.bukaUbahPasswordLpmi()" class="hidden px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-md text-xs font-bold">Ubah Password</button>
                     <div class="text-right hidden sm:block"><p id="admin-name-display" class="text-sm font-bold text-slate-900 leading-none">Admin</p><p id="admin-role-display" class="text-[10px] uppercase font-bold tracking-wider text-safety-600 mt-0.5">Role</p></div>
@@ -4815,10 +4816,12 @@
             window.__rk3AdminUtama = isUtama; window.__rk3AdminPeran = role; try { window.RK3Maint && window.RK3Maint.periksa(); } catch (e) {} // peran admin: pemberitahuan pemeliharaan terjadwal tampil untuk admin selain Admin Utama // Admin Utama tidak tertutup layar pemeliharaan
             setTimeout(() => { if (typeof window.siapkanKalenderKegiatan === 'function') window.siapkanKalenderKegiatan(); }, 1500); // kalender Input Kegiatan (pustaka dimuat sesuai kebutuhan)
             const isLpmi = role === 'admin_lpmi';
+            window.__rk3Pjk3 = isLpmi ? (currentUser && currentUser.pjk3 === 'jabar' ? 'jabar' : 'lpmi') : ''; // PJK3 akun: 'jabar' = LPMI02 (hanya kegiatannya sendiri), 'lpmi' = LPMI01, '' = Admin Utama (semua)
             // Sisa tampilan khusus Admin LPMI dari login sebelumnya dikembalikan dulu
             document.querySelectorAll('[data-lpmi-hid]').forEach(el => { el.classList.remove('hidden'); el.removeAttribute('data-lpmi-hid'); });
             document.getElementById('btn-lpmi-ubah-pw')?.classList.toggle('hidden', !isLpmi);
             document.getElementById('btn-lpmi-reset-pw')?.classList.toggle('hidden', !isUtama);
+            document.getElementById('btn-lpmi2-reset-pw')?.classList.toggle('hidden', !isUtama);
             const isViewer = role === 'viewer_kalender';
             const isEldi = role === 'admin_eldi';
             const isBidang = role === 'admin_bidang';
@@ -4826,7 +4829,7 @@
             if (isUtama && typeof window.perbaruiInfoOptimasi === 'function') setTimeout(() => window.perbaruiInfoOptimasi(), 3000);
             // Penanda sesi Admin Pusat untuk halaman /daftar-hadir/ (pengaman tampilan saja; pengaman data = Kode Akses Apps Script)
             if (isUtama || isLpmi) { try { localStorage.setItem('rk3_admin_at', String(Date.now())); } catch (e) {} }
-            if (isUtama || isLpmi) { const pw = window.__pinMasuk; window.__pinMasuk = null; if (pw && typeof window.dhDriveMulai === 'function') window.dhDriveMulai(isUtama ? 'pusat' : 'lpmi', pw); }
+            if (isUtama || isLpmi) { const pw = window.__pinMasuk; window.__pinMasuk = null; if (pw && typeof window.dhDriveMulai === 'function') window.dhDriveMulai(isUtama ? 'pusat' : window.__rk3Pjk3, pw); }
             
             document.querySelectorAll('.admin-utama-only').forEach(el => {
                 if (isUtama) { el.classList.remove('hidden'); } 
@@ -4895,7 +4898,7 @@
             }
             document.getElementById('admin-name-display').innerText = currentUser.nama;
             const bidangLabelDisplay = window.getUserBidangList(currentUser).join(' / ');
-            document.getElementById('admin-role-display').innerText = isLpmi ? 'Admin LPMI' : isUtama ? 'Admin Utama' : (isEldi ? 'Instruktur / Manajemen' : (isBidang ? (bidangLabelDisplay ? `Admin ${bidangLabelDisplay}` : 'Admin Bidang') : (isViewer ? 'Pemantau' : 'Tim Pengajar')));
+            document.getElementById('admin-role-display').innerText = isLpmi ? (window.__rk3Pjk3 === 'jabar' ? 'Admin LPMI Jawa Barat' : 'Admin LPMI') : isUtama ? 'Admin Utama' : (isEldi ? 'Instruktur / Manajemen' : (isBidang ? (bidangLabelDisplay ? `Admin ${bidangLabelDisplay}` : 'Admin Bidang') : (isViewer ? 'Pemantau' : 'Tim Pengajar')));
             document.getElementById('admin-avatar-initial').innerText = currentUser.nama.substring(0,2).toUpperCase();
             
             document.querySelectorAll('.admin-nav-btn').forEach(btn => {
@@ -6022,7 +6025,7 @@
             // langsung dianggap "PIN Salah" walau sebenarnya cuma "belum sempat dicek".
             // PIN bawaan (admin123/adrian23/eldi123) tidak butuh data ini sama sekali, jadi
             // tetap instan seperti biasa -- hanya ditunggu kalau PIN-nya bukan salah satu itu.
-            if (pin !== 'admin123' && pin !== 'adrian23' && pin !== 'eldi123' && pin !== 'LPMI01' && (!akunBidangDataLoaded || !timDataLoaded)) {
+            if (pin !== 'admin123' && pin !== 'adrian23' && pin !== 'eldi123' && pin !== 'LPMI01' && pin !== 'LPMI02' && (!akunBidangDataLoaded || !timDataLoaded)) {
                 btnSubmit.innerText = "Memuat data akun...";
                 await window.withTimeout(
                     new Promise((resolve) => {
@@ -6109,9 +6112,10 @@
                     // Terakhir: cek login Admin LPMI (Faros). Password-nya bisa diganti sendiri oleh
                     // Faros, jadi dicek ke Firebase (pengaturan_admin_lpmi); kalau belum pernah
                     // diganti, pakai password bawaan.
-                    const lp = await window.cekLoginLpmi(pin);
+                    let lp = await window.cekLoginLpmi(pin), pj = 'lpmi';
+                    if (!lp.ok && !lp.net) { const l2 = await window.cekLoginLpmi(pin, 'jabar'); if (l2.ok || l2.net) { lp = l2; pj = 'jabar'; } } // LPMI02 = Admin PJK3 LPMI Jawa Barat
                     if (lp.ok) {
-                        window.masukSebagaiAdminLpmi();
+                        window.masukSebagaiAdminLpmi(pj);
                         e.target.reset();
                     } else {
                         const dataBelumSiapSaatCek = lp.net || !akunBidangDataLoaded || !timDataLoaded;
@@ -6166,6 +6170,12 @@
         // yang disimpan di Firebase (pengaturan_admin_lpmi) hanya HASH + salt, bukan passwordnya.
         const pathAdminLpmi = `artifacts/${cleanAppId}/public/data/pengaturan_admin_lpmi`;
         const LPMI_PW_DEFAULT = 'LPMI01';
+        /* Admin PJK3 LPMI Jawa Barat (LPMI02, 2026-12-25): peran sama dengan Admin LPMI ('admin_lpmi', menu sama) + currentUser.pjk3 = 'jabar'
+           (window.__rk3Pjk3). Hanya melihat kegiatan PJK3 LPMI Jawa Barat di Rekap/Input/KPI; Timeline menampilkan juga kegiatan LPMI01 (hanya lihat).
+           Password: bawaan LPMI02, hash+salt di pengaturan_admin_lpmi_jabar; salinan koneksi Drive di pengaturan_drive_dh/jabar. */
+        const LPMI = { lpmi: { path: pathAdminLpmi, pw: LPMI_PW_DEFAULT, nama: 'Faros', label: 'Admin LPMI', uid: 'admin_lpmi_01' },
+            jabar: { path: `artifacts/${cleanAppId}/public/data/pengaturan_admin_lpmi_jabar`, pw: 'LPMI02', nama: 'Admin LPMI Jawa Barat', label: 'Admin LPMI Jawa Barat', uid: 'admin_lpmi_02' } };
+        const lpmiPj = () => (currentUser && currentUser.pjk3 === 'jabar') ? 'jabar' : 'lpmi';
         const lpmiHash = async (salt, pw) => {
             const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pw));
             return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
@@ -6214,12 +6224,12 @@
             window.__dhd = { slot, pw };
             window.__dhDriveP = (async () => {
                 await window.dhDriveSinkron(slot, pw);
-                if (slot === 'pusat') { // Admin LPMI yang belum pernah mengganti password: siapkan salinan dengan password bawaan, supaya LPMI01 di perangkat baru juga langsung terhubung
+                if (slot === 'pusat') for (const pj of ['lpmi', 'jabar']) { // Admin LPMI / LPMI Jawa Barat yang belum pernah mengganti password: siapkan salinan dengan password bawaan, supaya LPMI01/LPMI02 di perangkat baru juga langsung terhubung
                     try {
-                        const loc = dhdLocal(), snap = await window.withTimeout(get(ref(db, pathAdminLpmi)), 9000), lv = snap && snap.val ? snap.val() : null;
+                        const loc = dhdLocal(), snap = await window.withTimeout(get(ref(db, LPMI[pj].path)), 9000), lv = snap && snap.val ? snap.val() : null;
                         if (loc && (!lv || !lv.hash)) {
-                            const b = await dhdGet('lpmi'), rem = b ? await dhdOpen(b, LPMI_PW_DEFAULT) : null;
-                            if (!rem || (loc.ts || 0) > (rem.ts || 0) || rem.url !== loc.url || rem.token !== loc.token) await window.withTimeout(set(ref(db, pathDhDrive('lpmi')), await dhdSeal(loc, LPMI_PW_DEFAULT)), 9000);
+                            const b = await dhdGet(pj), rem = b ? await dhdOpen(b, LPMI[pj].pw) : null;
+                            if (!rem || (loc.ts || 0) > (rem.ts || 0) || rem.url !== loc.url || rem.token !== loc.token) await window.withTimeout(set(ref(db, pathDhDrive(pj)), await dhdSeal(loc, LPMI[pj].pw)), 9000);
                         }
                     } catch (e) {}
                 }
@@ -6232,6 +6242,7 @@
             const d = window.__dhd; if (!d) return;
             try {
                 await window.withTimeout(remove(ref(db, pathDhDrive(d.slot))), 9000);
+                if (d.slot === 'pusat') for (const pj of ['jabar']) { try { const snap = await window.withTimeout(get(ref(db, LPMI[pj].path)), 9000), lv = snap && snap.val ? snap.val() : null; if (!lv || !lv.hash) await window.withTimeout(remove(ref(db, pathDhDrive(pj))), 9000); } catch (e) {} }
                 if (d.slot === 'pusat') { const snap = await window.withTimeout(get(ref(db, pathAdminLpmi)), 9000), lv = snap && snap.val ? snap.val() : null; if (!lv || !lv.hash) await window.withTimeout(remove(ref(db, pathDhDrive('lpmi'))), 9000); }
             } catch (e) {}
         };
@@ -6240,21 +6251,23 @@
             clearTimeout(dhdT); dhdT = setTimeout(() => { if (e.newValue) window.dhDriveMulai(window.__dhd.slot, window.__dhd.pw); else window.dhDriveHapus(); }, 1500);
         });
         // -> { ok:true } | { ok:false } | { ok:false, net:true } (gagal membaca = jangan bilang "salah")
-        window.cekLoginLpmi = async function(pw) {
+        window.cekLoginLpmi = async function(pw, pj) {
+            const L = LPMI[pj === 'jabar' ? 'jabar' : 'lpmi'];
             let v = null;
             try {
-                const snap = await window.withTimeout(get(ref(db, pathAdminLpmi)), 8000);
+                const snap = await window.withTimeout(get(ref(db, L.path)), 8000);
                 v = snap && snap.val ? snap.val() : null;
             } catch (err) {
                 if (/permission/i.test(String((err && (err.code || err.message)) || ''))) v = null; // rule belum dipasang -> pakai bawaan
                 else return { ok: false, net: true };
             }
-            if (!v || !v.hash || !v.salt) return { ok: pw === LPMI_PW_DEFAULT };
+            if (!v || !v.hash || !v.salt) return { ok: pw === L.pw };
             try { return { ok: (await lpmiHash(v.salt, pw)) === v.hash }; } catch (err) { return { ok: false }; }
         };
-        window.masukSebagaiAdminLpmi = function() {
-            currentUser = { nama: 'Faros', role: 'admin_lpmi', uid: 'admin_lpmi_01', idTim: 'admin_lpmi' };
-            window.renderAvatarUI('Faros', 'Admin LPMI');
+        window.masukSebagaiAdminLpmi = function(pj) {
+            const L = LPMI[pj === 'jabar' ? 'jabar' : 'lpmi'];
+            currentUser = { nama: L.nama, role: 'admin_lpmi', uid: L.uid, idTim: 'admin_lpmi', pjk3: pj === 'jabar' ? 'jabar' : 'lpmi' };
+            window.renderAvatarUI(L.nama, L.label);
             window.setupAdminUI('admin_lpmi');
             window.openAdminView();
             window.closeModal();
@@ -6277,32 +6290,33 @@
             if (baru.length < 6) { tampilErr('Password baru minimal 6 karakter.'); return; }
             if (baru !== ulang) { tampilErr('Ulangi password baru belum sama.'); return; }
             if (baru === lama) { tampilErr('Password baru harus berbeda dari password saat ini.'); return; }
-            const dipakaiLain = ['admin123', 'adrian23', 'eldi123'].includes(baru)
+            const dipakaiLain = ['admin123', 'adrian23', 'eldi123', 'LPMI01', 'LPMI02'].includes(baru)
                 || (dataAkunBidangAll || []).some(a => a.pin === baru) || (dataTimAll || []).some(t => t.pin === baru);
             if (dipakaiLain) { tampilErr('Password ini tidak bisa dipakai. Pilih password lain.'); return; }
             const oriText = btn.innerText; btn.disabled = true; btn.innerText = 'Menyimpan...';
             try {
-                const cek = await window.cekLoginLpmi(lama);
+                const pj = lpmiPj(), L = LPMI[pj];
+                const cek = await window.cekLoginLpmi(lama, pj);
                 if (cek.net) { tampilErr('Koneksi lambat. Coba lagi.'); return; }
                 if (!cek.ok) { tampilErr('Password saat ini salah.'); return; }
                 const salt = Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b => b.toString(16).padStart(2, '0')).join('');
                 const hash = await lpmiHash(salt, baru);
-                await window.withTimeout(set(ref(db, pathAdminLpmi), { hash, salt, nama: 'Faros', upd: Date.now() }));
-                try { const loc = dhdLocal(); if (loc) await window.withTimeout(set(ref(db, pathDhDrive('lpmi')), await dhdSeal(loc, baru)), 9000); else await window.withTimeout(remove(ref(db, pathDhDrive('lpmi'))), 9000); if (window.__dhd && window.__dhd.slot === 'lpmi') window.__dhd.pw = baru; } catch (e) {} // salinan Drive ikut memakai password baru
+                await window.withTimeout(set(ref(db, L.path), { hash, salt, nama: L.nama, upd: Date.now() }));
+                try { const loc = dhdLocal(); if (loc) await window.withTimeout(set(ref(db, pathDhDrive(pj)), await dhdSeal(loc, baru)), 9000); else await window.withTimeout(remove(ref(db, pathDhDrive(pj))), 9000); if (window.__dhd && window.__dhd.slot === 'lpmi') window.__dhd.pw = baru; } catch (e) {} // salinan Drive ikut memakai password baru
                 window.showToast('Password login berhasil diubah. Pakai yang baru saat login berikutnya.', 'success');
                 window.closeModal();
             } catch (err) {
                 const m = String((err && (err.code || err.message)) || '');
-                if (/permission/i.test(m)) tampilErr('Belum bisa menyimpan: aturan Firebase untuk "pengaturan_admin_lpmi" belum dipasang. Hubungi Admin Pusat.');
+                if (/permission/i.test(m)) tampilErr('Belum bisa menyimpan: aturan Firebase untuk "' + (lpmiPj() === 'jabar' ? 'pengaturan_admin_lpmi_jabar' : 'pengaturan_admin_lpmi') + '" belum dipasang. Hubungi Admin Pusat.');
                 else if (err && err.isTimeoutJaringan) tampilErr(err.message);
                 else tampilErr('Gagal menyimpan password. Coba lagi.');
             } finally {
                 btn.disabled = false; btn.innerText = oriText;
             }
         });
-        // Admin Pusat: kembalikan password Admin LPMI ke bawaan kalau Faros lupa (2x klik)
-        (() => {
-            const b = document.getElementById('btn-lpmi-reset-pw'); if (!b) return;
+        // Admin Pusat: kembalikan password Admin LPMI (LPMI01) / LPMI Jawa Barat (LPMI02) ke bawaan kalau lupa (2x klik)
+        [['btn-lpmi-reset-pw', 'lpmi'], ['btn-lpmi2-reset-pw', 'jabar']].forEach(([bid, pj]) => {
+            const b = document.getElementById(bid); if (!b) return; const L = LPMI[pj];
             let armed = false, t = null;
             const label = b.innerText;
             b.addEventListener('click', async () => {
@@ -6314,17 +6328,17 @@
                 }
                 clearTimeout(t); armed = false; b.disabled = true; b.innerText = 'Mereset...';
                 try {
-                    await window.withTimeout(remove(ref(db, pathAdminLpmi)));
-                    try { const loc = dhdLocal(); if (loc) await window.withTimeout(set(ref(db, pathDhDrive('lpmi')), await dhdSeal(loc, LPMI_PW_DEFAULT)), 9000); else await window.withTimeout(remove(ref(db, pathDhDrive('lpmi'))), 9000); } catch (e) {} // salinan Drive Admin LPMI kembali memakai password bawaan
-                    window.showToast('Password Admin LPMI dikembalikan ke bawaan (' + LPMI_PW_DEFAULT + ').', 'success');
+                    await window.withTimeout(remove(ref(db, L.path)));
+                    try { const loc = dhdLocal(); if (loc) await window.withTimeout(set(ref(db, pathDhDrive(pj)), await dhdSeal(loc, L.pw)), 9000); else await window.withTimeout(remove(ref(db, pathDhDrive(pj))), 9000); } catch (e) {} // salinan Drive Admin LPMI kembali memakai password bawaan
+                    window.showToast('Password ' + L.label + ' dikembalikan ke bawaan (' + L.pw + ').', 'success');
                 } catch (err) {
-                    window.showToast('Gagal mereset password Admin LPMI.', 'error');
+                    window.showToast('Gagal mereset password ' + L.label + '.', 'error');
                 } finally { b.disabled = false; b.innerText = label; }
             });
-        })();
+        });
 
         document.getElementById('btn-admin-logout')?.addEventListener('click', async () => {
-            currentUser = null; try { window.adminSesiHapus && window.adminSesiHapus(); } catch (e) {}
+            currentUser = null; try { window.adminSesiHapus && window.adminSesiHapus(); } catch (e) {} window.__rk3Pjk3 = '';
             try { localStorage.removeItem('rk3_admin_at'); localStorage.removeItem('rk3_dh_cache'); /* rk3_dh_cfg sengaja dipertahankan: koneksi Drive permanen, hanya tombol Putuskan yang menghapus */ localStorage.removeItem('rk3_dh_view'); } catch (e) {}
             try { ['dh-frame', 'dh-pic-frame', 'mk-frame'].forEach(id => { const fr = document.getElementById(id); if (fr && fr.getAttribute('src')) fr.src = 'about:blank'; }); } catch (e) {}
             try { await window.withTimeout(signInAnonymously(auth), TIMEOUT_JARINGAN_MS); } catch(e){}
@@ -9916,6 +9930,11 @@
         // ======================================================================
         const DH_CFG_KEY = 'rk3_dh_cfg', DH_CACHE_KEY = 'rk3_dh_cache';
         const DH_URL_OK = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
+        /* dhEventsAll = semua kegiatan di Drive; dhEvents = yang boleh dilihat akun ini (LPMI02 / PJK3 LPMI Jawa Barat hanya kegiatannya sendiri, pjk3 'jabar' dari listEvents).
+           Timeline memakai dhEventsAll (LPMI02 boleh melihat jadwal LPMI01, tanpa membuka). */
+        const dhBoleh = (e) => window.__rk3Pjk3 !== 'jabar' || (e && e.pjk3 === 'jabar');
+        let dhEventsAll = [];
+        const dhSetEvents = (list) => { dhEventsAll = list; dhEvents = list.filter(dhBoleh); };
         let dhEvents = [], dhBusy = false, dhDiCache = 0, dhAgain = false, dhLoading = false, dhGalat = '', dhOkAt = 0, dhSeq = 0;
         const dhOpen = {}; // id kegiatan yang barisnya sedang dibuka -> {html, upd, loading, err, seq}
         const dhHapusProses = new Set();
@@ -10295,9 +10314,9 @@
         const kpiRp = (n) => 'Rp' + Math.round(n).toLocaleString('id-ID');
         const kpiBln = (p) => { const [y, m] = p.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }); };
         const kpiPanelBuka = () => { const p = document.getElementById('admin-panel-kpipic'); return !!p && !p.classList.contains('hidden'); };
-        function kpiData() {
+        function kpiData(list) {
             const today = kpiIso(Date.now());
-            return dhEvents.filter(e => e && e.tanggal).map(e => {
+            return (list || dhEvents).filter(e => e && e.tanggal).map(e => {
                 const awal = String(e.tanggal).slice(0, 10), akhir = String(e.tanggal2 || e.tanggal).slice(0, 10);
                 const hs = Object.values((dhHasilAll && dhHasilAll[e.id]) || {}).filter(x => x && typeof x === 'object');
                 const sel = dhHasilAll ? dhSelesai(e.id) : false;
@@ -10375,22 +10394,22 @@
         const tlLama = (k) => Math.round((kpiTglD(k.a) - kpiTglD(k.m)) / 864e5) + 1;
         const tlPanelBuka = () => { const p = document.getElementById('admin-panel-timeline'); return !!p && !p.classList.contains('hidden'); };
         function tlData() {
-            const hari = kpiIso(Date.now()), K = {}; kpiData().forEach(k => { K[k.id] = k; });
-            const mk = Object.entries(tlMk || {}).filter(([, j]) => j && j.mulai && !(j.run && dhEvents.some(e => e.id === j.run))).map(([jid, j]) => { // jadwal koordinator marketing yang belum Running (sudah Running = tampil sebagai kegiatan Daftar Hadir)
+            const hari = kpiIso(Date.now()), K = {}; kpiData(dhEventsAll).forEach(k => { K[k.id] = k; });
+            const mk = Object.entries(tlMk || {}).filter(([, j]) => j && j.mulai && !(j.run && dhEventsAll.some(e => e.id === j.run))).map(([jid, j]) => { // jadwal koordinator marketing yang belum Running (sudah Running = tampil sebagai kegiatan Daftar Hadir)
                 const m = String(j.mulai).slice(0, 10), a0 = String(j.selesai || j.mulai).slice(0, 10);
                 return { id: 'mk:' + jid, mk: 1, n: j.nama || '(tanpa nama)', t: j.tempat || '', m, a: a0 < m ? m : a0, pic: '', ins: [], s: 4, b: tlBidang(j.nama), cl: +j.client || 0, ps: +j.peserta || 0, ok: +j.lengkap || 0, run: j.run || '' };
             });
-            return mk.concat(dhEvents.filter(e => e && e.tanggal).map(e => {
+            return mk.concat(dhEventsAll.filter(e => e && e.tanggal).map(e => {
                 const m = String(e.tanggal).slice(0, 10), a0 = String(e.tanggal2 || e.tanggal).slice(0, 10), a = a0 < m ? m : a0, k = K[e.id] || {}, pic = k.pic && k.pic !== 'Belum ada PIC' ? k.pic : '';
                 const s = k.sel ? 3 : hari < m ? 0 : hari <= a ? 1 : 2;
-                return { id: e.id, n: e.kegiatan || '(tanpa nama)', t: e.tempat || '', m, a, pic, ins: tlNara[e.id] || [], s, b: tlBidang(e.kegiatan) };
+                return { id: e.id, n: e.kegiatan || '(tanpa nama)', t: e.tempat || '', m, a, pic, ins: tlNara[e.id] || [], s, b: tlBidang(e.kegiatan), pj: e.pjk3 === 'jabar' ? 'jabar' : 'lpmi', lain: !dhBoleh(e) };
             }));
         }
         function tlRender() {
             if (!tlPanelBuka()) return;
             const box = document.getElementById('tl-isi'), st = document.getElementById('tl-st'); if (!box) return;
             document.querySelectorAll('[data-tlv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tlv === tlV));
-            if (!dhEvents.length && !Object.keys(tlMk || {}).length) { box.hidden = true; st.textContent = dhLoading ? 'Memuat kegiatan dari Google Drive…' : (dhCfg() ? 'Belum ada kegiatan. Tekan + Kegiatan baru untuk membuat.' : 'Drive belum dihubungkan. Buka menu Daftar Hadir & Dokumentasi untuk menghubungkan.'); return; }
+            if (!dhEventsAll.length && !Object.keys(tlMk || {}).length) { box.hidden = true; st.textContent = dhLoading ? 'Memuat kegiatan dari Google Drive…' : (dhCfg() ? 'Belum ada kegiatan. Tekan + Kegiatan baru untuk membuat.' : 'Drive belum dihubungkan. Buka menu Daftar Hadir & Dokumentasi untuk menghubungkan.'); return; }
             st.textContent = dhHasilAll ? '' : 'Memuat PIC & status dari APK PIC…'; box.hidden = false;
             const hari = kpiIso(Date.now()), D = tlData();
             if (!tlG0) tlG0 = tlAdd(hari, -10);
@@ -10431,7 +10450,7 @@
             if (!k) { det.hidden = true; det.innerHTML = ''; return; }
             det.hidden = false;
             if (k.mk) { det.innerHTML = `<h3>${dhEsc(k.n)}</h3><span class="tlk-chip tls4">Jadwal marketing</span><dl><dt>Tanggal</dt><dd>${k.m === k.a ? tlTgl(k.m) : tlTgl(k.m) + ' – ' + tlTgl(k.a)} (${tlLama(k)} hari)</dd><dt>Tempat</dt><dd>${dhEsc(k.t || '–')}</dd><dt>Bidang</dt><dd>${dhEsc(k.b)}</dd><dt>Client</dt><dd>${k.cl} perusahaan</dd><dt>Peserta</dt><dd>${k.ps} peserta (${k.ok} lengkap)</dd><dt>Status</dt><dd>${k.run ? 'Sudah Running, menunggu kegiatan dimuat dari Daftar Hadir' : 'Belum Running. Tekan Running di Rekap Kegiatan Marketing setelah semua peserta lengkap.'}</dd></dl><div class="tlk-act"><button type="button" class="p" data-tlmk="1">Buka Rekap Kegiatan Marketing</button><button type="button" data-tltutup="1">Tutup</button></div>`; return; }
-            det.innerHTML = `<h3>${dhEsc(k.n)}</h3><span class="tlk-chip tls${k.s}">${TL_ST[k.s]}</span><dl><dt>Tanggal</dt><dd>${k.m === k.a ? tlTgl(k.m) : tlTgl(k.m) + ' – ' + tlTgl(k.a)} (${tlLama(k)} hari)</dd><dt>Tempat</dt><dd>${dhEsc(k.t || '–')}</dd><dt>Bidang</dt><dd>${dhEsc(k.b)}</dd><dt>PIC</dt><dd>${picT(k)}</dd><dt>Instruktur</dt><dd>${k.ins.length ? '<ul>' + k.ins.map(x => `<li>${dhEsc(x)}</li>`).join('') + '</ul>' : 'Belum diisi di Absensi Narasumber'}</dd></dl><div class="tlk-act"><button type="button" class="p" data-tlbuka="${dhEsc(k.id)}">Buka di Input Kegiatan</button><button type="button" data-tltutup="1">Tutup</button></div>`;
+            det.innerHTML = `<h3>${dhEsc(k.n)}</h3><span class="tlk-chip tls${k.s}">${TL_ST[k.s]}</span><dl><dt>Tanggal</dt><dd>${k.m === k.a ? tlTgl(k.m) : tlTgl(k.m) + ' – ' + tlTgl(k.a)} (${tlLama(k)} hari)</dd><dt>Tempat</dt><dd>${dhEsc(k.t || '–')}</dd><dt>Bidang</dt><dd>${dhEsc(k.b)}</dd>${window.__rk3Pjk3 ? `<dt>PJK3</dt><dd>${k.pj === 'jabar' ? 'PJK3 LPMI Jawa Barat' : 'PJK3 LPMI'}</dd>` : ''}<dt>PIC</dt><dd>${picT(k)}</dd><dt>Instruktur</dt><dd>${k.ins.length ? '<ul>' + k.ins.map(x => `<li>${dhEsc(x)}</li>`).join('') + '</ul>' : 'Belum diisi di Absensi Narasumber'}</dd></dl><div class="tlk-act">${k.lain ? '<span class="tlk-note">Kegiatan PJK3 LPMI: hanya bisa dilihat.</span>' : `<button type="button" class="p" data-tlbuka="${dhEsc(k.id)}">Buka di Input Kegiatan</button>`}<button type="button" data-tltutup="1">Tutup</button></div>`;
         }
         const tlKeApp = (msg) => { // buka sub menu Input Kegiatan lalu kirim perintah ke aplikasi Daftar Hadir (menunggu iframe siap)
             try { localStorage.setItem('rk3_dh_view', 'app'); } catch (e) {}
@@ -10456,7 +10475,7 @@
         document.getElementById('admin-panel-timeline')?.addEventListener('click', (e) => {
             const t = e.target.closest('button,tr[data-tlid]'); if (!t) return;
             if (t.dataset.tlv) { tlV = t.dataset.tlv; try { localStorage.setItem('rk3_tl_view', tlV); } catch (x) {} tlRender(); return; }
-            if (t.dataset.tlbuka) { tlKeApp({ rk3: 'dh-buka', id: t.dataset.tlbuka }); return; }
+            if (t.dataset.tlbuka) { const e0 = dhEventsAll.find(x => x.id === t.dataset.tlbuka); if (e0 && !dhBoleh(e0)) return; tlKeApp({ rk3: 'dh-buka', id: t.dataset.tlbuka }); return; }
             if (t.dataset.tlmk) { document.querySelector('#mk-subnav [data-mkv=rekap]')?.click(); return; }
             if (t.dataset.tlid) { tlSel = t.dataset.tlid; tlRender(); document.getElementById('tl-det')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
             if (t.dataset.tltutup) { tlSel = ''; tlRender(); return; }
@@ -10517,13 +10536,13 @@
                 if (!j) throw err || new Error('Gagal');
                 const sekarang = dhCfg();
                 if (!dhIsAdmin() || !sekarang || sekarang.url !== cfg.url) return; // Drive diputuskan / keluar akun saat memuat: buang hasilnya
-                dhEvents = dhRapikan((j.events || []).map((x, i) => ({ ...x, _o: i })).filter(x => !(dhHidden[x.id] > Date.now()))); // _o = urutan di Drive (untuk huruf A/B/C)
+                dhSetEvents(dhRapikan((j.events || []).map((x, i) => ({ ...x, _o: i })).filter(x => !(dhHidden[x.id] > Date.now())))); // _o = urutan di Drive (untuk huruf A/B/C)
                 dhDiCache = 0; dhGalat = ''; dhOkAt = Date.now();
                 Object.keys(dhOpen).forEach(id => { // baris terbuka: buang yang kegiatannya sudah tidak ada, muat ulang yang isinya berubah
                     const e = dhById(id);
                     if (!e) delete dhOpen[id]; else if (dhMs(e.updated) !== dhOpen[id].upd && !dhOpen[id].loading) dhMuatDetail(id);
                 });
-                try { localStorage.setItem(DH_CACHE_KEY, JSON.stringify({ at: Date.now(), events: dhEvents })); } catch (e) {}
+                try { localStorage.setItem(DH_CACHE_KEY, JSON.stringify({ at: Date.now(), events: dhEventsAll })); } catch (e) {}
                 dhStatus('');
             } catch (e) {
                 dhGalat = String((e && e.message) || e);
@@ -10545,7 +10564,7 @@
             try { const f = document.getElementById('dh-frame'); if (f && !f.getAttribute('src')) { localStorage.setItem('rk3_admin_at', String(Date.now())); f.src = '/daftar-hadir/'; } } catch (e) {} // muat di latar: kirim kegiatan ke PIC + tarik hasil PIC
             { const c = await dhCfgDariAplikasi(), cur = dhCfg(); if (c && (!cur || ((c.ts || 0) > (cur.ts || 0) && (c.url !== cur.url || c.token !== cur.token)))) dhSimpanCfg(c); } // salinan aplikasi Daftar Hadir yang lebih baru ikut dipakai panel
             if (!dhEvents.length) {
-                try { const c = JSON.parse(localStorage.getItem(DH_CACHE_KEY) || 'null'); if (c && Array.isArray(c.events)) { dhEvents = dhRapikan(c.events.filter(x => !(dhHidden[x && x.id] > Date.now()))); dhDiCache = c.at || 0; } } catch (e) {}
+                try { const c = JSON.parse(localStorage.getItem(DH_CACHE_KEY) || 'null'); if (c && Array.isArray(c.events)) { dhSetEvents(dhRapikan(c.events.filter(x => !(dhHidden[x && x.id] > Date.now())))); dhDiCache = c.at || 0; } } catch (e) {}
             }
             window.dhRender();
             if (!dhCfg()) { dhTampilCfg(true); dhStatus('Drive belum dihubungkan. Isi URL Web App dan Kode Akses dari Google Apps Script aplikasi Daftar Hadir.', 'info'); return; }
@@ -10602,8 +10621,8 @@
                 try { await window.withTimeout(set(ref(db, dhBase() + '/dh_upd/' + id), { t: Date.now(), by: 'rekap', del: true }), 15000); } catch (e4) {} // akun lain (mis. Faros) yang masih menyimpan kegiatan ini ikut menghapus
                 dhHidden[id] = Date.now() + 600000;
                 try { const fr = document.getElementById('dh-frame'); if (fr && fr.getAttribute('src') && fr.contentWindow) fr.contentWindow.postMessage({ rk3: 'dh-del', id }, location.origin); } catch (e3) {} // aplikasi Input Kegiatan ikut menghapus salinannya
-                dhEvents = dhEvents.filter(x => x.id !== id); delete dhOpen[id];
-                try { localStorage.setItem(DH_CACHE_KEY, JSON.stringify({ at: Date.now(), events: dhEvents })); } catch (e2) {}
+                dhSetEvents(dhEventsAll.filter(x => x.id !== id)); delete dhOpen[id];
+                try { localStorage.setItem(DH_CACHE_KEY, JSON.stringify({ at: Date.now(), events: dhEventsAll })); } catch (e2) {}
                 window.showToast('Kegiatan dihapus dari Google Drive.', 'success');
             } catch (err) {
                 const m = String((err && err.message) || err);
@@ -10701,7 +10720,7 @@
             const m = ev.data; if (!m || m.rk3 !== 'dh-del' || typeof m.id !== 'string') return;
             dhHidden[m.id] = Date.now() + 600000;
             delete dhOpen[m.id];
-            if (dhEvents.some(x => x.id === m.id)) { dhEvents = dhEvents.filter(x => x.id !== m.id); try { localStorage.setItem(DH_CACHE_KEY, JSON.stringify({ at: Date.now(), events: dhEvents })); } catch (e4) {} window.dhRender && window.dhRender(); }
+            if (dhEventsAll.some(x => x.id === m.id)) { dhSetEvents(dhEventsAll.filter(x => x.id !== m.id)); try { localStorage.setItem(DH_CACHE_KEY, JSON.stringify({ at: Date.now(), events: dhEventsAll })); } catch (e4) {} window.dhRender && window.dhRender(); }
         });
         document.getElementById('dh-frame')?.addEventListener('load', () => {
             const f = document.getElementById('dh-frame');
@@ -10790,7 +10809,7 @@
             catch (e) { window.showToast('Link aplikasi Daftar Hadir: ' + link, 'info'); }
         });
         document.getElementById('btn-dh-putus')?.addEventListener('click', () => {
-            dhHapusCfg(); dhEvents = []; dhDiCache = 0; dhGalat = ''; Object.keys(dhOpen).forEach(k => delete dhOpen[k]); window.dhRender();
+            dhHapusCfg(); dhSetEvents([]); dhDiCache = 0; dhGalat = ''; Object.keys(dhOpen).forEach(k => delete dhOpen[k]); window.dhRender();
             dhStatus('Drive diputuskan dari perangkat ini.', 'info'); dhTampilCfg(true);
             const t = document.getElementById('input-dh-token'); if (t) t.value = '';
         });

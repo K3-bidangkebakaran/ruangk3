@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="mk.css?v=4">
+<link rel="stylesheet" href="mk.css?v=5">
 <style>
 /* Aplikasi Marketing LPMI: akun Marketing & Koordinator marketing (akun dibuat di panel admin ruangk3.com → Akun Marketing). */
 /* ===== Mode desktop (layar >= 1024 px, kelas .dk dari render): menu samping kiri + area kerja lebar. Tampilan HP tidak berubah. ===== */
@@ -303,11 +303,28 @@ function vBeranda() {
   } else {
     const ls = Object.entries(S.links).map(([k, l]) => ({ ...l, key: k })).sort((a, b) => String((b.jadwal || {}).mulai).localeCompare(String((a.jadwal || {}).mulai)) || String(a.pt).localeCompare(String(b.pt)));
     isi = !S.linksOk ? '<div class="load">Memuat…</div>' : ls.length ? `<div class="card">${ls.map(l => { const ps = M.pesertaList(l), k = ps.filter(p => !M.lengkap(p, l.jadwal)).length, j = l.jadwal || {};
-      return `<button type="button" class="cl" data-a="go" data-s="peserta" data-jid="${l.jid}"><span class="tx"><b>${esc(l.pt)}</b><span>${esc(j.nama)}, ${esc(M.rentang(j.mulai, j.selesai, true))}</span>${subTag(l)}</span><span class="nn" style="color:${!ps.length || k ? 'var(--warn2)' : 'var(--pri)'}">${ps.length ? ps.length + ' peserta' : 'Belum'}<br>${!ps.length ? 'mengisi' : k ? k + ' belum lengkap' : 'Lengkap'}</span></button>`; }).join('')}</div>` : '<p class="muted">Belum ada client. Pilih jadwal di tab Jadwal lalu masukkan client.</p>';
+      return `<button type="button" class="cl" data-a="go" data-s="peserta" data-jid="${l.jid}"><span class="tx"><b>${esc(l.pt)}</b><span>${esc(j.nama)}, ${esc(M.rentang(j.mulai, j.selesai, true))}</span>${M.topTxt(l) ? `<span class="topt">TOP: ${esc(M.topTxt(l))}</span>` : '<span class="topt kosong">TOP belum diisi</span>'}${subTag(l)}</span><span class="nn" style="color:${!ps.length || k ? 'var(--warn2)' : 'var(--pri)'}">${ps.length ? ps.length + ' peserta' : 'Belum'}<br>${!ps.length ? 'mengisi' : k ? k + ' belum lengkap' : 'Lengkap'}</span></button>`; }).join('')}</div>` : '<p class="muted">Belum ada client. Pilih jadwal di tab Jadwal lalu masukkan client.</p>';
   }
   return `<div class="brand">${logo}<div class="who"><b>${esc(S.me.nama)}</b><span>Marketing <button class="btn link" type="button" data-a="keluar" style="display:inline;width:auto;height:auto;color:#D3DEEE;padding:0 0 0 10px;font-size:14px">Keluar</button></span></div></div>
     <main class="main">${errBox()}<div class="tabs"><button type="button" data-a="tab" data-t="jadwal" aria-pressed="${t === 'jadwal'}">Jadwal</button><button type="button" data-a="tab" data-t="client" aria-pressed="${t === 'client'}">Client saya</button></div>
       <h1 style="font-size:24px;line-height:1.2">${t === 'jadwal' ? 'Pilih jadwal kegiatan' : 'Client saya'}</h1>${isi}</main>${popSub()}`;
+}
+/* Time of payment per client (mk_link/{kode}/top): diisi marketing pemilik client atau koordinator. */
+const bolehTop = l => koor() || (l && l.mk === S.me.uid);
+function topEdit(l) {
+  const t = l.top || {}, j = l.jadwal || S.jadwal[l.jid] || {};
+  if (!bolehTop(l)) return M.topTxt(l) ? `<span class="topt">TOP: ${esc(M.topTxt(l))}</span>` : '';
+  return `<div class="tope"><label class="lb" for="top-${l.key}">Time of payment</label><div class="tope-r"><select class="in" id="top-${l.key}" data-top="termin" data-k="${l.key}"><option value="">— Pilih termin —</option>${M.TERMIN.map(([v, n]) => `<option value="${v}"${t.termin === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>
+    <input class="in" type="date" id="topjt-${l.key}" data-top="jt" data-k="${l.key}" value="${esc(t.jt || '')}" aria-label="Jatuh tempo pembayaran ${esc(l.pt)}"${t.termin ? '' : ' disabled'}></div>
+    ${t.termin === 'lain' ? `<input class="in" id="topket-${l.key}" data-top="ket" data-k="${l.key}" placeholder="Contoh: DP 50% sebelum kegiatan, pelunasan 30 hari" value="${esc(t.ket || '')}">` : ''}<span class="hint">${t.termin ? 'Jatuh tempo' + (t.jt ? ': ' + esc(M.tglIndo(t.jt)) : ' belum diisi') : 'Belum diisi'}</span></div>`;
+}
+async function topSimpan(k, f, v) {
+  const l = S.links[k]; if (!l || !bolehTop(l)) return; const j = l.jadwal || S.jadwal[l.jid] || {}, t = { ...(l.top || {}) };
+  if (f === 'termin') { t.termin = v; t.jt = M.jtBawaan(v, j) || (v === 'lain' ? t.jt || '' : ''); if (v !== 'lain') delete t.ket; if (!v) { t.jt = ''; } }
+  else t[f] = f === 'ket' ? String(v).trim() : v;
+  t.t = Date.now(); t.by = S.me.uid; const nilai = t.termin ? t : null; l.top = nilai || undefined;
+  try { await M.withTimeout(set(P(`mk_link/${k}/top`), nilai)); } catch (e) { S.err = 'Time of payment gagal disimpan: ' + M.ramahErr(e); }
+  if (f !== 'ket') render();
 }
 /* "Submit seluruh peserta" dari client: keterangan di menu client + pop up di beranda marketing pemilik link (sekali per submit, ditandai mk_link/{kode}/subLihat) */
 const subTag = l => M.tersubmit(l) ? `<span class="subt">✓ Data peserta tersubmit · ${esc(M.waktuTxt(l.selesai, (l.jadwal || {}).zona))}</span>` : '';
@@ -332,7 +349,7 @@ function vClient(c) {
         <textarea class="in up" id="cTempel" rows="3" placeholder="PT PERTAMA&#10;PT KEDUA&#10;PT KETIGA">${esc(S.teks || '')}</textarea>
         <button class="btn out" type="button" data-a="masukkan" style="height:48px;font-size:16px">Masukkan ke daftar</button><span class="okc" aria-live="polite" style="font-size:14px">${esc(S.msg)}</span></div>
       <section style="display:flex;flex-direction:column;gap:10px"><h2 style="font-size:16px">${ada.length + dr.length} perusahaan</h2>
-        ${ada.length + dr.length ? `<div class="card">${ada.map(l => { const n = M.pesertaList(l).length; return `<div class="ptl"><span>${esc(l.pt)}<small>${n ? n + ' peserta' : 'Link sudah dibuat'}</small>${subTag(l)}</span>${n ? '' : `<button type="button" class="x" data-a="hapusL" data-k="${l.key}" aria-label="Hapus ${esc(l.pt)}">${ic.x}</button>`}</div>`; }).join('')}
+        ${ada.length + dr.length ? `<div class="card">${ada.map(l => { const n = M.pesertaList(l).length; return `<div class="ptl top-on"><div class="ptl-a"><span>${esc(l.pt)}<small>${n ? n + ' peserta' : 'Link sudah dibuat'}</small>${subTag(l)}</span>${n ? '' : `<button type="button" class="x" data-a="hapusL" data-k="${l.key}" aria-label="Hapus ${esc(l.pt)}">${ic.x}</button>`}</div>${topEdit(l)}</div>`; }).join('')}
           ${dr.map((n, i) => `<div class="ptl"><span>${esc(n)}<small>Belum ada link</small></span><button type="button" class="x" data-a="hapusD" data-i="${i}" aria-label="Hapus ${esc(n)}">${ic.x}</button></div>`).join('')}</div>` : ''}</section>
     </main>
     <div class="foot"><span class="muted c">${ada.length + dr.length ? 'Jumlah peserta mengikuti data yang diisi client' : 'Tempel minimal satu nama perusahaan'}</span><button class="btn" type="button" data-a="buatLink"${ada.length + dr.length && !S.sibuk ? '' : ' disabled'}>${dr.length ? `Buat link client (${dr.length} baru)` : 'Lihat link client'}</button></div>`;
@@ -360,7 +377,7 @@ function vPeserta(c) {
   if (!K && S.pTab === 'saya') grup = grup.filter(g => g.saya);
   const total = mine.concat(lain).reduce((a, g) => a + g.ps.length, 0), nPt = mine.concat(lain).filter(g => g.ps.length).length;
   const isiG = g => { const penuh = S.buka[g.pt + g.mk] || g.ps.length <= 4, ps = penuh ? g.ps : g.ps.slice(0, 3), bukaNik = K || g.saya;
-    return `<section class="gp"><div class="gh${g.saya && !K ? ' saya' : ''}"><div><h2>${esc(g.pt)}</h2><span style="font-weight:600;white-space:nowrap">${g.ps.length} peserta</span></div><span>Marketing: <strong style="color:var(--ink)">${esc(g.mk)}</strong></span>${g.l ? subTag(g.l) : ''}</div>
+    return `<section class="gp"><div class="gh${g.saya && !K ? ' saya' : ''}"><div><h2>${esc(g.pt)}</h2><span style="font-weight:600;white-space:nowrap">${g.ps.length} peserta</span></div><span>Marketing: <strong style="color:var(--ink)">${esc(g.mk)}</strong></span>${g.l ? subTag(g.l) + topEdit(g.l) : ''}</div>
       ${ps.map(p => { const ok = g.l ? M.lengkap(p, j) : !!p.ok, kur = g.l ? M.kurangData(p, j).concat(M.kurangBerkas(p, j).map(k => M.labelBerkas(k, p))) : [];
         return `<div class="pp"><div class="t"><button type="button" class="tx" ${g.l ? `data-a="go" data-s="pdetail" data-k="${g.l.key}" data-pid="${p.id}"` : 'disabled'}><b>${esc(p.nama || '(tanpa nama)')}</b>${g.l && M.kelasPeserta(p, j) && M.pilihanKelas(j) ? `<span>${esc(M.kelasPeserta(p, j))}</span>` : ''}${bukaNik ? `<span>NIK ${esc(p.nik || '–')}</span>` : `<span class="kunci">${ic.lock}NIK disembunyikan</span>`}</button><span class="pill${ok ? '' : ' kurang'}">${ok ? 'Lengkap' : 'Belum lengkap'}</span></div>
           ${!ok && g.l ? `<div class="mt"><span>${esc(kur.join(', '))}</span>${tut || K ? `<button type="button" class="btn dark sm" data-a="go" data-s="pberkas" data-k="${g.l.key}" data-pid="${p.id}" style="height:44px">Lengkapi</button>` : `<a class="btn dark sm" style="height:44px" href="${esc(M.waUrl(M.pesanKurang(g.l, p)))}" target="_blank" rel="noopener">Minta kekurangan</a>`}</div>` : ''}</div>`; }).join('')}
@@ -475,6 +492,7 @@ function footJ() { // perbarui tombol Simpan & ringkasan formulir jadwal tanpa r
 }
 document.addEventListener('change', async e => {
   const t = e.target, c = cur();
+  if (t.dataset.top && t.dataset.k) { topSimpan(t.dataset.k, t.dataset.top, t.value); return; }
   if (t.dataset.j && S.ed) { if (t.type === 'date' || t.tagName === 'SELECT') { S.ed[t.dataset.j] = t.value; if (t.dataset.j === 'jenis') { S.ed.prog = []; S.ed.kelasDamkar = ''; if (t.value !== 'lain') S.ed.nama = ''; } render(); } return; } // kolom teks: sudah lewat 'input' (render ulang di sini mengganti kolom yang baru diketuk)
   if (t.dataset.pg && S.ed) { const pg = t.dataset.pg, cur = S.ed.prog || []; S.ed.prog = t.checked ? cur.concat(pg) : cur.filter(x => x !== pg); render(); return; }
   if (t.dataset.sy && S.ed) { S.ed.syarat = { ...M.syaratOn(S.ed), [t.dataset.sy]: t.checked }; render(); return; }
@@ -557,7 +575,7 @@ document.addEventListener('click', async e => {
     else if (a === 'lanjut' && c.s === 'pform') {
       const l = S.links[c.k], lama = (l.peserta || {})[c.pid] || {}, p = S.p, now = Date.now();
       b.disabled = true; b.textContent = 'Menyimpan…';
-      const ob = { nik: p.nik, nama: p.nama, tempat: p.tempat, tgl: p.tgl, pt: l.pt, alamat: p.alamat, alat: p.alat || '', kls: p.kls || '', kelas: M.kelasPeserta(p, l.jadwal || {}), ijazah: p.ijazah === 'kopi' ? 'kopi' : 'asli', berkas: lama.berkas || {}, t0: lama.t0 || now, t: now, by: lama.by || S.me.uid };
+      const ob = { nik: p.nik, nama: p.nama, tempat: p.tempat, tgl: p.tgl, hp: p.hp || '', pt: l.pt, alamat: p.alamat, alat: p.alat || '', kls: p.kls || '', kelas: M.kelasPeserta(p, l.jadwal || {}), ijazah: p.ijazah === 'kopi' ? 'kopi' : 'asli', berkas: lama.berkas || {}, t0: lama.t0 || now, t: now, by: lama.by || S.me.uid };
       await M.withTimeout(set(P(`mk_link/${c.k}/peserta/${c.pid}`), ob)); tambal(c.k, c.pid, ob);
       await ringkasSimpan(c.k); S.p = null; S.nav[S.nav.length - 1] = { s: 'pberkas', k: c.k, pid: c.pid }; render(); window.scrollTo(0, 0);
     }
