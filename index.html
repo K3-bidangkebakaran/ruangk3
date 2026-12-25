@@ -806,6 +806,7 @@
         .mk-bar p{margin:0;font-size:13.5px;color:#475569}
         .mk-btn{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:7px 14px;font-size:13px;font-weight:600;color:#0f172a;cursor:pointer}
         .mk-btn:hover{background:#f1f5f9}
+        .mk-aksi{display:flex;gap:8px;flex-wrap:wrap}.mk-btn-p{background:#1565C0;border-color:#1565C0;color:#fff;text-decoration:none;display:inline-flex;align-items:center}.mk-btn-p:hover{background:#0d47a1}
         #mk-frame{border:1px solid #e2e8f0;border-radius:12px}
         #admin-panel-daftarhadir .dh-offscreen{position:absolute;left:-10000px;top:0;width:1100px;height:700px;overflow:hidden;visibility:hidden;pointer-events:none}
 
@@ -2637,7 +2638,7 @@
                 <!-- KPI PIC (Admin Utama & Admin LPMI): dihitung dari data menu Daftar Hadir (kpiRender) -->
                 <div id="admin-panel-marketing" class="admin-panel hidden">
                     <div class="mk-wrap">
-                        <div class="mk-bar"><p id="mk-bar-teks">Akun aplikasi marketing: <b>Marketing</b> dan <b>Koordinator marketing</b>.</p><button type="button" id="btn-mk-muat" class="mk-btn">Muat ulang</button></div>
+                        <div class="mk-bar"><p id="mk-bar-teks">Akun aplikasi marketing: <b>Marketing</b> dan <b>Koordinator marketing</b>.</p><div class="mk-aksi"><a id="btn-mk-app" class="mk-btn mk-btn-p" href="/marketing/" target="_blank" rel="noopener">Buka aplikasi marketing ↗</a><button type="button" id="btn-mk-muat" class="mk-btn">Muat ulang</button></div></div>
                         <iframe id="mk-frame" title="Akun Marketing" class="block w-full border-0 bg-white" style="height:calc(100vh - 12rem);min-height:560px"></iframe>
                     </div>
                 </div>
@@ -10730,7 +10731,7 @@
             try { localStorage.setItem('rk3_admin_at', String(Date.now())); if (v) localStorage.setItem('rk3_mk_view', v); else v = localStorage.getItem('rk3_mk_view') || 'akun'; } catch (e) { v = v || 'akun'; }
             const src = v === 'rekap' ? '/marketing/rekap.html' : '/marketing/admin.html';
             if (ulang || f.dataset.v !== v || !f.getAttribute('src') || f.getAttribute('src') === 'about:blank') { f.src = src; f.dataset.v = v; }
-            const t = document.getElementById('mk-bar-teks'); if (t) t.innerHTML = v === 'rekap' ? 'Rekap kegiatan dari koordinator marketing: peserta, data lengkap, dan berkas. Hanya bisa dibuka dengan akun <b>Koordinator marketing</b>.' : 'Akun aplikasi marketing: <b>Marketing</b> dan <b>Koordinator marketing</b>.';
+            const t = document.getElementById('mk-bar-teks'); if (t) t.innerHTML = v === 'rekap' ? 'Rekap kegiatan dari koordinator marketing: peserta, data lengkap, dan berkas.' : 'Akun aplikasi marketing: <b>Marketing</b> dan <b>Koordinator marketing</b>.';
             f.title = v === 'rekap' ? 'Rekap Kegiatan Marketing' : 'Akun Marketing';
             document.querySelectorAll('#mk-subnav .dh-sub').forEach(b => { const on = b.dataset.mkv === v; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
             const ht = document.getElementById('admin-header-title'); if (ht) ht.innerText = 'Portal Marketing · ' + (v === 'rekap' ? 'Rekap Kegiatan Marketing' : 'Akun Marketing');
