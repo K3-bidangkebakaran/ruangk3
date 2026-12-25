@@ -68,6 +68,9 @@ table.t{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
 .crumb button{border:0;background:none;color:#1565C0;font-weight:700;padding:4px 2px;cursor:pointer}
 .crumb span{color:var(--muted)}
 .t tbody tr.klik{cursor:pointer}.t tbody tr.klik:hover td{background:#F6F8FB}
+.ntf{display:inline-block;margin:4px 0 0 8px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.4;vertical-align:middle;white-space:nowrap}
+.ntf.tk{background:#FFF1E0;color:#9A4A00;border:1px solid #F5B66B}
+.ntf.up{background:#E6F0FF;color:#0F4C9C;border:1px solid #8DB5EC}
 .t td button.lk{border:0;background:none;padding:0;font:inherit;font-weight:700;color:#152033;text-align:left;cursor:pointer}
 .kv{display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .kv>div{padding:9px 12px;border-top:1px solid var(--line);display:flex;align-items:center}
@@ -164,10 +167,17 @@ window.addEventListener('message', async e => {
   try { await M.withTimeout(update(P(`mk_jadwal/${m.jid}/run`), { id: m.id, t: Date.now(), by: (S.me && S.me.uid) || '' })); toastMsg('Kegiatan masuk ke Input Kegiatan Daftar Hadir. Lengkapi PIC dan narasumber di sana.'); }
   catch (er) { S.err = 'Kegiatan sudah dibuat di Daftar Hadir, tetapi penanda Running gagal disimpan: ' + M.ramahErr(er); render(); }
 });
+/* Notifikasi tahap kegiatan (2026-12-25): ada client yang semua pesertanya lengkap -> "Ajukan permohonan TemanK3" (oranye);
+   sesudah koordinator menekan Running (mk_jadwal/{jid}/run) -> "Upload Seluruh Data Peserta" (biru). */
+function notifKeg(j, ls) {
+  if (j.run && j.run.id) return '<span class="ntf up">Upload Seluruh Data Peserta</span>';
+  const siap = ls.some(l => { const ps = M.pesertaList(l); return ps.length && ps.every(p => M.lengkap(p, l.jadwal || j)); });
+  return siap ? '<span class="ntf tk">Ajukan permohonan TemanK3</span>' : '';
+}
 function vKeg() {
   const q = S.q.trim().toLowerCase(), js = jadwalList().filter(j => !q || `${j.nama} ${j.tempat || ''}`.toLowerCase().includes(q));
   const rows = js.map(j => { const ls = linksJ(j.id), ps = ls.flatMap(l => M.pesertaList(l).map(p => ({ p, l }))), ok = ps.filter(x => M.lengkap(x.p, x.l.jadwal || j)).length;
-    return `<tr class="klik" data-a="buka" data-jid="${j.id}"><td><button class="lk" data-a="buka" data-jid="${j.id}">${esc(j.nama)}</button></td><td>${esc(M.rentang(j.mulai, j.selesai, true))}</td><td>${esc(j.tempat || '–')}</td><td class="num">${ls.length}</td><td class="num">${ps.length}</td><td>${ps.length ? `<span class="pill ${ok === ps.length ? 'ok' : 'warn'}">${ok} dari ${ps.length} lengkap</span>` : '<span class="pill">Belum ada</span>'}</td>${diPanel ? `<td>${tombolRun(j)}</td>` : ''}</tr>`; }).join('');
+    return `<tr class="klik" data-a="buka" data-jid="${j.id}"><td><button class="lk" data-a="buka" data-jid="${j.id}">${esc(j.nama)}</button>${notifKeg(j, ls)}</td><td>${esc(M.rentang(j.mulai, j.selesai, true))}</td><td>${esc(j.tempat || '–')}</td><td class="num">${ls.length}</td><td class="num">${ps.length}</td><td>${ps.length ? `<span class="pill ${ok === ps.length ? 'ok' : 'warn'}">${ok} dari ${ps.length} lengkap</span>` : '<span class="pill">Belum ada</span>'}</td>${diPanel ? `<td>${tombolRun(j)}</td>` : ''}</tr>`; }).join('');
   return `<div class="stack">${kepala('<span>Rekap Kegiatan Marketing</span>')}${atas()}
     <div class="card stack"><div class="row between"><h3>Kegiatan dari koordinator marketing</h3><small>${js.length} kegiatan</small></div>
       <div class="field" style="max-width:360px"><label for="q">Cari kegiatan</label><input id="q" data-a2="q" value="${esc(S.q)}" placeholder="Nama kegiatan atau tempat"></div>
