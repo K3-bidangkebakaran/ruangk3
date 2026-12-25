@@ -47,6 +47,7 @@ h1,h2,h3,p{margin:0}
 .btn.sm{height:46px;width:auto;font-size:15px;border-radius:10px;padding:0 14px;flex-shrink:0}
 .btn.link{background:transparent;color:var(--pri);height:44px;font-size:15px}
 .btn.link.bad{color:var(--bad)}
+.btn.out.bad{color:var(--bad);border-color:var(--bad)}.btn svg{flex-shrink:0}
 .btn input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 label.btn{position:relative}
 .tabs{display:flex;gap:4px;padding:4px;background:#DAE2EC;border-radius:12px}

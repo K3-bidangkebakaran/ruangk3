@@ -9,7 +9,7 @@
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="../mk.css?v=2">
+<link rel="stylesheet" href="../mk.css?v=3">
 <style>
 /* Link client (tanpa login): ruangk3.com/marketing/isi/?k=<kode>. Data hanya bisa dibaca dengan kode di link. */
 .intro{padding:28px 20px 24px;display:flex;flex-direction:column;gap:22px;background:#fff}
@@ -79,9 +79,9 @@ const toast = m => { let t = $('#toast'); if (!t) { t = document.createElement('
 })();
 
 function render() {
-  const el = $('#app'), act = document.activeElement, fid = act && act.id, pos = act && act.selectionStart;
+  const el = $('#app'), act = document.activeElement, fid = act && act.id, pos = act && act.selectionStart, lama = act && act.value;
   el.innerHTML = view();
-  if (fid) { const n = document.getElementById(fid); if (n && n !== document.body) { n.focus(); try { if (pos != null) n.setSelectionRange(pos, pos); } catch (e) { } } }
+  if (fid) { const n = document.getElementById(fid); if (n && n !== document.body) { n.focus(); M.kursorPulih(n, lama, pos); } }
 }
 function view() {
   if (ST.scr === 'muat') return '<div class="load">Memuat…</div>';
@@ -157,10 +157,12 @@ document.addEventListener('change', async e => {
     try {
       const d = await M.siapkanBerkas(f, jenis);
       if (!(L.peserta || {})[ST.pid]) await simpanP(ST.p);
-      const r = await M.api(DRIVE, { action: 'upload', key: KEY, pid: ST.pid, jenis, data: d.data, name: d.name });
-      await M.withTimeout(set(P(`mk_link/${KEY}/peserta/${ST.pid}/berkas/${jenis}`), { id: r.id, name: r.name, t: Date.now() }));
-      ST.p.berkas = { ...(ST.p.berkas || {}), [jenis]: { id: r.id, name: r.name } };
-      if (L.peserta && L.peserta[ST.pid]) L.peserta[ST.pid] = { ...L.peserta[ST.pid], berkas: { ...(L.peserta[ST.pid].berkas || {}), [jenis]: { id: r.id, name: r.name } } };
+      const lp0 = (L.peserta || {})[ST.pid], b0 = { ...((lp0 && lp0.berkas) || {}), ...(ST.p.berkas || {}) }, now = Date.now();
+      const pt = await M.unggahBerkas({ drive: DRIVE, key: KEY, pid: ST.pid, jenis, d, berkas: b0, kopi: ST.p.ijazah === 'kopi' }), up = {};
+      Object.entries(pt).forEach(([k, v]) => { pt[k] = { ...v, t: now }; up[k] = pt[k]; });
+      await M.withTimeout(update(P(`mk_link/${KEY}/peserta/${ST.pid}/berkas`), up));
+      ST.p.berkas = { ...(ST.p.berkas || {}), ...pt };
+      if (L.peserta && L.peserta[ST.pid]) L.peserta[ST.pid] = { ...L.peserta[ST.pid], berkas: { ...(L.peserta[ST.pid].berkas || {}), ...pt } };
       await ringkasSimpan();
     } catch (er) { ST.err = M.ramahErr(er); }
     ST.sibuk = ''; render();
