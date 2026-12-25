@@ -96,3 +96,5 @@ select.in{padding:0 10px}
 @keyframes fd{from{opacity:.4}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.fade{animation:none}}
 .bk-t b .fmt{font-size:11px;font-weight:700;color:var(--muted);background:#EEF1F6;border-radius:5px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+/* Layar lebar untuk halaman tanpa menu samping (link client isi/): kartu di tengah layar */
+@media (min-width:1024px){.app:not(.dk){margin:32px auto;min-height:calc(100vh - 64px);min-height:calc(100dvh - 64px);max-width:720px;border-radius:18px;box-shadow:0 10px 40px rgba(10,34,68,.14);overflow:hidden}body{background:#E4EAF2}}

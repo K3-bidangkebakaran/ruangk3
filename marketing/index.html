@@ -14,6 +14,37 @@
 <link rel="stylesheet" href="mk.css?v=2">
 <style>
 /* Aplikasi Marketing LPMI: akun Marketing & Koordinator marketing (akun dibuat di panel admin ruangk3.com → Akun Marketing). */
+/* ===== Mode desktop (layar >= 1024 px, kelas .dk dari render): menu samping kiri + area kerja lebar. Tampilan HP tidak berubah. ===== */
+.app.dk{max-width:none;margin:0;flex-direction:row;align-items:stretch;background:var(--bg)}
+.dk-side{width:264px;flex-shrink:0;background:var(--navy);color:#fff;display:flex;flex-direction:column;gap:22px;padding:24px 16px;position:sticky;top:0;height:100vh;height:100dvh;overflow:auto}
+.dk-side .lg{display:flex;align-items:center;gap:12px;padding:0 6px}.dk-side .lg img{width:44px;height:44px;border-radius:10px;background:#fff;object-fit:contain;padding:4px}
+.dk-side .lg b{display:block;font-size:15px}.dk-side .lg small{display:block;font-size:11.5px;line-height:1.35;color:var(--head2)}
+.dk-who{padding:14px 10px;border-top:1px solid #34507A;border-bottom:1px solid #34507A;display:flex;flex-direction:column;gap:2px}.dk-who b{font-size:15px}.dk-who span{font-size:13px;color:var(--head2)}
+.dk-nav{display:flex;flex-direction:column;gap:4px;flex:1}
+.dk-nav button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;background:transparent;color:#D3DEEE;font-weight:600;font-size:15px;padding:12px 12px;border-radius:10px;cursor:pointer}
+.dk-nav button svg{width:20px;height:20px;flex-shrink:0}
+.dk-nav button:hover{background:#163564;color:#fff}.dk-nav button[aria-current=page]{background:var(--pri);color:#fff}
+.dk-side .out{border:1px solid #34507A;background:transparent;color:#D3DEEE;border-radius:10px;padding:11px 12px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:10px}.dk-side .out:hover{background:#163564;color:#fff}
+.dk-body{flex:1;min-width:0;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+.dk-body>.main,.dk-body>.foot,.dk-body>.brand,.dk-body>form{width:100%;max-width:1080px;margin-left:auto;margin-right:auto}
+.dk-body .main{padding:24px 40px 32px;gap:18px}
+.dk-body .main.rapat{padding:20px 40px 28px}
+.dk-body .hd{background:#fff;color:var(--ink);border-bottom:1px solid var(--line);padding:14px 40px 14px 28px;position:sticky;top:0;z-index:6}
+.dk-body .hd .ikon{color:var(--ink)}.dk-body .hd .r{color:var(--muted)}
+.dk-body .hd.tinggi{background:var(--navy);color:#fff;border-bottom:0}.dk-body .hd.tinggi .ikon{color:#fff}.dk-body .hd.tinggi .r{color:var(--head2)}
+.dk-body .brand{background:transparent;color:var(--ink);padding:28px 40px 0}
+.dk-body .brand>.lg,.dk-body .brand>.who,.dk-body .brand>.menu{display:none}
+.dk-body .brand .yr .ikon{color:var(--ink);border:1px solid var(--line);background:#fff}
+.dk-body .brand h1{font-size:28px}
+.dk-body .foot{position:static;background:transparent;border-top:0;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-end;padding:0 40px 40px;gap:12px}
+.dk-body .foot .btn{width:auto;min-width:220px}.dk-body .foot>.muted,.dk-body .foot>span,.dk-body .foot>p{flex:1 1 100%;text-align:right}
+.dk-body .mon{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.dk-body .mon h2{grid-column:1/-1}
+.dk-body .tabs{max-width:520px}
+.dk-body .mx th,.dk-body .mx td{padding:12px 14px}
+.app.dk .login{flex-direction:row;min-height:100vh;min-height:100dvh;width:100%}
+.app.dk .login .brand{flex:1;justify-content:center;padding:64px;background:var(--navy);color:#fff}
+.app.dk .login .brand h1{font-size:40px;max-width:440px}
+.app.dk .login form{flex:1;justify-content:center;max-width:none;padding:64px max(48px,8vw);background:#fff}
 .login{flex:1;display:flex;flex-direction:column}
 .login form{padding:24px 20px;display:flex;flex-direction:column;gap:16px}
 .mx{width:100%;table-layout:fixed;background:#fff;border:1px solid var(--line);border-radius:12px;border-collapse:separate;border-spacing:0;overflow:hidden}
@@ -127,7 +158,9 @@ const ic = {
   set: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   out: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>',
   prev: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
-  next: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>'
+  next: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',
+  cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+  user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg>',
 };
 const logo = `<div class="lg"><img src="icons/icon-192.png" alt=""><div><b>LPMI Safety Training</b><small>PT Lintas Pengembangan Manajemen Indonesia</small></div></div>`;
 
@@ -166,10 +199,19 @@ function ikutiRingkas(jid) {
 const token = async () => auth.currentUser ? auth.currentUser.getIdToken() : '';
 
 /* ---------- tampilan ---------- */
+const DESK = window.matchMedia('(min-width: 1024px)');
+DESK.addEventListener && DESK.addEventListener('change', () => render());
+function sisi() { // menu samping mode desktop
+  const c = cur(), k = koor();
+  const it = (a, lab, on, svg, data = '') => `<button type="button" data-a="${a}"${data}${on ? ' aria-current="page"' : ''}>${svg}<span>${lab}</span></button>`;
+  const nav = k ? it('home', 'Matriks jadwal', c.s === 'home' || c.s === 'jadwal' || c.s === 'peserta' || c.s === 'pdetail' || c.s === 'pform' || c.s === 'pberkas', ic.cal) + it('dkset', 'Pengaturan', c.s === 'set', ic.set)
+    : it('dktab', 'Jadwal', c.s !== 'home' ? c.s === 'client' || c.s === 'link' : S.tab === 'jadwal', ic.cal, ' data-t="jadwal"') + it('dktab', 'Client saya', c.s === 'home' ? S.tab !== 'jadwal' : c.s === 'peserta' || c.s === 'pdetail' || c.s === 'pform' || c.s === 'pberkas', ic.user, ' data-t="client"');
+  return `<aside class="dk-side" aria-label="Menu aplikasi marketing">${logo}<div class="dk-who"><b>${esc(S.me.nama)}</b><span>${peranTxt()}</span></div><nav class="dk-nav">${nav}</nav><button type="button" class="out" data-a="keluar">${ic.out} Keluar</button></aside>`;
+}
 function render() {
-  const el = $('#app'), act = document.activeElement, fid = act && act.id, pos = act && act.selectionStart, sy = window.scrollY;
-  el.className = 'app' + (['pform'].includes(cur().s) || !S.user ? ' putih' : '');
-  el.innerHTML = view();
+  const el = $('#app'), act = document.activeElement, fid = act && act.id, pos = act && act.selectionStart, sy = window.scrollY, dk = DESK.matches;
+  el.className = 'app' + (['pform'].includes(cur().s) || !S.user ? ' putih' : '') + (dk ? ' dk' : '');
+  el.innerHTML = dk && S.user && S.me ? sisi() + `<div class="dk-body">${view()}</div>` : view();
   if (fid) { const n = document.getElementById(fid); if (n && n.tagName !== 'BUTTON') { n.focus({ preventScroll: true }); try { if (pos != null && n.setSelectionRange) n.setSelectionRange(pos, pos); } catch (e) { } } }
   window.scrollTo(0, sy);
 }
@@ -450,6 +492,8 @@ document.addEventListener('click', async e => {
     else if (a === 'keluar') { if (confirm('Keluar dari aplikasi marketing?')) { await signOut(auth); home(); } }
     else if (a === 'go') { const o = { ...b.dataset }; delete o.a; const s = o.s; delete o.s; S.p = null; if (s === 'set') S.msg = ''; go(s, o); }
     else if (a === 'tab') { S.tab = b.dataset.t; render(); }
+    else if (a === 'dktab') { S.tab = b.dataset.t; S.p = null; if (cur().s !== 'home') { S.nav = [{ s: 'home' }]; history.replaceState({ n: 1 }, ''); } render(); window.scrollTo(0, 0); }
+    else if (a === 'dkset') { if (cur().s !== 'set') { S.msg = ''; go('set'); } }
     else if (a === 'pTab') { S.pTab = b.dataset.t; render(); }
     else if (a === 'q') { S.q = +b.dataset.q; S.sel = ''; render(); }
     else if (a === 'yr') { S.yr += +b.dataset.d; S.sel = ''; render(); }
