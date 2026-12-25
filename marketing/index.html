@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="mk.css?v=5">
+<link rel="stylesheet" href="mk.css?v=6">
 <style>
 /* Aplikasi Marketing LPMI: akun Marketing & Koordinator marketing (akun dibuat di panel admin ruangk3.com → Akun Marketing). */
 /* ===== Mode desktop (layar >= 1024 px, kelas .dk dari render): menu samping kiri + area kerja lebar. Tampilan HP tidak berubah. ===== */
@@ -192,6 +192,7 @@ onAuthStateChanged(auth, u => {
 function mulaiData() {
   const err = e => { S.err = M.ramahErr(e); render(); };
   unsub.push(onValue(P('mk_jadwal'), s => { S.jadwal = s.val() || {}; S.jadwalOk = true; timelineSemua(); render(); }, err));
+  if (koor()) unsub.push(onValue(P('mk_runreq'), s => { S.runReq = s.val() || {}; render(); }, () => { })); // permintaan Running yang menunggu diproses admin web
   if (koor()) unsub.push(onValue(P('mk_timeline'), s => { S.tlSrv = s.val() || {}; S.tlOk = true; timelineSemua(); }, () => { })); // ringkasan jadwal untuk Timeline Kegiatan panel admin
   unsub.push(onValue(P('mk_pengaturan/drive'), s => { S.drive = (s.val() || {}).url || ''; render(); }, () => { }));
   const q = koor() ? P('mk_link') : query(P('mk_link'), orderByChild('mk'), equalTo(S.me.uid));
@@ -257,8 +258,17 @@ function vMatriks() {
       <div class="tabs">${[0, 1, 2, 3].map(q => `<button type="button" data-a="q" data-q="${q}" aria-pressed="${S.q === q}">${M.BLN[q * 3]}\u2013${M.BLN[q * 3 + 2]}</button>`).join('')}</div>
       ${nama.length ? `<table class="mx"><thead><tr><th scope="col">Kegiatan</th>${m3.map(m => `<th scope="col">${M.BLN[m]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">Belum ada jadwal. Tekan <b>Buat jadwal</b>.</p>'}
       ${j ? `<section class="detail" aria-live="polite"><div style="display:flex;flex-direction:column;gap:4px"><h2>${esc(j.nama)}</h2><span class="muted">${esc(M.rentang(j.mulai, j.selesai))}${j.tempat ? ' · ' + esc(j.tempat) : ''}. ${lj.length} client, ${np} peserta. Tampil di semua akun marketing.</span></div>
-        <div class="row"><button class="btn out sm" type="button" data-a="ubahJ" data-id="${j.id}">${ic.edit} Edit</button><button class="btn out sm bad" type="button" data-a="hapusJ" data-id="${j.id}">${ic.del} Hapus</button><button class="btn sm" type="button" data-a="go" data-s="peserta" data-jid="${j.id}">Lihat peserta</button></div></section>` : ''}
+        <div class="row"><button class="btn out sm" type="button" data-a="ubahJ" data-id="${j.id}">${ic.edit} Edit</button><button class="btn out sm bad" type="button" data-a="hapusJ" data-id="${j.id}">${ic.del} Hapus</button><button class="btn sm" type="button" data-a="go" data-s="peserta" data-jid="${j.id}">Lihat peserta</button></div>${runBox(j, lj, np)}</section>` : ''}
     </main><div class="foot"><button class="btn" type="button" data-a="baruJ">Buat jadwal</button></div>`;
+}
+/* Tombol Running (koordinator): kirim kegiatan ke Input Kegiatan Daftar Hadir PJK3 LPMI atau PJK3 LPMI JAWA BARAT (lewat mk_runreq, diproses panel admin web) */
+function runBox(j, lj, np) {
+  const rq = (S.runReq || {})[j.id], ok = lj.reduce((n, l) => n + M.pesertaList(l).filter(p => M.lengkap(p, l.jadwal || j)).length, 0);
+  if (j.run && j.run.id) return `<div class="runb ok">✓ Sudah Running${j.run.pjk3 ? ' · ' + esc(M.PJK3_RUN[j.run.pjk3] || '') : ''}. Kegiatan sudah ada di Input Kegiatan Daftar Hadir.</div>`;
+  if (rq) return `<div class="runb tunggu"><span>${rq.err ? `Gagal diproses admin web: ${esc(rq.err)}` : `Menunggu diproses admin web <b>${esc(M.PJK3_RUN[rq.pjk3] || '')}</b>. Kegiatan masuk otomatis begitu panel admin web ${rq.pjk3 === 'jabar' ? 'LPMI02' : 'LPMI01'} / Admin Utama terbuka.`}</span><button class="btn out sm" type="button" data-a="runBatal" data-id="${j.id}">Batalkan</button></div>`;
+  const siap = np > 0 && ok === np;
+  return `<div class="runb"><span class="lb">Running ke Input Kegiatan</span>${siap ? '' : `<span class="hint">${np ? `${np - ok} dari ${np} peserta belum lengkap. Running bisa setelah semua peserta lengkap.` : 'Belum ada peserta.'}</span>`}
+    <div class="row"><button class="btn sm" type="button" data-a="run" data-pj="lpmi" data-id="${j.id}"${siap ? '' : ' disabled'}>Running PJK3 LPMI</button><button class="btn sm" type="button" data-a="run" data-pj="jabar" data-id="${j.id}"${siap ? '' : ' disabled'}>Running PJK3 LPMI JAWA BARAT</button></div></div>`;
 }
 const kurangJ = e => { const t = e.jenis || ''; return !t ? 'Pilih nama kegiatan dulu' : t === 'damkar' && !e.kelasDamkar ? 'Pilih kelas Damkar dulu' : M.PROG_BID[t] && t !== 'ptp' && !(e.prog || []).length ? 'Centang minimal satu program' : t === 'lain' && !String(e.nama || '').trim() ? 'Ketik nama kegiatan dulu' : !e.mulai || !e.selesai ? 'Isi tanggal mulai dan selesai' : e.selesai < e.mulai ? 'Tanggal selesai sebelum tanggal mulai' : ''; };
 function vJadwal() {
@@ -527,6 +537,15 @@ document.addEventListener('click', async e => {
     if (a === 'back') back();
     else if (a === 'home') home();
     else if (a === 'keluar') { if (confirm('Keluar dari aplikasi marketing?')) { await signOut(auth); home(); } }
+    else if (a === 'run' && koor()) {
+      const j = S.jadwal[b.dataset.id], pj = b.dataset.pj === 'jabar' ? 'jabar' : 'lpmi'; if (!j) return;
+      if (j.run && j.run.id) { S.err = 'Kegiatan ini sudah Running.'; render(); return; }
+      if (!confirm(`Running ke Input Kegiatan ${M.PJK3_RUN[pj]}?\n\n${j.nama}\n\nNIK dan berkas peserta tidak ikut terkirim.`)) return;
+      const d = M.runPayload(j, b.dataset.id, linksJ(b.dataset.id));
+      await M.withTimeout(set(P(`mk_runreq/${b.dataset.id}`), { pjk3: pj, d, nama: j.nama || '', t: Date.now(), by: S.me.uid, byNama: S.me.nama || '' }));
+      toast(`Running dikirim ke ${M.PJK3_RUN[pj]}. Kegiatan masuk Input Kegiatan saat panel admin web terbuka.`);
+    }
+    else if (a === 'runBatal' && koor()) { await M.withTimeout(remove(P(`mk_runreq/${b.dataset.id}`))); }
     else if (a === 'go') { const o = { ...b.dataset }; delete o.a; const s = o.s; delete o.s; S.p = null; if (s === 'set') S.msg = ''; go(s, o); }
     else if (a === 'tab') { S.tab = b.dataset.t; render(); }
     else if (a === 'dktab') { S.tab = b.dataset.t; S.p = null; if (cur().s !== 'home') { S.nav = [{ s: 'home' }]; history.replaceState({ n: 1 }, ''); } render(); window.scrollTo(0, 0); }

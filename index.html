@@ -4828,7 +4828,7 @@
             // Admin Pusat baru login: cek apakah ada data berat yang perlu dioptimalkan otomatis.
             if (isUtama && typeof window.perbaruiInfoOptimasi === 'function') setTimeout(() => window.perbaruiInfoOptimasi(), 3000);
             // Penanda sesi Admin Pusat untuk halaman /daftar-hadir/ (pengaman tampilan saja; pengaman data = Kode Akses Apps Script)
-            if (isUtama || isLpmi) { try { localStorage.setItem('rk3_admin_at', String(Date.now())); } catch (e) {} }
+            if (isUtama || isLpmi) { try { localStorage.setItem('rk3_admin_at', String(Date.now())); } catch (e) {} setTimeout(() => { try { window.mkRunPantau && window.mkRunPantau(); } catch (e) {} }, 4000); } // permintaan Running dari aplikasi marketing
             if (isUtama || isLpmi) { const pw = window.__pinMasuk; window.__pinMasuk = null; if (pw && typeof window.dhDriveMulai === 'function') window.dhDriveMulai(isUtama ? 'pusat' : window.__rk3Pjk3, pw); }
             
             document.querySelectorAll('.admin-utama-only').forEach(el => {
@@ -6338,7 +6338,7 @@
         });
 
         document.getElementById('btn-admin-logout')?.addEventListener('click', async () => {
-            currentUser = null; try { window.adminSesiHapus && window.adminSesiHapus(); } catch (e) {} window.__rk3Pjk3 = '';
+            currentUser = null; try { window.adminSesiHapus && window.adminSesiHapus(); } catch (e) {} window.__rk3Pjk3 = ''; try { window.mkRunStop && window.mkRunStop(); } catch (e) {}
             try { localStorage.removeItem('rk3_admin_at'); localStorage.removeItem('rk3_dh_cache'); /* rk3_dh_cfg sengaja dipertahankan: koneksi Drive permanen, hanya tombol Putuskan yang menghapus */ localStorage.removeItem('rk3_dh_view'); } catch (e) {}
             try { ['dh-frame', 'dh-pic-frame', 'mk-frame'].forEach(id => { const fr = document.getElementById(id); if (fr && fr.getAttribute('src')) fr.src = 'about:blank'; }); } catch (e) {}
             try { await window.withTimeout(signInAnonymously(auth), TIMEOUT_JARINGAN_MS); } catch(e){}
@@ -10466,8 +10466,51 @@
             if (ev.origin !== location.origin || !ev.data) return; const m = ev.data, mk = document.getElementById('mk-frame'), dh = document.getElementById('dh-frame');
             if (m.rk3 === 'mk-running' && m.d && mk && ev.source === mk.contentWindow) { if (!dhIsAdmin()) return; tlKeApp({ rk3: 'dh-mk', d: m.d }); }
             else if (m.rk3 === 'mk-buka' && m.id && mk && ev.source === mk.contentWindow) { if (!dhIsAdmin()) return; tlKeApp({ rk3: 'dh-buka', id: m.id }); }
+            else if (m.rk3 === 'dh-mk-ok' && dh && ev.source === dh.contentWindow && mkRunAktif[m.jid]) { mkRunSelesai(m); return; }
             else if (m.rk3 === 'dh-mk-ok' && dh && ev.source === dh.contentWindow) { try { mk && mk.contentWindow && mk.contentWindow.postMessage(m, location.origin); } catch (e) {} if (!m.err) window.dhMuat && setTimeout(() => window.dhMuat(true), 3000); }
         });
+        /* Running dari aplikasi marketing (akun koordinator): permintaan kecil mk_runreq/{jid} = {pjk3, d, nama, t, by}. Panel admin web yang terbuka
+           (Admin Utama: semua; LPMI01: 'lpmi'; LPMI02: 'jabar') mengklaimnya lewat transaksi (klaim, agar tidak dobel), mengirim d ke aplikasi Daftar Hadir
+           (iframe dh-frame di latar, TANPA pindah menu) -> dariMarketing membuat kegiatan PJK3 itu, lalu mk_jadwal/{jid}/run ditulis dan permintaan dihapus. */
+        const mkRunAktif = {}; let mkRunOff = null, mkRunReq = {}, mkRunJalan = false;
+        const mkRunBoleh = (q) => { const pj = q && q.pjk3 === 'jabar' ? 'jabar' : 'lpmi', a = window.__rk3Pjk3; return currentUser && (currentUser.role === 'admin_utama' || (currentUser.role === 'admin_lpmi' && a === pj)); };
+        const mkFrame = async () => { // aplikasi Daftar Hadir siap menerima perintah (dimuat di latar bila belum)
+            const f = document.getElementById('dh-frame'); if (!f) return null;
+            if (!f.getAttribute('src')) { try { localStorage.setItem('rk3_admin_at', String(Date.now())); } catch (e) {} f.src = '/daftar-hadir/'; }
+            for (let i = 0; i < 120; i++) { try { if (f.contentWindow && f.contentWindow.document.readyState === 'complete' && f.contentWindow.dhDatabase) return f; } catch (e) {} await new Promise(r => setTimeout(r, 500)); }
+            return null;
+        };
+        const mkRunProses = async () => {
+            if (mkRunJalan || !dhIsAdmin() || !dhCfg()) return; mkRunJalan = true;
+            try {
+                for (const [jid, q] of Object.entries(mkRunReq || {})) {
+                    if (!q || !q.d || q.err || !mkRunBoleh(q) || mkRunAktif[jid]) continue;
+                    const base = dhBase() + '/mk_runreq/' + jid, saya = (currentUser && currentUser.uid) || 'admin';
+                    const sudah = await window.withTimeout(get(ref(db, dhBase() + '/mk_jadwal/' + jid + '/run')), 15000).then(s => s.val()).catch(() => null);
+                    if (sudah && sudah.id) { await remove(ref(db, base)).catch(() => {}); continue; } // sudah Running sebelumnya: permintaan dibuang
+                    const tr = await runTransaction(ref(db, base + '/klaim'), (c) => (c && c.t && Date.now() - c.t < 600000 && c.by !== saya) ? undefined : { by: saya, t: Date.now() }).catch(() => null);
+                    if (!tr || !tr.committed) continue;
+                    const f = await mkFrame(); if (!f) { await remove(ref(db, base + '/klaim')).catch(() => {}); break; }
+                    mkRunAktif[jid] = { pjk3: q.pjk3 === 'jabar' ? 'jabar' : 'lpmi', nama: q.nama || '' };
+                    try { f.contentWindow.postMessage({ rk3: 'dh-mk', d: { ...q.d, jid, pjk3: mkRunAktif[jid].pjk3 } }, location.origin); } catch (e) { delete mkRunAktif[jid]; }
+                    for (let i = 0; i < 240 && mkRunAktif[jid]; i++) await new Promise(r => setTimeout(r, 500)); // satu per satu
+                    delete mkRunAktif[jid];
+                }
+            } finally { mkRunJalan = false; }
+        };
+        async function mkRunSelesai(m) {
+            const a = mkRunAktif[m.jid]; delete mkRunAktif[m.jid]; const base = dhBase() + '/mk_runreq/' + m.jid;
+            try {
+                if (m.err || !m.id) { await update(ref(db, base), { err: String(m.err || 'tanpa id').slice(0, 200), klaim: null }); window.showToast('Running dari marketing gagal: ' + (m.err || ''), 'error'); return; }
+                await window.withTimeout(update(ref(db, dhBase() + '/mk_jadwal/' + m.jid + '/run'), { id: m.id, t: Date.now(), by: (currentUser && currentUser.uid) || 'admin', pjk3: (a && a.pjk3) || 'lpmi' }), 15000);
+                await remove(ref(db, base)).catch(() => {});
+                window.showToast('Kegiatan dari marketing masuk Input Kegiatan' + (a && a.nama ? ': ' + a.nama : '') + '. Lengkapi PIC dan narasumbernya.', 'success');
+                window.dhMuat && setTimeout(() => window.dhMuat(true), 3000);
+            } catch (e) { window.showToast('Kegiatan sudah dibuat, tetapi penanda Running gagal disimpan.', 'error'); }
+        }
+        window.mkRunPantau = function() { if (mkRunOff || !db || !dhIsAdmin()) return; try { mkRunOff = onValue(ref(db, dhBase() + '/mk_runreq'), (sn) => { mkRunReq = sn.val() || {}; if (Object.keys(mkRunReq).length) setTimeout(mkRunProses, 1500); }, () => { mkRunOff = null; }); } catch (e) { mkRunOff = null; } };
+        window.mkRunStop = function() { try { mkRunOff && mkRunOff(); } catch (e) {} mkRunOff = null; mkRunReq = {}; };
+        setInterval(() => { if (mkRunOff && Object.keys(mkRunReq).length) mkRunProses(); }, 60000);
         /* Jadwal dari matriks koordinator marketing: node kecil mk_timeline (ditulis aplikasi marketing akun koordinator, tanpa data pribadi), dipantau saat menu Timeline dibuka */
         let tlMkOff = null;
         const tlMkPantau = () => { if (tlMkOff || !db) return; try { tlMkOff = onValue(ref(db, dhBase() + '/mk_timeline'), (sn) => { tlMk = sn.val() || {}; tlRender(); }, () => { tlMkOff = null; }); } catch (e) { tlMkOff = null; } };

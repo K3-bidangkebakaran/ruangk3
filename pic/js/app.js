@@ -323,7 +323,7 @@ const nrOf = (h, k, d, raw) => { const o = { kid: '', nama: '', nip: '', inst: '
 const kelasArr = k => Array.isArray(k && k.kelas) ? k.kelas : Object.values((k && k.kelas) || {});
 const urutKelas = (k, list) => { if (!k || !k.papa) return list; const ks = kelasArr(k), ki = p => { const i = ks.indexOf(p.kelas); return i < 0 ? 999 : i; }; return list.slice().sort((a, b) => ki(a) - ki(b)); };
 const instKel = p => esc(p.instansi || '') + (p.kelas ? (p.instansi ? ' · ' : '') + '<b class="kls">' + esc(p.kelas) + '</b>' : '');
-const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v109';
+const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v110';
 /* PJK3 akun PIC (dh_pic/{uid}.pjk3, 2026-12-25): 'jabar' = PJK3 LPMI Jawa Barat (hanya kegiatan LPMI02), selain itu PJK3 LPMI (kegiatan LPMI01).
    Kegiatan PJK3 lain hanya DISEMBUNYIKAN dari daftar (tidak dihapus dari HP, isian yang belum terkirim tetap dikirim). */
 const pjkMilik = k => !k ? false : ((ME && ME.pjk3 === 'jabar') ? k.pjk3 === 'jabar' : k.pjk3 !== 'jabar');
@@ -955,7 +955,21 @@ function ingKata() { // kata-kata nama PIC untuk akun yang sedang masuk
   const u = String((ME && ME.user) || '').trim().toLowerCase(), set = new Set([...(ING_HINT[u] || []), ...(ING_HINT[u + '@gmail.com'] || [])]);
   ingTok(ME && ME.nama).filter(t => t.length >= 4).forEach(t => set.add(t)); return set;
 }
-function ingMilik(k) { const t = ingTok(k && k.namaTtd); if (!t.length) return false; const w = ingKata(); return t.some(x => w.has(x)); }
+/* Nama PIC kegiatan (Input Kegiatan > Tanda tangan penyelenggara > Nama = node namaTtd) dicocokkan dengan nama akun PIC (2026-12-25):
+   cocok bila semua kata nama yang lebih pendek ada di nama yang lain (gelar & kata < 3 huruf diabaikan; "Rina" cocok "Rina Marlina, S.T",
+   tetapi "Rina Marlina" TIDAK cocok "Rina Wulandari"), atau kata cadangan ING_HINT akun ini. Kegiatan yang nama PIC-nya masih kosong tidak tampil (kecuali akun ini sudah mengisi data di kegiatan itu). Kegiatan tidak dihapus dari HP, hanya disembunyikan. */
+const GELAR = new Set(['st', 'skm', 'sh', 'se', 'si', 'sp', 'mt', 'mm', 'msi', 'ir', 'dr', 'drs', 'amd', 'skom', 'spd', 'ssi', 'mkes', 'ak']);
+const picKata = t => String(t || '').toLowerCase().replace(/,.*$/, ' ').replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(x => x.length >= 3 && !GELAR.has(x));
+function picCocok(k) {
+  const t = picKata(k && k.namaTtd); if (!t.length) return null; // belum ada nama PIC
+  const m = picKata(ME && ME.nama), u = String((ME && ME.user) || '').trim().toLowerCase(), hint = [...(ING_HINT[u] || []), ...(ING_HINT[u + '@gmail.com'] || [])];
+  if (hint.some(h => t.includes(h))) return true;
+  if (!m.length) return false;
+  const [a, b] = t.length <= m.length ? [t, new Set(m)] : [m, new Set(t)];
+  return a.every(x => b.has(x));
+}
+const picTampil = k => { const c = picCocok(k); if (c !== null) return c; const h = k && H[k.id]; return !!(h && h.upd); }; // beranda: hanya kegiatan dengan nama PIC akun ini; nama PIC kosong = tidak tampil, kecuali akun ini sudah punya isian di kegiatan itu
+function ingMilik(k) { return picCocok(k) === true; }
 function ingDaftar() {
   return Object.keys(KEGS).filter(kid => { const k = KEGS[kid]; return k && pjkMilik(k) && !selesaiEff(kid) && ingMilik(k) && statusKeg(kid)[0] === 'Belum lengkap'; })
     .sort((a, b) => String((KEGS[b].tgl || [])[0] || '').localeCompare(String((KEGS[a].tgl || [])[0] || '')))
@@ -1363,7 +1377,7 @@ function render() {
   } else if (P.screen === 'home') {
     const hari = todayIso(), qq = (P.hq || '').trim().toLowerCase();
     const akhir = x => (x.tgl && x.tgl[x.tgl.length - 1]) || '', awal = x => (x.tgl && x.tgl[0]) || '';
-    const semua = Object.values(KEGS).filter(pjkMilik), selesaiNya = x => selesaiEff(x.id), all = P.showDone ? semua.filter(selesaiNya) : semua.filter(x => !selesaiNya(x)), nSelesai = semua.filter(selesaiNya).length;
+    const semua = Object.values(KEGS).filter(k => pjkMilik(k) && picTampil(k)), selesaiNya = x => selesaiEff(x.id), all = P.showDone ? semua.filter(selesaiNya) : semua.filter(x => !selesaiNya(x)), nSelesai = semua.filter(selesaiNya).length;
     // yang sedang/akan berlangsung di atas (terdekat dulu), lalu yang sudah lewat (terbaru dulu)
     const list = all.filter(x => !qq || String(x.nama).toLowerCase().includes(qq) || namaTampil(x).toLowerCase().includes(qq) || String(x.tempat || '').toLowerCase().includes(qq))
       .sort((a, b) => awal(b).localeCompare(awal(a)) || String(a.nama || '').localeCompare(String(b.nama || ''))); // urut menurut tanggal mulai kegiatan (terbaru di atas)
@@ -1372,7 +1386,7 @@ function render() {
       ${list.length ? list.map(x => { const s = stat(x.id), st = statusKeg(x.id); return `<button type="button" class="kcard" data-act="open" data-id="${esc(x.id)}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><h3>${esc(namaTampil(x))}${x.sfx ? ` <span style="display:inline-block;font-size:12px;font-weight:800;color:#1d4ed8;background:#dbeafe;border-radius:6px;padding:0 7px;vertical-align:2px" title="Ada kegiatan lain dengan nama & tanggal yang sama">${esc(x.sfx)}</span>` : ''}</h3><span class="pill ${st[1]}"${String(x.namaTtd || '').trim() ? ' style="white-space:normal;text-align:right;max-width:52%;border-radius:14px;line-height:1.3"' : ''}>${st[0]}${String(x.namaTtd || '').trim() ? ' · ' + esc(String(x.namaTtd).trim()) : ''}</span></div>
         <div class="meta"><span>${esc(rentang(x.tgl))}</span><span>${esc(x.tempat || '')}</span><span>${(x.peserta || []).length} peserta</span></div>
         <div class="bars">${bar('TTD peserta', s.ttd, s.ttdTotal)}${bar('Foto', s.foto, s.aktif)}${bar('TTD PIC', s.ttdPic ? 1 : 0, 1)}</div></button>${P.showDone ? `<button class="btn" type="button" data-act="bukalagi" data-id="${esc(x.id)}" style="margin-top:-6px">Buka lagi di daftar</button>` : ''}`; }).join('')
-        : `<div class="empty">${qq ? 'Tidak ada kegiatan yang cocok.' : 'Belum ada kegiatan. Semua kegiatan yang diinput admin utama muncul di sini begitu HP mendapat sinyal.'}</div>`}
+        : `<div class="empty">${qq ? 'Tidak ada kegiatan yang cocok.' : 'Belum ada kegiatan untuk Anda. Kegiatan muncul di sini bila nama PIC di Input Kegiatan sama dengan nama akun Anda (${esc(ME.nama)}).'}</div>`}
       ${pullErr && !online() ? '' : (pullErr ? `<div class="err">${esc(pullErr)}</div>` : '')}
       ${nSelesai || P.showDone ? `<button class="btn" type="button" data-act="showdone">${P.showDone ? '← Kembali ke kegiatan berjalan' : `Kegiatan selesai (${nSelesai})`}</button>` : ''}
       <button class="btn" type="button" data-act="refresh">Perbarui daftar kegiatan</button>

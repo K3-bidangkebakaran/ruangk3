@@ -858,7 +858,7 @@ body.kp-on .quick{display:none}
       </div>
       <div class="row2">
         <div class="field"><label for="f-jabttd">Sebagai</label><input id="f-jabttd" data-k="jabatanTtd" placeholder="PIC"></div>
-        <div class="field"><label for="f-namattd">Nama <span class="hint">(kosong = titik-titik)</span></label><input id="f-namattd" data-k="namaTtd"></div>
+        <div class="field"><label for="f-namattd">Nama <span class="hint">(nama PIC: kegiatan hanya tampil di APK PIC yang namanya sama; kosong = titik-titik &amp; belum tampil di APK)</span></label><input id="f-namattd" data-k="namaTtd"></div>
       </div>
       <div class="field" style="margin-bottom:4px"><label>Tanda Tangan Penyelenggara</label></div>
       <div class="ttd-row"><div class="ttd-thumb" id="ttdThumb">Belum ada</div>
@@ -1591,7 +1591,7 @@ const normalize0 = d => {
 const meta = x => {
   const named = x.peserta.filter(p => (p.nama || "").trim() && !p.batal);
   return { id: x.id, created: x.created, updated: Date.now(), kegiatan: x.acara.kegiatan, jenis: jenisOf(x.acara), kelas: x.acara.jenis === "damkar" ? (x.acara.kelasDamkar ? "Kelas " + x.acara.kelasDamkar : "") : kelasList(x.acara).join(", "), tanggal: x.acara.tanggal, tanggal2: x.acara.tanggal2, hari: hariList(x.acara).filter(Boolean),
-           tempat: x.acara.tempat, ...(x.acara.pjk3 === "jabar" ? { pjk3: "jabar" } : {}), n: named.length, foto: named.filter(p => fotoOk(p, x.acara)).length, ttd: !!x.acara.ttd,
+           tempat: x.acara.tempat, ...(x.acara.pjk3 === "jabar" ? { pjk3: "jabar" } : {}), ...(x.acara.mkJid ? { mkJid: x.acara.mkJid } : {}), n: named.length, foto: named.filter(p => fotoOk(p, x.acara)).length, ttd: !!x.acara.ttd,
            cloud: !!(x.sync && x.sync.at && (x.sync.sv || 0) >= (x.sync.v || 0)), ru: (x.sync && x.sync.ru) || 0 }; // ru = waktu 'Diperbarui' di Drive yang terakhir cocok dengan salinan ini
 };
 /* Penanda A/B/C: bila ada lebih dari satu kegiatan dengan nama & tanggal yang sama (B3), atau kegiatan Damkar / PAPA sejenis yang berjalan bersamaan (ada hari yang sama), daftar/rekap/APK memberi huruf pembeda.
@@ -3885,7 +3885,8 @@ function sortPeserta() { S.peserta.sort(cmpNama); }
    Admin tinggal melengkapi PIC, narasumber, jam, penandatangan. */
 async function dariMarketing(d) {
   await flush();
-  const b = capPjk3(blank()), A = b.acara; A.fmt = 2; A.mkJid = d.jid || "";
+  if (d.jid) { const ada = EV.find(e => e && e.mkJid === d.jid); if (ada) return ada.id; } // permintaan Running yang sama tidak membuat kegiatan dobel
+  const b = capPjk3(blank(), d.pjk3 === "jabar" ? "jabar" : (d.pjk3 === "lpmi" ? "lpmi" : "")), A = b.acara; A.fmt = 2; A.mkJid = d.jid || "";
   const hari = []; for (let t = new Date(d.mulai + "T00:00:00"), e = new Date((d.selesai || d.mulai) + "T00:00:00"); t <= e && hari.length < MAX_DAYS; t.setDate(t.getDate() + 1)) hari.push(isoOf(t));
   A.hari = hari; A.tanggal = hari[0] || today; A.tanggal2 = hari.length > 1 ? hari[hari.length - 1] : ""; A.tglTtd = hari[hari.length - 1] || today;
   if (d.tempat) { A.tempat = String(d.tempat); A.kota = String(d.tempat); }
@@ -5719,7 +5720,7 @@ const pjk3Ev = ev => (ev && ev.acara && ev.acara.pjk3 === "jabar") ? "jabar" : "
 /** kegiatan / baris daftar (meta, listEvents) boleh tampil untuk akun ini? LPMI02 hanya kegiatan PJK3 LPMI Jawa Barat. */
 const bolehPjk3 = x => pjk3Saya() !== "jabar" || (x && (x.pjk3 === "jabar" || (x.acara && x.acara.pjk3 === "jabar")));
 /** kegiatan baru dari akun LPMI02 ditandai PJK3 LPMI Jawa Barat (folder Drive & sheet Database terpisah) */
-function capPjk3(b) { if (pjk3Saya() === "jabar") { b.acara.pjk3 = "jabar"; b.acara.penyelenggara = PJK3_SHEET.jabar; } return b; }
+function capPjk3(b, pj) { if ((pj || pjk3Saya()) === "jabar") { b.acara.pjk3 = "jabar"; b.acara.penyelenggara = PJK3_SHEET.jabar; } return b; } // pj: PJK3 pilihan Running koordinator marketing
 const DB_WARNA = { "Lulus": "#d9f2e1", "Lulus setelah remedial": "#d9f2e1", "Remedial": "#fff2a8", "Cancel": "#f9c6c1" };
 const Db = {
   res: null, at: 0, busy: null,
