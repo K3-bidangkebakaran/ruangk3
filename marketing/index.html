@@ -432,7 +432,7 @@ function vPForm(c) {
 }
 function vPBerkas(c) {
   const l = S.links[c.k], p0 = l && (l.peserta || {})[c.pid]; if (!p0) return `${hd('Berkas')}<main class="main"><p class="muted">Simpan data peserta dulu.</p></main>`;
-  const p = { ...p0 }, j = l.jadwal || {}, b = M.berkasHtml(p, j, { sibuk: S.sibuk, err: S.err, lihat: true }), lengkap = M.lengkap(p, j);
+  const p = { ...p0 }, j = l.jadwal || {}, b = M.berkasHtml(p, j, { sibuk: S.upSibuk || {}, err: S.err, lihat: true }), lengkap = M.lengkap(p, j);
   return `${hd(lengkap ? 'Data sudah lengkap' : 'Lengkapi berkas', '')}<div class="strip" style="padding:12px 20px"><span class="tx"><b>${esc(p.nama)}, ${esc(l.pt)}</b><span>${tertutupTxt(l)}</span></span></div>
     <main class="main">${b.html}</main><div class="foot"><span class="muted c">${b.n} dari ${b.total} berkas terunggah</span><button class="btn" type="button" data-a="selesaiB" data-jid="${l.jid}">${lengkap ? 'Selesai' : 'Simpan, lengkapi nanti'}</button></div>`;
 }
@@ -531,12 +531,15 @@ document.addEventListener('change', async e => {
   }
   if (c.s === 'pberkas' && t.dataset.up) {
     const jenis = t.dataset.up, f = t.files && t.files[0]; t.value = ''; if (!f) return;
-    S.sibuk = jenis; S.err = ''; render();
-    try { const d = await M.siapkanBerkas(f, jenis), lp = (S.links[c.k].peserta || {})[c.pid], now = Date.now();
-      const pt = await M.unggahBerkas({ drive: S.drive, key: c.k, pid: c.pid, jenis, d, berkas: (lp && lp.berkas) || {}, kopi: lp && lp.ijazah === 'kopi', auth: { idToken: await token() } });
-      Object.keys(pt).forEach(k => { pt[k] = { ...pt[k], t: now, by: S.me.uid }; }); await M.withTimeout(update(P(`mk_link/${c.k}/peserta/${c.pid}/berkas`), pt)); tambal(c.k, c.pid, { berkas: { ...((lp && lp.berkas) || {}), ...pt } }); await ringkasSimpan(c.k); }
-    catch (er) { S.err = M.ramahErr(er); }
-    S.sibuk = ''; render();
+    S.upSibuk = S.upSibuk || {}; if (S.upSibuk[jenis]) return; S.upSibuk = { ...S.upSibuk, [jenis]: 1 }; S.err = ''; render(); // berkas lain boleh diunggah bersamaan
+    try { const d = await M.siapkanBerkas(f, jenis), lp1 = (S.links[c.k].peserta || {})[c.pid];
+      const kirim = async () => { const lp = (S.links[c.k].peserta || {})[c.pid], now = Date.now();
+        const pt = await M.unggahBerkas({ drive: S.drive, key: c.k, pid: c.pid, jenis, d, berkas: (lp && lp.berkas) || {}, kopi: lp && lp.ijazah === 'kopi', auth: { idToken: await token() } });
+        Object.keys(pt).forEach(k => { pt[k] = { ...pt[k], t: now, by: S.me.uid }; }); await M.withTimeout(update(P(`mk_link/${c.k}/peserta/${c.pid}/berkas`), pt)); tambal(c.k, c.pid, { berkas: { ...((lp && lp.berkas) || {}), ...pt } }); };
+      await (lp1 && lp1.ijazah === 'kopi' && (jenis === 'ijazah' || jenis === 'surat') ? M.antreBerkas(c.k + '/' + c.pid + '/gabung', kirim) : kirim());
+      await ringkasSimpan(c.k); }
+    catch (er) { S.err = (M.BERKAS && M.BERKAS[jenis] ? M.BERKAS[jenis][0] + ': ' : '') + M.ramahErr(er); }
+    const s = { ...S.upSibuk }; delete s[jenis]; S.upSibuk = s; render();
   }
 });
 document.addEventListener('click', async e => {

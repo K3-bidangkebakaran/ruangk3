@@ -54,7 +54,7 @@ const { $, esc } = M;
 const KEY = (new URLSearchParams(location.search).get('k') || '').trim();
 const { auth, P } = M.fb('mk-isi');
 const LS = 'mk_isi_' + KEY;
-const ST = { scr: 'muat', pid: '', p: null, err: '', sibuk: '', kurang: false, nTerkirim: 0, msg: '' };
+const ST = { scr: 'muat', pid: '', p: null, err: '', sibuk: {}, kurang: false, nTerkirim: 0, msg: '' };
 let L = null, DRIVE = '', mati = false;
 
 const ic = { back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', ok: '<svg width="72" height="72" viewBox="0 0 72 72" fill="none" aria-hidden="true"><rect width="72" height="72" rx="16" fill="#1565C0"/><path d="M20 37l11 11 21-23" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>' };
@@ -117,7 +117,7 @@ function view() {
     return `<header class="hd"><button class="ikon" type="button" data-a="keForm" aria-label="Kembali ke data peserta">${ic.back}</button><h1>${ST.kurang ? 'Lengkapi berkas' : 'Berkas peserta ' + no()}</h1><span class="r">${ST.kurang ? '' : 'Langkah 2 dari 2'}</span></header>
       <div class="kp"><b>${esc(p.nama)}</b><span>${ST.kurang && sudah ? `${sudah} berkas lain sudah diterima` : esc(L.pt)}</span></div>
       <main class="main">${b.html}</main>
-      <div class="foot"><span class="muted c" aria-live="polite">${b.n} dari ${b.total} berkas terunggah</span><button class="btn" type="button" data-a="kirim"${lengkap && !ST.sibuk ? '' : ' disabled'}>${ST.kurang ? 'Kirim kekurangan' : 'Kirim data peserta'}</button><button class="btn sec" type="button" data-a="nanti"${ST.sibuk ? ' disabled' : ''}>Simpan, lengkapi nanti</button></div>`;
+      <div class="foot"><span class="muted c" aria-live="polite">${b.n} dari ${b.total} berkas terunggah</span><button class="btn" type="button" data-a="kirim"${lengkap && !M.sibukAda(ST.sibuk) ? '' : ' disabled'}>${ST.kurang ? 'Kirim kekurangan' : 'Kirim data peserta'}</button><button class="btn sec" type="button" data-a="nanti"${ST.sibuk ? ' disabled' : ''}>Simpan, lengkapi nanti</button></div>`;
   }
   if (ST.scr === 'selesai') return `<div class="done">${ic.ok}<h1>${ST.kurang ? 'Data sudah lengkap' : `Data peserta ${ST.nTerkirim} terkirim`}</h1><p>Data dan berkas ${esc(ST.p ? ST.p.nama : '')} sudah diterima ${esc(L.mkNama)} dari LPMI.</p><span style="font-size:15px;font-weight:600;margin-top:14px">${M.pesertaList(L).length} peserta sudah terdaftar</span></div>
     <div class="foot flat" style="background:var(--sky);border:0">${M.tertutup(L) ? '' : '<button class="btn" type="button" data-a="tambah">Tambah peserta lagi</button>'}<button class="btn sec" type="button" data-a="daftar">Lihat daftar peserta</button></div>`;
@@ -153,19 +153,23 @@ document.addEventListener('change', async e => {
     render(); return; }
   if (t.dataset.up) {
     const jenis = t.dataset.up, f = t.files && t.files[0]; t.value = ''; if (!f) return;
-    ST.err = ''; ST.sibuk = jenis; render();
+    const pid = ST.pid, p = ST.p; if (!p || ST.sibuk[jenis]) return; // berkas lain boleh diunggah bersamaan; hanya berkas yang sama ditunggu
+    ST.err = ''; ST.sibuk = { ...ST.sibuk, [jenis]: 1 }; render();
     try {
       const d = await M.siapkanBerkas(f, jenis);
-      if (!(L.peserta || {})[ST.pid]) await simpanP(ST.p);
-      const lp0 = (L.peserta || {})[ST.pid], b0 = { ...((lp0 && lp0.berkas) || {}), ...(ST.p.berkas || {}) }, now = Date.now();
-      const pt = await M.unggahBerkas({ drive: DRIVE, key: KEY, pid: ST.pid, jenis, d, berkas: b0, kopi: ST.p.ijazah === 'kopi' }), up = {};
-      Object.entries(pt).forEach(([k, v]) => { pt[k] = { ...v, t: now }; up[k] = pt[k]; });
-      await M.withTimeout(update(P(`mk_link/${KEY}/peserta/${ST.pid}/berkas`), up));
-      ST.p.berkas = { ...(ST.p.berkas || {}), ...pt };
-      if (L.peserta && L.peserta[ST.pid]) L.peserta[ST.pid] = { ...L.peserta[ST.pid], berkas: { ...(L.peserta[ST.pid].berkas || {}), ...pt } };
+      if (!(L.peserta || {})[pid]) { ST.simpan0 = ST.simpan0 || simpanP(p).finally(() => { ST.simpan0 = null; }); await ST.simpan0; } // peserta baru disimpan sekali walau beberapa berkas diunggah bersamaan
+      const kirim = async () => {
+        const lp0 = (L.peserta || {})[pid], b0 = { ...((lp0 && lp0.berkas) || {}), ...(p.berkas || {}) }, now = Date.now();
+        const pt = await M.unggahBerkas({ drive: DRIVE, key: KEY, pid, jenis, d, berkas: b0, kopi: p.ijazah === 'kopi' }), up = {};
+        Object.entries(pt).forEach(([k, v]) => { pt[k] = { ...v, t: now }; up[k] = pt[k]; });
+        await M.withTimeout(update(P(`mk_link/${KEY}/peserta/${pid}/berkas`), up));
+        p.berkas = { ...(p.berkas || {}), ...pt };
+        if (L.peserta && L.peserta[pid]) L.peserta[pid] = { ...L.peserta[pid], berkas: { ...(L.peserta[pid].berkas || {}), ...pt } };
+      };
+      await (p.ijazah === 'kopi' && (jenis === 'ijazah' || jenis === 'surat') ? M.antreBerkas(KEY + '/' + pid + '/gabung', kirim) : kirim());
       await ringkasSimpan();
-    } catch (er) { ST.err = M.ramahErr(er); }
-    ST.sibuk = ''; render();
+    } catch (er) { ST.err = (M.BERKAS && M.BERKAS[jenis] ? M.BERKAS[jenis][0] + ': ' : '') + M.ramahErr(er); }
+    const s = { ...ST.sibuk }; delete s[jenis]; ST.sibuk = s; render();
   }
 });
 document.addEventListener('click', async e => {

@@ -361,11 +361,16 @@ export function ikatForm(root, p, onChange) {
     onChange(p, f);
   });
 }
+/* Unggah berkas bersamaan (2026-12-25): o.sibuk boleh berupa peta {jenis: 1} -> hanya baris berkas yang sedang diunggah yang dikunci.
+   Fotokopi ijazah + SPTJM digabung jadi 1 PDF, jadi unggahan keduanya untuk peserta yang sama diantrekan (antreBerkas) agar tidak saling menimpa. */
+export const sibukAda = s => !!s && (typeof s === 'object' ? Object.keys(s).length > 0 : true);
+const ANTRE = {};
+export function antreBerkas(kunci, fn) { const p = (ANTRE[kunci] || Promise.resolve()).catch(() => { }).then(fn); ANTRE[kunci] = p.finally(() => { if (ANTRE[kunci] === p) delete ANTRE[kunci]; }); return p; }
 export function berkasHtml(p, j, o) {
   const s = syaratOn(j), b = p.berkas || {}, w = wajib(p, j), n = w.filter(k => b[k] && b[k].id).length, kopi = p.ijazah === 'kopi';
-  const baris = k => { const lb = k === 'ijazah' && kopi ? BERKAS.ijazahKopi : BERKAS[k], ada = b[k] && b[k].id, sib = o.sibuk === k;
+  const baris = k => { const lb = k === 'ijazah' && kopi ? BERKAS.ijazahKopi : BERKAS[k], ada = b[k] && b[k].id, sib = o.sibuk && typeof o.sibuk === 'object' ? !!o.sibuk[k] : o.sibuk === k, kunci = o.sibuk && typeof o.sibuk === 'object' ? sib : !!o.sibuk;
     return `<div class="bk${ada ? ' ada' : ''}"><div class="bk-t"><b>${esc(lb[0])} <small class="fmt">${FORMAT_TXT[FORMAT[k] || 'any']}</small></b><span class="${ada ? 'okc' : 'muted'}">${sib ? 'Menyiapkan & mengunggah…' : ada ? esc(b[k].name || 'Terunggah') + (b[k].gabung ? ' (ijazah & SPTJM digabung jadi 1 PDF)' : '') : esc(lb[1])}</span></div>
-      <label class="btn ${ada ? 'sec' : 'dark'} sm${sib || o.sibuk ? ' dis' : ''}">${ada ? 'Ganti' : 'Unggah'}<input type="file" accept="${FORMAT[k] === 'img' ? 'image/jpeg,image/png' : FORMAT[k] === 'pdf' ? 'application/pdf,image/*' : 'application/pdf,image/jpeg,image/png'}" data-up="${k}" aria-label="${ada ? 'Ganti' : 'Unggah'} ${esc(lb[0])}"${o.sibuk ? ' disabled' : ''}></label>${ada && o.lihat ? `<button type="button" class="btn sec sm" data-a="lihat" data-id="${esc(b[k].id)}" aria-label="Lihat ${esc(lb[0])}">Lihat</button>` : ''}</div>`; };
+      <label class="btn ${ada ? 'sec' : 'dark'} sm${kunci ? ' dis' : ''}">${ada ? 'Ganti' : 'Unggah'}<input type="file" accept="${FORMAT[k] === 'img' ? 'image/jpeg,image/png' : FORMAT[k] === 'pdf' ? 'application/pdf,image/*' : 'application/pdf,image/jpeg,image/png'}" data-up="${k}" aria-label="${ada ? 'Ganti' : 'Unggah'} ${esc(lb[0])}"${kunci ? ' disabled' : ''}></label>${ada && o.lihat ? `<button type="button" class="btn sec sm" data-a="lihat" data-id="${esc(b[k].id)}" aria-label="Lihat ${esc(lb[0])}">Lihat</button>` : ''}</div>`; };
   const tpl = (k, t) => FORMAT_DOK[k] ? `<a class="unduh" href="${esc(FORMAT_DOK[k])}" download>${t}</a>` : '';
   let h = `<p class="muted">Berkas dikecilkan otomatis di bawah 2 MB. Berkas PDF boleh dipotret: foto otomatis dijadikan PDF. Fotokopi ijazah dan SPTJM digabung otomatis jadi 1 PDF.</p><div class="bklist">`;
   if (s.ktp) h += baris('ktp');
