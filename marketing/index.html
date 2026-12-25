@@ -110,6 +110,9 @@
 .pp .mt span{font-size:14px;line-height:1.4;color:var(--warn)}
 .more{width:100%;height:48px;border:0;border-top:1px solid var(--line2);background:#fff;color:var(--pri);font-weight:700;font-size:15px;cursor:pointer}
 .syl{display:flex;align-items:center;gap:14px;min-height:56px;padding:8px 16px;border-bottom:1px solid var(--line2);font-size:16px;font-weight:500;cursor:pointer}
+.syl.wajib{cursor:default;color:var(--ink)}.syl.wajib .ck{width:22px;height:22px;border-radius:5px;background:var(--pri);display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}.syl.wajib small{margin-left:auto;font-size:12px;font-weight:700;color:var(--sky-ink);background:var(--sky);border-radius:999px;padding:2px 10px}
+.syl-h{padding:12px 16px 6px;font-size:13px;font-weight:700;color:var(--muted);background:#F7F9FC;border-bottom:1px solid var(--line2)}
+.tpl .unduh{font-weight:700;padding:10px 14px;text-align:center;line-height:1.35}
 .syl input{width:24px;height:24px;margin:0;accent-color:var(--pri);flex-shrink:0}
 .tpl{background:var(--sky);padding:14px 16px 16px;border-top:1px solid #B5C7DF;display:flex;flex-direction:column;gap:10px}
 .tpl .f{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 14px;background:#fff;border:1px solid var(--pri);border-radius:10px;cursor:pointer;position:relative}
@@ -257,7 +260,7 @@ function vMatriks() {
 }
 const kurangJ = e => { const t = e.jenis || ''; return !t ? 'Pilih nama kegiatan dulu' : t === 'damkar' && !e.kelasDamkar ? 'Pilih kelas Damkar dulu' : M.PROG_BID[t] && t !== 'ptp' && !(e.prog || []).length ? 'Centang minimal satu program' : t === 'lain' && !String(e.nama || '').trim() ? 'Ketik nama kegiatan dulu' : !e.mulai || !e.selesai ? 'Isi tanggal mulai dan selesai' : e.selesai < e.mulai ? 'Tanggal selesai sebelum tanggal mulai' : ''; };
 function vJadwal() {
-  const e = S.ed, on = M.syaratOn(e), banyak = M.SYARAT.filter(([k]) => on[k]).length, tglSalah = e.mulai && e.selesai && e.selesai < e.mulai, siap = !kurangJ(e);
+  const e = S.ed, on = M.syaratOn(e), ah = M.butuhAhli(null, e), opsi = k => on[k] ?? ah, banyak = M.SYARAT.length + M.SYARAT_OPSI.filter(([k]) => opsi(k)).length, tglSalah = e.mulai && e.selesai && e.selesai < e.mulai, siap = !kurangJ(e);
   const tut = e.mulai ? M.batasTxt(M.tutupDari(e.mulai, e.zona), e.zona) : '', nama = [...new Set(jadwalList().map(j => j.nama))];
   const tf = (k, ket) => `<div class="tpl"><span class="muted" style="color:#2A3950">${ket}</span><label class="f">${'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1565C0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7zM14 3v4h4"/></svg>'}<span>${S.sibuk === 'tpl-' + k ? 'Mengunggah…' : esc((e.tpl && e.tpl[k] && e.tpl[k].name) || 'Belum ada, pilih berkas')}</span><b>${e.tpl && e.tpl[k] ? 'Ganti' : 'Pilih'}</b><input type="file" accept=".pdf,.doc,.docx,image/*" data-tpl="${k}" aria-label="Format ${k === 'pakta' ? 'pakta integritas' : 'surat pernyataan'}"></label></div>`;
   return `${hd(e.id ? 'Ubah jadwal' : 'Buat jadwal', 'Koordinator', 'Kembali ke matriks jadwal')}
@@ -271,10 +274,10 @@ function vJadwal() {
       <div><div class="g2"><div class="fl"><label class="lb" for="jA">Mulai</label><input class="in" id="jA" type="date" data-j="mulai" value="${esc(e.mulai)}"></div><div class="fl"><label class="lb" for="jB">Selesai</label><input class="in" id="jB" type="date" data-j="selesai" value="${esc(e.selesai)}"></div></div>
         ${tglSalah ? '<p class="err" role="alert" style="margin-top:8px">Tanggal selesai harus sama atau setelah tanggal mulai.</p>' : ''}${tut ? `<p class="muted" style="margin-top:8px">Link client tertutup otomatis di H-1. Batas pengisian: ${esc(tut)}.</p>` : ''}</div>
       <div class="g2"><div class="fl"><label class="lb" for="jT">Tempat</label><input class="in up" id="jT" data-j="tempat" autocomplete="off" placeholder="KOTA / LOKASI" value="${esc(e.tempat)}"></div><div class="fl"><label class="lb" for="jZ">Zona waktu</label><select class="in" id="jZ" data-j="zona">${Object.keys(M.ZONA).map(z => `<option${e.zona === z ? ' selected' : ''}>${z}</option>`).join('')}</select></div></div>
-      ${jadwalList().length ? `<div class="fl"><label class="lb" for="jS">Salin persyaratan dari</label><select class="in" id="jS" data-a2="salin"><option value="">Tidak, atur sendiri</option>${jadwalList().filter(j => j.id !== e.id).reverse().map(j => `<option value="${j.id}">${esc(j.nama)} (${esc(M.rentang(j.mulai, j.selesai, true))})</option>`).join('')}</select></div>` : ''}
-      <fieldset style="margin:0;padding:0;border:0;min-width:0"><legend class="lb" style="padding:0;font-size:16px">Persyaratan peserta</legend><p class="muted" style="margin:4px 0 12px">Berlaku untuk semua client di jadwal ini.</p>
-        <div class="card">${M.SYARAT.map(([k, l]) => `<label class="syl"><input type="checkbox" data-sy="${k}"${on[k] ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}
-        ${on.pakta ? tf('pakta', 'Format pakta integritas dari LPMI. Client mengunduh, menandatangani, lalu mengunggahnya kembali.') : ''}${on.ijazah ? tf('surat', 'Contoh surat pernyataan tanggung jawab mutlak, untuk peserta yang hanya punya fotokopi ijazah.') : ''}</div></fieldset>
+      <fieldset style="margin:0;padding:0;border:0;min-width:0"><legend class="lb" style="padding:0;font-size:16px">Persyaratan peserta</legend><p class="muted" style="margin:4px 0 12px">Lima persyaratan wajib untuk semua kegiatan. CV dan surat keterangan sehat dicentang bila kegiatan ini membutuhkannya.</p>
+        <div class="card">${M.SYARAT.map(([k, l]) => `<div class="syl wajib"><span class="ck" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span>${esc(l)}</span><small>Wajib</small></div>`).join('')}
+        <div class="syl-h">Persyaratan tambahan (centang bila perlu)</div>${M.SYARAT_OPSI.map(([k, l]) => `<label class="syl"><input type="checkbox" data-sy="${k}"${opsi(k) ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}
+        <div class="tpl"><span class="muted" style="color:#2A3950">Format dokumen tetap dari LPMI (Word). Client mengunduh, mengisi, menandatangani, lalu mengunggahnya kembali.</span><a class="unduh" href="${M.FORMAT_DOK.pakta}" download>Format pakta integritas (Word)</a><a class="unduh" href="${M.FORMAT_DOK.surat}" download>Format SPTJM untuk ijazah fotokopi (Word)</a></div></div></fieldset>
       ${e.id ? '<button class="btn link bad" type="button" data-a="hapusJ">Hapus jadwal ini</button>' : ''}
     </main>
     <div class="foot"><span class="muted c" aria-live="polite">${siap ? (banyak ? banyak + ' berkas wajib per peserta' : 'Tanpa berkas persyaratan') : esc(kurangJ(e))}</span><button class="btn" type="button" data-a="simpanJ"${siap && !S.sibuk ? '' : ' disabled'}>${e.id ? 'Simpan perubahan' : 'Simpan ke matriks'}</button></div>`;
@@ -405,11 +408,11 @@ let tlT = 0; function timelineSemua() {
   }, 800);
 }
 let rkT = 0; function ringkasSemua() { clearTimeout(rkT); rkT = setTimeout(async () => { for (const [k, l] of Object.entries(S.links)) { if (!l || !l.rid || !l.jid || (!koor() && l.mk !== S.me.uid)) continue; const r = M.ringkas({ ...l, key: k }), h = rkSig(r); if (RK_H[k] === h) continue; try { await M.withTimeout(set(P(`mk_ringkas/${l.jid}/${l.rid}`), r)); RK_H[k] = h; } catch (e) { } } }, 1500); }
-function edBaru(o = {}) { const sm = o.nama ? jadwalList().find(j => j.nama === o.nama) : null; S.ed = { id: '', jenis: sm ? (sm.jenis || 'lain') : '', kelasDamkar: sm ? sm.kelasDamkar || '' : '', prog: sm ? [...(sm.prog || [])] : [], nama: o.nama || '', mulai: o.mulai || '', selesai: o.selesai || '', tempat: '', zona: 'WITA', syarat: { ...M.SYARAT_AWAL }, tpl: {} }; go('jadwal'); }
+function edBaru(o = {}) { const sm = o.nama ? jadwalList().find(j => j.nama === o.nama) : null; S.ed = { id: '', jenis: sm ? (sm.jenis || 'lain') : '', kelasDamkar: sm ? sm.kelasDamkar || '' : '', prog: sm ? [...(sm.prog || [])] : [], nama: o.nama || '', mulai: o.mulai || '', selesai: o.selesai || '', tempat: '', zona: 'WITA', syarat: { ...M.SYARAT_AWAL, sehat: false, cv: false }, tpl: {} }; go('jadwal'); }
 async function simpanJadwal() {
   const e = S.ed, jid = e.id || push(P('mk_jadwal')).key, now = Date.now();
   const jenis = e.jenis || 'lain', prog = M.PROG_BID[jenis] && jenis !== 'ptp' ? M.PROG_BID[jenis].prog.filter(p => (e.prog || []).includes(p)) : [];
-  const obj = { jenis, kelasDamkar: jenis === 'damkar' ? e.kelasDamkar || '' : '', prog, nama: M.judulJadwal({ ...e, jenis, prog }), mulai: e.mulai, selesai: e.selesai, tempat: (e.tempat || '').trim().toUpperCase(), zona: e.zona || 'WITA', syarat: M.syaratOn(e), tpl: e.tpl || {}, t: now, by: S.me.uid, dibuat: (S.jadwal[jid] || {}).dibuat || now, ...((S.jadwal[jid] || {}).run ? { run: S.jadwal[jid].run } : {}) }; // penanda Running (kegiatan sudah masuk Daftar Hadir) tidak hilang saat jadwal diubah
+  const obj = { jenis, kelasDamkar: jenis === 'damkar' ? e.kelasDamkar || '' : '', prog, nama: M.judulJadwal({ ...e, jenis, prog }), mulai: e.mulai, selesai: e.selesai, tempat: (e.tempat || '').trim().toUpperCase(), zona: e.zona || 'WITA', syarat: (() => { const o = M.syaratOn(e), ah = M.butuhAhli(null, { ...e, jenis, prog }); return { ...o, sehat: !!(o.sehat ?? ah), cv: !!(o.cv ?? ah) }; })(), tpl: e.tpl || {}, t: now, by: S.me.uid, dibuat: (S.jadwal[jid] || {}).dibuat || now, ...((S.jadwal[jid] || {}).run ? { run: S.jadwal[jid].run } : {}) }; // penanda Running (kegiatan sudah masuk Daftar Hadir) tidak hilang saat jadwal diubah
   const up = { [`mk_jadwal/${jid}`]: obj }, snap = { nama: obj.nama, jenis: obj.jenis, kelasDamkar: obj.kelasDamkar, prog: obj.prog, mulai: obj.mulai, selesai: obj.selesai, tempat: obj.tempat, zona: obj.zona, syarat: obj.syarat, tpl: obj.tpl }, tutup = M.tutupDari(obj.mulai, obj.zona);
   linksJ(jid).forEach(l => { up[`mk_link/${l.key}/jadwal`] = snap; up[`mk_link/${l.key}/tutup`] = tutup; }); // link client ikut jadwal terbaru
   await M.withTimeout(update(P(''), up));
@@ -452,7 +455,7 @@ document.addEventListener('input', e => {
 });
 function footJ() { // perbarui tombol Simpan & ringkasan formulir jadwal tanpa render ulang (kolom yang sedang diketik/diketuk tidak diganti)
   const e = S.ed, b = $('[data-a=simpanJ]'), sp = b && b.previousElementSibling; if (!e || !b) return;
-  const siap = !kurangJ(e), n = M.SYARAT.filter(([k]) => M.syaratOn(e)[k]).length;
+  const siap = !kurangJ(e), on = M.syaratOn(e), ah = M.butuhAhli(null, e), n = M.SYARAT.length + M.SYARAT_OPSI.filter(([k]) => on[k] ?? ah).length;
   b.disabled = !siap || !!S.sibuk; if (sp) sp.textContent = siap ? (n ? n + ' berkas wajib per peserta' : 'Tanpa berkas persyaratan') : kurangJ(e);
 }
 document.addEventListener('change', async e => {
