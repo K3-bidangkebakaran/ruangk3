@@ -39,6 +39,14 @@ export function batasTxt(tutup, zona) {
   const off = (ZONA[zona] ?? 8) * 36e5, t = new Date(tutup - 60000 + off);
   return `${t.getUTCDate()} ${BULAN[t.getUTCMonth()]} ${t.getUTCFullYear()} pukul 23.59 ${zona || 'WITA'}`;
 }
+/** waktu (ms) -> "25 Desember 2026 pukul 10.12 WITA" menurut zona kegiatan */
+export function waktuTxt(ms, zona) {
+  if (!ms) return '';
+  const t = new Date(+ms + (ZONA[zona] ?? 8) * 36e5), p = n => String(n).padStart(2, '0');
+  return `${t.getUTCDate()} ${BULAN[t.getUTCMonth()]} ${t.getUTCFullYear()} pukul ${p(t.getUTCHours())}.${p(t.getUTCMinutes())} ${zona || 'WITA'}`;
+}
+/** client sudah menekan "Submit seluruh peserta" (mk_link.selesai = waktu submit) */
+export const tersubmit = l => !!(l && +l.selesai);
 export const tertutup = l => !!l && Date.now() >= (+l.tutup || 0);
 
 /* ---------- persyaratan & kelengkapan ---------- */

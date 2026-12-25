@@ -99,3 +99,13 @@ select.in{padding:0 10px}
 .bk-t b .fmt{font-size:11px;font-weight:700;color:var(--muted);background:#EEF1F6;border-radius:5px;padding:1px 6px;margin-left:4px;vertical-align:1px}
 /* Layar lebar untuk halaman tanpa menu samping (link client isi/): kartu di tengah layar */
 @media (min-width:1024px){.app:not(.dk){margin:32px auto;min-height:calc(100vh - 64px);min-height:calc(100dvh - 64px);max-width:720px;border-radius:18px;box-shadow:0 10px 40px rgba(10,34,68,.14);overflow:hidden}body{background:#E4EAF2}}
+/* Submit seluruh peserta: keterangan di menu client + pop up beranda marketing */
+.subt{display:inline-flex;align-items:center;gap:4px;margin-top:4px;font-size:12px;font-weight:700;color:#0E6B3A;background:#E3F5EA;border-radius:999px;padding:2px 10px;width:fit-content;white-space:normal;line-height:1.35}
+.pop{position:fixed;inset:0;z-index:60;background:rgba(10,24,48,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.pop-k{background:#fff;border-radius:16px;max-width:480px;width:100%;max-height:calc(100vh - 40px);max-height:calc(100dvh - 40px);overflow:auto;padding:22px 20px 18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.pop-k h2{font-size:20px;line-height:1.25}
+.pop-i{width:48px;height:48px;border-radius:50%;background:#E3F5EA;color:#0E6B3A;font-size:26px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.pop-l{display:flex;flex-direction:column;border:1px solid var(--line2);border-radius:12px;overflow:hidden}
+.pop-r{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line2)}.pop-r:last-child{border-bottom:0}
+.pop-r .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:14px}.pop-r .tx small{color:var(--muted);font-size:12px}
+.pop-r .btn{flex:none;width:auto;padding:0 14px}
