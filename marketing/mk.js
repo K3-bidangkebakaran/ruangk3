@@ -47,6 +47,13 @@ export function waktuTxt(ms, zona) {
 }
 /** client sudah menekan "Submit seluruh peserta" (mk_link.selesai = waktu submit) */
 export const tersubmit = l => !!(l && +l.selesai);
+/* Running dari aplikasi marketing (koordinator): permintaan kecil mk_runreq/{jid} = {pjk3: 'lpmi'|'jabar', d, t, by, nama} diproses panel admin web PJK3 itu
+   (Admin Utama / LPMI01 untuk 'lpmi', Admin Utama / LPMI02 untuk 'jabar') -> kegiatan baru di Input Kegiatan Daftar Hadir, lalu mk_jadwal/{jid}/run. */
+export const PJK3_RUN = { lpmi: 'PJK3 LPMI', jabar: 'PJK3 LPMI JAWA BARAT' };
+export function runPayload(j, jid, links) { // data kegiatan untuk Daftar Hadir (TANPA NIK & berkas)
+  const ps = []; (links || []).forEach(l => pesertaList(l).forEach(x => { const jj = l.jadwal || j; ps.push({ nama: x.nama || '', pt: x.pt || l.pt || '', kelas: kelasPeserta(x, jj), alat: x.alat || '', kls: x.kls || '', hp: x.hp || '', mk: l.mkNama || '', top: topTxt(l) }); }));
+  return { jid, jenis: j.jenis || 'lain', kelasDamkar: j.kelasDamkar || '', prog: j.prog || [], nama: j.nama || '', mulai: j.mulai, selesai: j.selesai || j.mulai, tempat: j.tempat || '', zona: j.zona || 'WITA', peserta: ps };
+}
 export const tertutup = l => !!l && Date.now() >= (+l.tutup || 0);
 
 /* ---------- persyaratan & kelengkapan ---------- */

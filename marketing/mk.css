@@ -116,3 +116,7 @@ select.in{padding:0 10px}
 .tope .lb{font-size:13px}.tope-r{display:grid;grid-template-columns:1.4fr 1fr;gap:8px}.tope .in{height:44px;font-size:15px}.tope .hint{font-size:12px}
 @media (max-width:420px){.tope-r{grid-template-columns:1fr}}
 .ptl.top-on{padding:10px 12px 12px 14px}.ptl .tope span{flex:none;font-weight:400}.ptl .ptl-a>span{flex:1}
+/* Running koordinator */
+.runb{display:flex;flex-direction:column;gap:8px;margin-top:4px;padding:12px;border:1px solid var(--line2);border-radius:12px;background:#F4F7FB;font-size:14px}
+.runb .row{flex-direction:column;align-items:stretch;gap:8px}.runb .row .btn{height:auto;min-height:44px;padding:10px 14px;white-space:normal;line-height:1.25}.runb.tunggu .btn{flex:none}.runb.ok{background:#E7F5EC;border-color:#BFE3CB;color:#14532D;font-weight:600}
+.runb.tunggu{flex-direction:row;align-items:center;justify-content:space-between;background:#FFF7E0;border-color:#F2D27A}
