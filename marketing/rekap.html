@@ -81,7 +81,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
 <body>
 <div class="stack" id="root"><div id="view"><div class="empty">Memuat…</div></div></div>
 <script type="module">
-import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+import { signInWithEmailAndPassword, signInAnonymously, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
 import { onValue, update } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
 import * as M from './mk.js';
 const { $, esc } = M;
@@ -93,19 +93,30 @@ const linksJ = jid => Object.entries(S.links).filter(([, l]) => l && l.jid === j
 const pesertaJ = jid => linksJ(jid).flatMap(l => M.pesertaList(l).map(p => ({ ...p, l })));
 const toastMsg = m => { S.msg = m; render(); clearTimeout(S._t); S._t = setTimeout(() => { S.msg = ''; render(); }, 3500); };
 
+/* Admin web: halaman dibuka di panel admin oleh admin yang sedang masuk (induk punya __rk3AdminPeran) -> tanpa login koordinator.
+   Data dibaca langsung (aturan Firebase tingkat atas auth != null), login anonim. Unduh berkas lewat Apps Script dengan Kode Akses Daftar Hadir (rk3_dh_cfg.token).
+   Dibuka di luar panel admin -> tetap login akun Koordinator marketing. */
+const ADMIN_WEB = (() => { try { return window.parent !== window && typeof window.parent.dhPanelInfo === 'function' && !!window.parent.__rk3AdminPeran; } catch (e) { return false; } })();
+const kodeAdmin = () => { try { const c = JSON.parse(localStorage.getItem('rk3_dh_cfg') || 'null'); return (c && c.token) || ''; } catch (e) { return ''; } };
+function mulaiData() {
+  const err = e => { S.err = M.ramahErr(e); render(); };
+  unsub.push(onValue(P('mk_jadwal'), x => { S.jadwal = x.val() || {}; S.ok.j = true; render(); }, err));
+  unsub.push(onValue(P('mk_link'), x => { S.links = x.val() || {}; S.ok.l = true; render(); }, err));
+  unsub.push(onValue(P('mk_pengaturan/drive'), x => { S.drive = (x.val() || {}).url || ''; }, () => { }));
+}
 onAuthStateChanged(auth, u => {
+  if (ADMIN_WEB) {
+    if (!u) { signInAnonymously(auth).catch(e => { S.err = M.ramahErr(e); render(); }); return; }
+    if (!S.me) { S.user = u; S.me = { nama: 'Admin web', uid: u.uid, admin: true }; mulaiData(); }
+    render(); return;
+  }
   unsub.splice(0).forEach(f => f()); S.user = u && !u.isAnonymous ? u : null; S.me = null; S.meErr = '';
   if (!S.user) { render(); return; }
   unsub.push(onValue(P('mk_akun/' + u.uid), s => {
     const v = s.val(), pertama = !S.me;
     if (!v || v.aktif === false || v.peran !== 'koordinator') { S.meErr = !v ? 'Akun ini bukan akun aplikasi marketing.' : v.aktif === false ? 'Akun ini dinonaktifkan.' : 'Rekap hanya bisa dibuka dengan akun Koordinator marketing (akun Marketing hanya melihat client sendiri).'; S.me = null; render(); return; }
     S.me = { ...v, uid: u.uid }; S.meErr = '';
-    if (pertama) {
-      const err = e => { S.err = M.ramahErr(e); render(); };
-      unsub.push(onValue(P('mk_jadwal'), x => { S.jadwal = x.val() || {}; S.ok.j = true; render(); }, err));
-      unsub.push(onValue(P('mk_link'), x => { S.links = x.val() || {}; S.ok.l = true; render(); }, err));
-      unsub.push(onValue(P('mk_pengaturan/drive'), x => { S.drive = (x.val() || {}).url || ''; }, () => { }));
-    }
+    if (pertama) mulaiData();
     render();
   }, e => { S.meErr = M.ramahErr(e); render(); }));
 });
@@ -117,6 +128,7 @@ function render() {
 }
 const atas = () => `${S.msg ? `<div class="note ok" role="status">${esc(S.msg)}</div>` : ''}${S.err ? `<div class="note bad" role="alert">${esc(S.err)}</div>` : ''}`;
 function view() {
+  if (ADMIN_WEB && !S.me) return '<div class="empty">Memuat data marketing…</div>';
   if (!S.user) return `<form class="card stack" id="fLogin" style="max-width:460px"><h3>Rekap Kegiatan Marketing</h3>
     <p class="muted">Data peserta berisi NIK dan berkas pribadi, jadi rekap dibuka dengan <b>akun Koordinator marketing</b> (dibuat di sub menu Akun Marketing). Cukup sekali di perangkat ini.</p>
     <div class="field"><label for="lUser">Email atau username koordinator</label><input id="lUser" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
@@ -126,7 +138,7 @@ function view() {
   if (!S.me || !S.ok.j || !S.ok.l) return '<div class="empty">Memuat data marketing…</div>';
   return S.v === 'det' ? vDet() : S.v === 'pes' ? vPes() : vKeg();
 }
-const kepala = (crumbs) => `<div class="row between"><nav class="crumb" aria-label="Lokasi">${crumbs}</nav><div class="row"><small>${esc(S.me.nama)} · Koordinator</small><button class="btn sm" data-a="keluar">Keluar</button></div></div>`;
+const kepala = (crumbs) => `<div class="row between"><nav class="crumb" aria-label="Lokasi">${crumbs}</nav><div class="row">${S.me.admin ? '<small>Admin web</small>' : `<small>${esc(S.me.nama)} · Koordinator</small><button class="btn sm" data-a="keluar">Keluar</button>`}</div></div>`;
 
 /* Tombol Running: tampil di panel admin (induk punya dhPanelInfo) bila semua peserta kegiatan lengkap; membuat kegiatan baru di Input Kegiatan Daftar Hadir.
    Penanda mk_jadwal/{jid}/run = {id kegiatan Daftar Hadir, t, by} -> tombol berganti "Buka di Input Kegiatan". */
@@ -227,10 +239,10 @@ document.addEventListener('click', async e => {
       const l = S.links[S.key], x = (l.peserta || {})[S.pid], k = b.dataset.j, f = (x.berkas || {})[k]; if (!f) return;
       S.sibuk = k; S.err = ''; render();
       try {
-        const r = await M.api(S.drive, { action: 'lihat', key: S.key, id: f.id, idToken: await auth.currentUser.getIdToken() });
+        const r = await M.api(S.drive, S.me.admin ? { action: 'lihat', key: S.key, id: f.id, kode: kodeAdmin() } : { action: 'lihat', key: S.key, id: f.id, idToken: await auth.currentUser.getIdToken() });
         const blob = await (await fetch(r.dataUrl)).blob();
         M.unduh(blob, `${M.labelBerkas(k, x)} - ${x.nama || 'PESERTA'}.${ekst(blob.type)}`.replace(/[\\/:*?"<>|]+/g, ' '));
-      } catch (er) { S.err = M.ramahErr(er); }
+      } catch (er) { S.err = S.me.admin && /Tidak berhak/.test(er.message || '') ? 'Apps Script marketing belum diperbarui untuk admin web: tempel Code.gs terbaru, isi & jalankan aturKodeAdmin, lalu Deploy versi baru.' : S.me.admin && !kodeAdmin() ? 'Kode Akses Daftar Hadir belum ada di perangkat ini. Buka menu Daftar Hadir & Dokumentasi sekali agar Drive terhubung.' : M.ramahErr(er); }
       S.sibuk = ''; render();
     }
     else if (a === 'run') kirimRun(b.dataset.jid);

@@ -29,6 +29,11 @@ Berkas PDF boleh dipotret dengan HP: aplikasi mengubah foto menjadi PDF A4 sebel
 
 Sub menu **Akun Marketing → Rekap Kegiatan Marketing** (`marketing/rekap.html`): daftar kegiatan dari koordinator → daftar peserta → detail lengkap (tombol Salin per baris & Salin semua) + unduh berkas. Dibuka dengan **akun Koordinator marketing** (login sekali per perangkat), karena panel admin masuk Firebase sebagai pengguna anonim dan data peserta berisi NIK.
 
+## Rekap Kegiatan Marketing untuk admin web (tanpa login koordinator)
+
+Dibuka dari panel admin (Portal Marketing › Rekap Kegiatan Marketing) oleh admin yang sedang masuk: langsung tampil tanpa login koordinator (login anonim; data dibaca langsung karena aturan Firebase tingkat atas `auth != null`). Dibuka di luar panel admin: tetap login akun Koordinator.
+Unduh berkas peserta memakai Apps Script marketing **API_VER 3** (`lihat` dengan `kode` = Kode Akses Daftar Hadir dari perangkat admin, dicocokkan dengan Script Property `KODE_ADMIN`). Pemasangan sekali: tempel `Code.gs` terbaru, di fungsi `aturKodeAdmin` ganti `TEMPEL_KODE_AKSES_DAFTAR_HADIR` dengan Kode Akses Daftar Hadir (Script Property `TOKEN` proyek Daftar Hadir), Run `aturKodeAdmin`, lalu Deploy versi baru.
+
 ## Tombol Running (Rekap Kegiatan Marketing → Input Kegiatan)
 
 Di panel admin, kegiatan yang **semua pesertanya lengkap** menampilkan tombol **Running** (daftar kegiatan & halaman peserta). Ditekan → panel admin membuka Daftar Hadir › Input Kegiatan dan membuat **kegiatan baru** (`dariMarketing` di `daftar-hadir/index.html`): nama kegiatan & kelas (Damkar kelas, PAPA per alat, program per peserta), tanggal mulai–selesai, tempat, zona, dan semua peserta (nama + perusahaan + kelas/alat/program). NIK & berkas tidak ikut. Admin tinggal melengkapi PIC, narasumber, jam, penandatangan. Penanda `mk_jadwal/{jid}/run = {id kegiatan Daftar Hadir, t, by}` → tombol menjadi "✓ Running · Buka di Input Kegiatan" (kegiatan tidak dibuat dua kali; mengubah jadwal tidak menghapus penanda).
