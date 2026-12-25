@@ -10771,8 +10771,11 @@
             dhDbJalan = true;
             const btn = document.getElementById('btn-dh-database'), ori = btn ? btn.innerText : '';
             if (btn) { btn.disabled = true; btn.innerText = 'Menyiapkan…'; }
-            let w = null; try { w = window.open('', '_blank'); } catch (e) {} // dibuka saat klik agar tidak diblokir browser; diarahkan setelah spreadsheet siap
-            try { if (w) w.document.write('<!doctype html><meta charset="utf-8"><title>Database Peserta</title><body style="font:15px system-ui,sans-serif;padding:32px;color:#334155">Menyiapkan Database Peserta di Google Drive… Halaman ini akan berpindah otomatis.</body>'); } catch (e) {}
+            // cepat: link spreadsheet tetap (disimpan setelah pembaruan pertama) -> tab langsung membuka spreadsheet, pembaruan isi berjalan di latar
+            let urlLama = ''; try { urlLama = localStorage.getItem('rk3_dh_dburl') || ''; } catch (e) {}
+            if (!/^https:\/\/docs\.google\.com\//.test(urlLama)) urlLama = '';
+            let w = null; try { w = window.open(urlLama || '', '_blank'); } catch (e) {} // dibuka saat klik agar tidak diblokir browser; tanpa link lama diarahkan setelah spreadsheet siap
+            if (!urlLama) try { if (w) w.document.write('<!doctype html><meta charset="utf-8"><title>Database Peserta</title><body style="font:15px system-ui,sans-serif;padding:32px;color:#334155">Menyiapkan Database Peserta di Google Drive… Halaman ini akan berpindah otomatis.</body>'); } catch (e) {}
             const prog = t => dhStatus(t, 'info');
             try {
                 const f = document.getElementById('dh-frame'); if (!f) throw new Error('Aplikasi Daftar Hadir tidak ditemukan.');
@@ -10783,19 +10786,19 @@
                 if (!api) throw new Error('Aplikasi Daftar Hadir belum siap. Coba lagi sebentar lagi.');
                 prog('Membaca status Selesai dari aplikasi PIC…');
                 for (let i = 0; i < 100 && dhHasilBusy; i++) await new Promise(r => setTimeout(r, 300)); // tunggu pembacaan yang sedang berjalan
-                await window.dhMuatHasil(true); // hanya kegiatan yang sudah ditandai Selesai (APK PIC / Selesai paksa admin) yang masuk database
+                if (!dhHasilAll || Date.now() - (dhHasilAt || 0) > 120000) await window.dhMuatHasil(true); // status yang baru dibaca (< 2 menit) dipakai langsung; hanya kegiatan yang sudah ditandai Selesai (APK PIC / Selesai paksa admin) yang masuk database
                 if (!dhHasilAll) throw new Error('Status Selesai dari aplikasi PIC belum bisa dibaca. Periksa koneksi, lalu coba lagi.');
                 const calon = new Set([...dhEvents.map(e => e.id), ...Object.keys(dhHasilAll || {}), ...Object.keys(dhAdm || {})]);
                 const selesai = [...calon].filter(id => id && dhSelesai(id));
                 if (!selesai.length) throw new Error('Belum ada kegiatan yang ditandai Selesai di APK PIC.');
                 const r = await api.keDrive(prog, selesai);
                 const gagal = (r.gagal || []).length ? ` ${r.gagal.length} kegiatan gagal dibaca dari Drive: ${r.gagal.join(', ')}.` : '';
-                dhStatus(`Database Peserta diperbarui dari ${r.nKeg} kegiatan yang sudah Selesai: ${r.lulus} lulus, ${r.cancel} cancel, ${r.remedial} remedial.` + gagal + (w ? '' : ' Buka spreadsheet: ' + r.url), gagal ? 'warn' : 'ok');
+                dhStatus((r.sama ? `Database Peserta sudah terbaru (${r.nKeg} kegiatan Selesai: ${r.lulus} lulus, ${r.cancel} cancel, ${r.remedial} remedial).` : `Database Peserta diperbarui dari ${r.nKeg} kegiatan yang sudah Selesai: ${r.lulus} lulus, ${r.cancel} cancel, ${r.remedial} remedial.` + (urlLama ? ' Tekan F5 / muat ulang di tab spreadsheet untuk melihat isi terbaru.' : '')) + gagal + (w ? '' : ' Buka spreadsheet: ' + r.url), gagal ? 'warn' : 'ok');
                 try { localStorage.setItem('rk3_dh_dburl', r.url); } catch (e) {}
-                if (w && !w.closed) w.location.href = r.url; else if (!w) window.open(r.url, '_blank');
+                if (!urlLama || r.url !== urlLama) { if (w && !w.closed) w.location.href = r.url; else if (!w) window.open(r.url, '_blank'); }
             } catch (e) {
                 const m = String((e && e.message) || e);
-                if (w && !w.closed) { try { w.close(); } catch (e2) {} }
+                if (w && !w.closed && !urlLama) { try { w.close(); } catch (e2) {} }
                 dhStatus(e && e.lama ? m + ' Tempel Code.gs terbaru di Apps Script lalu Terapkan → Kelola deployment → ✏️ → Versi baru → Terapkan.' : 'Gagal menyiapkan Database Peserta: ' + m, 'error');
             } finally { dhDbJalan = false; if (btn) { btn.disabled = false; btn.innerText = ori; } }
         });

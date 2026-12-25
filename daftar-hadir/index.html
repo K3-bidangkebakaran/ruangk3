@@ -5744,13 +5744,15 @@ const Db = {
         let ev = null, dl = false;
         const lokal = id === S.id || EV.some(x => x.id === id), st = r ? Cloud.stateOf(r) : "unsent";
         if (lokal && (st !== "stale" && st !== "new" || !Cloud.ready())) ev = id === S.id ? S : await idbGet("event:" + id).catch(() => null);
-        if (!ev && Cloud.ready() && r) { try { ev = await Cloud.fetchEvent(id, null, true); dl = true; } catch (e) { gagal.push(((r && r.kegiatan) || id) + " (" + Cloud.friendly(String((e && e.message) || e)) + ")"); } }
+        // cepat: salinan data.json yang pernah diunduh untuk database dipakai lagi selama kolom "Diperbarui" di Drive tidak berubah (kegiatan Selesai jarang berubah)
+        if (!ev && r && r.updated) { const c = await idbGet("dbev:" + id).catch(() => null); if (c && c.u === r.updated && c.ev) { ev = c.ev; dl = true; } }
+        if (!ev && Cloud.ready() && r) { try { ev = await Cloud.fetchEvent(id, null, true); dl = true; if (r.updated) idbPut("dbev:" + id, { u: r.updated, ev }).catch(() => { }); } catch (e) { gagal.push(((r && r.kegiatan) || id) + " (" + Cloud.friendly(String((e && e.message) || e)) + ")"); } }
         if (!ev && lokal) ev = id === S.id ? S : await idbGet("event:" + id).catch(() => null); // Drive gagal: pakai salinan di perangkat ini
         if (ev) evs.push(id === S.id || dl ? ev : normalize(ev));
         n++; say(`Mengumpulkan data kegiatan ${n}/${ids.length}…`);
       };
-      const q = ids.slice(); // 3 sekaligus (Apps Script lambat per permintaan)
-      await Promise.all([0, 1, 2].map(async () => { while (q.length) await ambil(q.shift()); }));
+      const q = ids.slice(); // 6 sekaligus (Apps Script lambat per permintaan)
+      await Promise.all([0, 1, 2, 3, 4, 5].map(async () => { while (q.length) await ambil(q.shift()); }));
       const rows = [];
       evs.forEach(ev => {
         const a = ev.acara || {}, pj = String(a.penyelenggara || "").trim() || PJK3_DEF;
@@ -5801,9 +5803,13 @@ const Db = {
     if (prog) prog("Menyimpan Database Peserta ke Google Drive…");
     const sheets = {}; Object.keys(T).forEach(k => { sheets[k] = { head: T[k].head, rows: T[k].rows, lebar: T[k].lebar, keys: T[k].keys, warna: T[k].warna }; });
     let r;
-    try { const pg = await this.api("ping"); if ((pg.ver || 0) < 16) { const x = new Error("Apps Script Daftar Hadir belum diperbarui (Database Peserta per PJK3 perlu Code.gs versi 16)."); x.lama = true; throw x; } } catch (e) { if (e.lama) throw e; }
+    const sig = fnv(JSON.stringify(sheets)), lalu = await idbGet("db-sig").catch(() => null);
+    if (lalu && lalu.sig === sig && lalu.url && Date.now() - (lalu.t || 0) < 6 * 36e5) { if (prog) prog("Database Peserta sudah terbaru."); return { ...res, ...this.ringkas(res.rows), url: lalu.url, sama: true }; } // isi sama dengan yang terakhir ditulis: tidak perlu menulis ulang spreadsheet
+    if (!this.verOk) try { const pg = await this.api("ping"); if ((pg.ver || 0) < 16) { const x = new Error("Apps Script Daftar Hadir belum diperbarui (Database Peserta per PJK3 perlu Code.gs versi 16)."); x.lama = true; throw x; } } catch (e) { if (e.lama) throw e; }
+    this.verOk = true;
     try { r = await this.api("saveDatabase", { sheets, format: 2 }); }
     catch (e) { if (/aksi tidak dikenal/i.test(e.message || "")) { const x = new Error("Apps Script Daftar Hadir belum diperbarui (perlu Code.gs versi " + API_VER + ")."); x.lama = true; throw x; } throw e; }
+    if (r && r.url) idbPut("db-sig", { sig, url: r.url, t: Date.now() }).catch(() => { });
     return { ...res, ...this.ringkas(res.rows), url: r.url };
   },
   api(a, b) { return Cloud.api(a, b); },
