@@ -12,6 +12,10 @@ Alur (sesuai prototipe desain Adrian, artifact "Aplikasi marketing pendaftaran p
 4. H-1 link tertutup; marketing menambah peserta / melengkapi berkas sendiri.
 5. Koordinator melihat semua peserta (dengan NIK) dan mengunduh Excel; marketing melihat NIK peserta client-nya sendiri saja.
 
+## Persyaratan peserta (tetap)
+
+Lima persyaratan **wajib** untuk semua jadwal (tidak bisa dimatikan): KTP, pas foto, ijazah (+ SPTJM bila fotokopi), surat keterangan aktif bekerja, pakta integritas. **Persyaratan tambahan** yang dicentang koordinator per jadwal: surat keterangan sehat dan CV (`syarat.sehat` / `syarat.cv`; jadwal lama tanpa isian = otomatis bila judul mengandung "Ahli"). Format dokumen tetap (Word) di `marketing/format/`: `Pakta-Integritas-LPMI.docx` dan `SPTJM-Ijazah-Fotokopi.docx` (`M.FORMAT_DOK`), tidak lagi diunggah per jadwal.
+
 ## Berkas & format
 
 | Berkas | Format | Keterangan |

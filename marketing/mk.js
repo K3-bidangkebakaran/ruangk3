@@ -44,6 +44,10 @@ export const tertutup = l => !!l && Date.now() >= (+l.tutup || 0);
 /* ---------- persyaratan & kelengkapan ---------- */
 export const SYARAT = [['ktp', 'Upload KTP'], ['foto', 'Pas foto background merah'], ['ijazah', 'Ijazah'], ['sk', 'Surat keterangan aktif bekerja'], ['pakta', 'Pakta integritas']];
 export const SYARAT_AWAL = { ktp: true, foto: true, ijazah: true, sk: true, pakta: true };
+/* Persyaratan TAMBAHAN yang dicentang manual koordinator per jadwal (mis. kegiatan Ahli K3). Lima persyaratan di SYARAT selalu wajib. */
+export const SYARAT_OPSI = [['sehat', 'Surat keterangan sehat'], ['cv', 'Curriculum Vitae (CV)']];
+/* Format dokumen tetap (berkas Word di marketing/format/), dipakai semua jadwal: client mengunduh, mengisi, menandatangani, lalu mengunggah hasilnya. */
+export const FORMAT_DOK = { pakta: new URL('format/Pakta-Integritas-LPMI.docx', import.meta.url).href, surat: new URL('format/SPTJM-Ijazah-Fotokopi.docx', import.meta.url).href };
 export const BERKAS = {
   ktp: ['KTP', 'Foto jelas, tidak terpotong'],
   foto: ['Pas foto', 'Latar belakang merah'],
@@ -55,14 +59,14 @@ export const BERKAS = {
   sehat: ['Surat keterangan sehat', 'Dari dokter / fasilitas kesehatan'],
   cv: ['Curriculum Vitae (CV)', 'Riwayat hidup peserta']
 };
-export const syaratOn = j => ({ ...SYARAT_AWAL, ...((j && j.syarat) || {}) });
+export const syaratOn = j => { const s = (j && j.syarat) || {}; return { ...SYARAT_AWAL, sehat: s.sehat, cv: s.cv }; }; // 5 wajib selalu aktif; sehat/cv: true/false dari jadwal (undefined = jadwal lama -> otomatis Ahli K3)
 /** daftar jenis berkas wajib untuk peserta p pada jadwal j */
 /* Format berkas (juga ditegakkan Apps Script): pas foto JPG/PNG, KTP PDF/JPG/PNG, lainnya PDF (foto yang dipilih otomatis dijadikan PDF). */
 export const FORMAT = { foto: 'img', ktp: 'any', ijazah: 'pdf', surat: 'pdf', sk: 'pdf', pakta: 'pdf', sehat: 'pdf', cv: 'pdf' };
 export const FORMAT_TXT = { img: 'JPG/PNG', any: 'PDF/JPG/PNG', pdf: 'PDF' };
 /** kegiatan Ahli K3 (semua bidang): wajib surat keterangan sehat + CV (dari judul per peserta, mis. program/alat Ahli, atau judul jadwal) */
 export const butuhAhli = (p, j) => /\bAHLI\b/i.test((p && j ? judulKelas(p, j) : '') || judulJadwal(j || {}) || (j && j.nama) || '');
-export function wajib(p, j) { const s = syaratOn(j), w = ['ktp', 'foto', 'ijazah', 'sk', 'pakta'].filter(k => s[k]); if (s.ijazah && p && p.ijazah === 'kopi') w.splice(w.indexOf('ijazah') + 1, 0, 'surat'); if (butuhAhli(p, j)) w.push('sehat', 'cv'); return w; }
+export function wajib(p, j) { const s = syaratOn(j), w = ['ktp', 'foto', 'ijazah', 'sk', 'pakta'].filter(k => s[k]); if (s.ijazah && p && p.ijazah === 'kopi') w.splice(w.indexOf('ijazah') + 1, 0, 'surat'); const ah = butuhAhli(p, j); if (s.sehat ?? ah) w.push('sehat'); if (s.cv ?? ah) w.push('cv'); return w; }
 export const DATA_WAJIB = [['nik', 'NIK'], ['nama', 'nama peserta'], ['tempat', 'tempat lahir'], ['tgl', 'tanggal lahir'], ['pt', 'nama perusahaan'], ['alamat', 'alamat perusahaan']];
 export const nikOk = v => /^\d{16}$/.test(String(v || ''));
 export function tglOk(t) { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(t || '')); if (!m) return false; const d = new Date(+m[3], +m[2] - 1, +m[1]); return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 && +m[3] >= 1900 && d < new Date(); }
@@ -266,16 +270,16 @@ export function berkasHtml(p, j, o) {
   const baris = k => { const lb = k === 'ijazah' && kopi ? BERKAS.ijazahKopi : BERKAS[k], ada = b[k] && b[k].id, sib = o.sibuk === k;
     return `<div class="bk${ada ? ' ada' : ''}"><div class="bk-t"><b>${esc(lb[0])} <small class="fmt">${FORMAT_TXT[FORMAT[k] || 'any']}</small></b><span class="${ada ? 'okc' : 'muted'}">${sib ? 'Mengunggah…' : ada ? esc(b[k].name || 'Terunggah') : esc(lb[1])}</span></div>
       <label class="btn ${ada ? 'sec' : 'dark'} sm${sib || o.sibuk ? ' dis' : ''}">${ada ? 'Ganti' : 'Unggah'}<input type="file" accept="${FORMAT[k] === 'img' ? 'image/jpeg,image/png' : FORMAT[k] === 'pdf' ? 'application/pdf,image/*' : 'application/pdf,image/jpeg,image/png'}" data-up="${k}" aria-label="${ada ? 'Ganti' : 'Unggah'} ${esc(lb[0])}"${o.sibuk ? ' disabled' : ''}></label>${ada && o.lihat ? `<button type="button" class="btn sec sm" data-a="lihat" data-id="${esc(b[k].id)}" aria-label="Lihat ${esc(lb[0])}">Lihat</button>` : ''}</div>`; };
-  const tpl = (k, t) => j && j.tpl && j.tpl[k] && j.tpl[k].url ? `<a class="unduh" href="${esc(j.tpl[k].url)}" target="_blank" rel="noopener">${t}</a>` : '';
+  const tpl = (k, t) => FORMAT_DOK[k] ? `<a class="unduh" href="${esc(FORMAT_DOK[k])}" download>${t}</a>` : '';
   let h = `<p class="muted">Maksimal 5 MB per berkas. Berkas PDF boleh dipotret: foto otomatis dijadikan PDF.</p><div class="bklist">`;
   if (s.ktp) h += baris('ktp');
   if (s.foto) h += baris('foto');
   if (s.ijazah) h += `<fieldset class="ij"><legend>Ijazah</legend>
     <label class="pil${!kopi ? ' on' : ''}"><input type="radio" name="ij" value="asli" data-ij${!kopi ? ' checked' : ''}><span><b>Ijazah asli, berwarna</b><small>Scan atau foto dari ijazah asli. Fotokopi tidak diterima.</small></span></label>
-    <label class="pil${kopi ? ' on' : ''}"><input type="radio" name="ij" value="kopi" data-ij${kopi ? ' checked' : ''}><span><b>Hanya punya fotokopi</b><small>Wajib dilegalisir dan berwarna, serta melampirkan surat pernyataan tanggung jawab mutlak.</small></span></label></fieldset>${baris('ijazah')}${kopi ? baris('surat') + tpl('surat', 'Unduh contoh surat pernyataan') : ''}`;
+    <label class="pil${kopi ? ' on' : ''}"><input type="radio" name="ij" value="kopi" data-ij${kopi ? ' checked' : ''}><span><b>Hanya punya fotokopi</b><small>Wajib dilegalisir dan berwarna, serta melampirkan surat pernyataan tanggung jawab mutlak.</small></span></label></fieldset>${baris('ijazah')}${kopi ? baris('surat') + tpl('surat', 'Unduh format SPTJM (Word)') : ''}`;
   if (s.sk) h += baris('sk');
-  if (s.pakta) h += baris('pakta') + tpl('pakta', 'Unduh format pakta integritas');
-  if (w.includes('sehat')) h += `<p class="muted" style="margin-top:4px"><b>Khusus kegiatan Ahli K3:</b> surat keterangan sehat dan CV (PDF).</p>` + baris('sehat') + baris('cv');
+  if (s.pakta) h += baris('pakta') + tpl('pakta', 'Unduh format pakta integritas (Word)');
+  if (w.includes('sehat') || w.includes('cv')) h += `<p class="muted" style="margin-top:4px"><b>Persyaratan tambahan kegiatan ini</b> (PDF).</p>` + (w.includes('sehat') ? baris('sehat') : '') + (w.includes('cv') ? baris('cv') : '');
   h += `</div>${o.err ? `<div class="err box" role="alert">${esc(o.err)}</div>` : ''}`;
   return { html: h, n, total: w.length };
 }
