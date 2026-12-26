@@ -6658,7 +6658,7 @@ const Pic = {
 
 /* ---------- Surat Keterangan Lulus (SKL) & Sertifikat Sementara (STF), 2026-12-26 ----------
    Terbit OTOMATIS untuk peserta yang dinyatakan LULUS (p.hasil "lulus", bukan Cancel) setelah hari terakhir kegiatan (per alat/program
-   memakai hari kelasnya), HANYA kegiatan format laporan baru (acara.fmt 2). Nomor urut SATU untuk semua bidang & PJK3 per tahun:
+   memakai hari kelasnya), HANYA kegiatan format laporan baru (acara.fmt 2). Nomor urut SATU untuk semua bidang & PJK3 (LPMI dan Jawa Barat tidak dibedakan) per tahun:
    0001/S-KL/LPMI/<bulan romawi>/<tahun> dan 0001/STF/LPMI/..., bulan & tahun = hari terakhir kegiatan. Penghitung dh_surat_no/{tahun}
    {skl, stf} (transaksi), data per peserta dh_surat/{kid}/{pid} (kecil, tanpa NIK; dipakai menu web surat/ dan aplikasi marketing,
    PDF disusun di perangkat oleh surat/surat.js). Nomor yang sudah terbit TIDAK berubah: nama/instansi/kegiatan yang dikoreksi ikut
@@ -6700,7 +6700,10 @@ const Surat = {
       /* 2026-12-26: diperiksa juga kegiatan yang hanya ada di Google Drive (kegiatan Selesai tidak diunduh ulang ke perangkat admin):
          data.json diambil tanpa foto (cache dbev:<id> sama dengan Database Peserta). Tanda "sudah diperiksa" berlaku per HARI (d), supaya
          kegiatan yang diperiksa saat belum selesai dicek lagi setelah hari terakhirnya lewat. */
-      const lokal = new Set(EV.map(e => e && e.id)), cand = EV.map(e => ({ e, lok: 1 })).concat(Cloud.ready() ? Cloud.remoteList().filter(r => !lokal.has(r.id)).map(e => ({ e, lok: 0 })) : []);
+      const lokal = new Set(EV.map(e => e && e.id)), cand = EV.map(e => ({ e, lok: 1 })).concat(Cloud.ready() ? (Cloud.remote || []).filter(r => r && r.id && !Cloud.gone.has(r.id) && !lokal.has(r.id)).map(e => ({ e, lok: 0 })) : []);
+      /* 2026-12-26 (permintaan Adrian): nomor SKL/STF SATU urutan untuk PJK3 LPMI & PJK3 LPMI Jawa Barat. Semua perangkat admin (termasuk LPMI02)
+         memeriksa kegiatan KEDUA PJK3 di Drive (bukan remoteList yang disaring bolehPjk3), supaya penerbitan selalu urut tanggal selesai lintas PJK3;
+         hanya untuk penerbitan, daftar/menu LPMI02 tetap hanya Jawa Barat. */
       this.rep = { cek: 0, keg: [] };
       for (const { e, lok } of cand) {
         if (!e || !e.id || TOMBS.has(e.id) || Cloud.gone.has(e.id)) continue;

@@ -88,7 +88,7 @@ function render() {
   const seg = pjAktif() ? `<div class="seg" role="group" aria-label="Penyelenggara">${[['', 'Semua'], ['lpmi', 'PJK3 LPMI'], ['jabar', 'PJK3 LPMI Jawa Barat']].map(([v, t]) => `<button type="button" data-pj="${v}" class="${S.pj === v ? 'on' : ''}">${t} · ${semua.filter(r => !v || pjOf(r) === v).length}</button>`).join('')}</div>` : '';
   R.innerHTML = `<div class="card stack">
       <div><h2>Surat Keterangan Lulus &amp; Sertifikat Sementara</h2>
-      <small>Terbit otomatis untuk peserta yang dinyatakan <b>LULUS</b> setelah hari terakhir kegiatan (kegiatan yang selesai mulai 10 Desember 2026). Nomor berurutan untuk semua bidang: 0001/S-KL/LPMI/…/tahun dan 0001/STF/LPMI/…/tahun.${PJ_WEB === 'jabar' ? ' Akun ini hanya melihat kegiatan PJK3 LPMI Jawa Barat.' : ''}</small></div>
+      <small>Terbit otomatis untuk peserta yang dinyatakan <b>LULUS</b> setelah hari terakhir kegiatan (kegiatan yang selesai mulai 10 Desember 2026). Nomor berurutan untuk semua bidang dan kedua PJK3 (PJK3 LPMI & PJK3 LPMI Jawa Barat memakai satu urutan yang sama): 0001/S-KL/LPMI/…/tahun dan 0001/STF/LPMI/…/tahun.${PJ_WEB === 'jabar' ? ' Akun ini hanya melihat kegiatan PJK3 LPMI Jawa Barat.' : ''}</small></div>
       <div class="row">${seg}<select id="th" aria-label="Tahun"><option value="">Semua tahun</option>${tahun.map(t => `<option ${S.th === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <input type="search" id="q" placeholder="Cari nama, instansi, kegiatan, nomor surat" value="${esc(S.q)}"><button type="button" class="btn sm" id="cekNow" ${S.cek ? 'disabled' : ''}>${S.cek ? 'Memeriksa kegiatan…' : '↻ Periksa &amp; terbitkan sekarang'}</button></div>
       ${S.lap ? `<div class="note">${S.lap}</div>` : ''}
