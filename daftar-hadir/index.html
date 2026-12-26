@@ -5773,10 +5773,10 @@ const Db = {
       // nomor SKL & Sertifikat Sementara (dh_surat, diterbitkan modul Surat) untuk kolom Database Peserta
       const SR = {};
       try {
-        if (evs.some(FMT2) && await Pic.load()) {
+        if (evs.some(e => Surat.berlaku(e)) && await Pic.load()) {
           say("Membaca nomor SKL & Sertifikat Sementara…");
           await Surat.jalan().catch(() => { }); // terbitkan dulu yang belum (urutan nomor tetap menurut tanggal selesai)
-          const qs = evs.filter(FMT2).map(e => e.id);
+          const qs = evs.filter(e => Surat.berlaku(e)).map(e => e.id);
           await Promise.all([0, 1, 2, 3, 4, 5].map(async () => { while (qs.length) { const id = qs.shift(); try { SR[id] = (await Pic.batas(Pic.d.get(Pic.r(`dh_surat/${id}`)), 20000)).val() || {}; } catch (e) { /* nomor kegiatan ini belum terbaca: kolom kosong */ } } }));
         }
       } catch (e) { /* Firebase belum siap: kolom nomor surat kosong */ }
@@ -6609,6 +6609,8 @@ const Pic = {
    diperbarui, peserta yang batal lulus / dihapus: surat dibuang & nomornya dipakai ulang (nomor bebas). Berjalan di perangkat admin
    (panel Daftar Hadir terbuka); klaim per peserta lewat transaksi agar dua perangkat tidak menerbitkan dobel. */
 const Surat = {
+  MULAI: "2026-12-10", // keputusan Adrian 2026-12-26: SKL & Sertifikat Sementara untuk kegiatan (alat/program) yang SELESAI mulai 10 Des 2026, format laporan lama maupun baru
+  berlaku(ev) { const hr = hariList((ev && ev.acara) || {}).filter(Boolean); return !!hr.length && hr[hr.length - 1] >= this.MULAI; },
   ROM: ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"], dev: uid(), busy: false, t: null, err: "",
   nomor(j, n, iso) { return `${String(n).padStart(4, "0")}/${j === "skl" ? "S-KL" : "STF"}/LPMI/${this.ROM[+iso.slice(5, 7) - 1]}/${iso.slice(0, 4)}`; },
   judul(ev, g) { // nama kegiatan di surat: program / alat (seperti contoh "AHLI K3 MUDA LINGKUNGAN KERJA"), selain itu judul kegiatan
@@ -6619,7 +6621,7 @@ const Surat = {
     const a = ev.acara || {}, ps = {}, kini = isoOf(new Date()); let akhir = "", m0a = "";
     for (const g of kelasGroups(ev)) {
       const hr = hariList(g.ev.acara).filter(Boolean); if (!hr.length) continue;
-      const m0 = hr[0], m1 = hr[hr.length - 1]; if (m1 > kini) continue; // belum selesai
+      const m0 = hr[0], m1 = hr[hr.length - 1]; if (m1 > kini || m1 < this.MULAI) continue; // belum selesai / selesai sebelum SKL berlaku
       const k = this.judul(ev, g);
       for (const p of g.ev.peserta) {
         const n = String(p.nama || "").replace(/\s+/g, " ").trim(); if (!n) continue;
@@ -6638,24 +6640,23 @@ const Surat = {
       if (!(await Pic.load())) return;
       for (const id of ((await idbGet("srt-lepas").catch(() => null)) || [])) { try { await this.lepas(id); await idbPut("srt-lepas", ((await idbGet("srt-lepas")) || []).filter(x => x !== id)); } catch (_) { } }
       await this.bebaskan().catch(() => { }); // nomor kegiatan terhapus yang belum sempat dikembalikan
-      const sig = (await idbGet("srt-sig")) || {}, kini = isoOf(new Date()), batas = isoOf(new Date(Date.now() - 400 * 864e5)), list = [];
+      const sig = (await idbGet("srt-sig2")) || {}, kini = isoOf(new Date()), batas = isoOf(new Date(Date.now() - 400 * 864e5)), list = [];
       for (const e of EV) {
         if (!e || !e.id || TOMBS.has(e.id) || Cloud.gone.has(e.id)) continue;
-        const hr = (e.hari || []).filter(Boolean), m1 = hr[hr.length - 1] || e.tanggal2 || e.tanggal || ""; if (!m1 || hr[0] > kini || m1 < batas) continue;
+        const hr = (e.hari || []).filter(Boolean), m1 = hr[hr.length - 1] || e.tanggal2 || e.tanggal || ""; if (!m1 || hr[0] > kini || m1 < batas) continue; // selesai sebelum MULAI: tetap diperiksa (data() melewatinya) supaya surat yang terlanjur terbit dibuang bila tanggal dimundurkan
         if (sig[e.id] && sig[e.id].u === e.updated) continue; // tidak berubah sejak diperiksa
         let ev = e.id === S.id ? S : await idbGet("event:" + e.id); if (!ev || !ev.acara) continue;
-        if (!FMT2(ev)) { sig[e.id] = { u: e.updated, s: "" }; continue; }
-        const W = this.data(ev); if (!W) continue;
+        const W = this.data(ev) || { ps: {}, akhir: m1, meta: null }; // belum ada kelompok yang memenuhi (belum selesai / selesai sebelum MULAI): surat lama (bila ada) dibuang
         list.push({ id: e.id, u: e.updated, W }); ev = null;
       }
-      list.sort((a, b) => a.W.akhir.localeCompare(b.W.akhir) || a.W.meta.m0.localeCompare(b.W.meta.m0)); // urut tanggal selesai: nomor berurutan antar kegiatan
+      list.sort((a, b) => a.W.akhir.localeCompare(b.W.akhir) || String((a.W.meta || {}).m0 || "").localeCompare(String((b.W.meta || {}).m0 || ""))); // urut tanggal selesai: nomor berurutan antar kegiatan
       for (const x of list) {
         const s = JSON.stringify([x.W.ps, x.W.meta]);
         if (sig[x.id] && sig[x.id].s === s) { sig[x.id].u = x.u; continue; }
         if (await this.satu(x.id, x.W)) sig[x.id] = { u: x.u, s };
-        await idbPut("srt-sig", sig).catch(() => { });
+        await idbPut("srt-sig2", sig).catch(() => { });
       }
-      await idbPut("srt-sig", sig).catch(() => { }); this.err = "";
+      await idbPut("srt-sig2", sig).catch(() => { }); this.err = "";
     } catch (e) { this.err = String((e && e.message) || e); }
     finally { this.busy = false; }
   },

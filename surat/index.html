@@ -88,7 +88,7 @@ function render() {
   const seg = pjAktif() ? `<div class="seg" role="group" aria-label="Penyelenggara">${[['', 'Semua'], ['lpmi', 'PJK3 LPMI'], ['jabar', 'PJK3 LPMI Jawa Barat']].map(([v, t]) => `<button type="button" data-pj="${v}" class="${S.pj === v ? 'on' : ''}">${t} · ${semua.filter(r => !v || pjOf(r) === v).length}</button>`).join('')}</div>` : '';
   R.innerHTML = `<div class="card stack">
       <div><h2>Surat Keterangan Lulus &amp; Sertifikat Sementara</h2>
-      <small>Terbit otomatis untuk peserta yang dinyatakan <b>LULUS</b> setelah hari terakhir kegiatan (kegiatan format laporan baru). Nomor berurutan untuk semua bidang: 0001/S-KL/LPMI/…/tahun dan 0001/STF/LPMI/…/tahun.${PJ_WEB === 'jabar' ? ' Akun ini hanya melihat kegiatan PJK3 LPMI Jawa Barat.' : ''}</small></div>
+      <small>Terbit otomatis untuk peserta yang dinyatakan <b>LULUS</b> setelah hari terakhir kegiatan (kegiatan yang selesai mulai 10 Desember 2026). Nomor berurutan untuk semua bidang: 0001/S-KL/LPMI/…/tahun dan 0001/STF/LPMI/…/tahun.${PJ_WEB === 'jabar' ? ' Akun ini hanya melihat kegiatan PJK3 LPMI Jawa Barat.' : ''}</small></div>
       <div class="row">${seg}<select id="th" aria-label="Tahun"><option value="">Semua tahun</option>${tahun.map(t => `<option ${S.th === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <input type="search" id="q" placeholder="Cari nama, instansi, kegiatan, nomor surat" value="${esc(S.q)}"></div>
     </div>
@@ -98,7 +98,7 @@ function render() {
         <div class="tw"><table><thead><tr><th>No</th><th>Nama peserta</th><th>Instansi</th><th>Kegiatan / program</th><th>No. SKL</th><th>No. Sertifikat</th><th></th></tr></thead><tbody>
         ${K.ps.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(String(r.n).toUpperCase())}</b></td><td>${esc(r.i || '-')}</td><td>${esc(r.k)}</td><td class="no">${esc(r.skl.no)}</td><td class="no">${esc(r.stf.no)}</td>
           <td class="ak"><button type="button" class="btn sm p" data-j="skl" data-kid="${esc(r.kid)}" data-pid="${esc(r.pid)}">SKL</button> <button type="button" class="btn sm p" data-j="stf" data-kid="${esc(r.kid)}" data-pid="${esc(r.pid)}">Sertifikat</button></td></tr>`).join('')}
-        </tbody></table></div></div>`).join('') : `<div class="card empty">${S.q || S.th || S.pj ? 'Tidak ada surat yang cocok dengan saringan.' : 'Belum ada surat yang terbit. Surat terbit otomatis setelah kegiatan (format laporan baru) selesai dan peserta dinyatakan lulus di Daftar Nilai / Keterangan Lulus.'}</div>`}
+        </tbody></table></div></div>`).join('') : `<div class="card empty">${S.q || S.th || S.pj ? 'Tidak ada surat yang cocok dengan saringan.' : 'Belum ada surat yang terbit. Surat terbit otomatis setelah kegiatan (yang selesai mulai 10 Desember 2026) selesai dan peserta dinyatakan lulus di Daftar Nilai / Keterangan Lulus.'}</div>`}
     ${S.msg ? `<div class="toast" role="status">${esc(S.msg)}</div>` : ''}`;
   const q = document.getElementById('q'); if (q && S.fokus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
 }
