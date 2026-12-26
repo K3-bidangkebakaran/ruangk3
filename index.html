@@ -889,6 +889,8 @@
         .tlk-pjc.l{background:#dbe7f7;color:#1f4e8c}.tlk-pjc.j{background:#fde9cf;color:#b45309}
         .tlk-tabs .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
         .tlk-leg{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:0 2px 10px;font-size:12.5px;color:#334155}.tlk-leg i.bx{display:inline-block;width:22px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+        .tlk-cal .ev{border-left-width:4px;border-left-style:solid}.tlk-cal .ev .t1{display:flex;align-items:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.tlk-cal .ev.sel{outline:2px solid #0f172a;outline-offset:1px}
+        .tlk-cal .tlk-more{position:static;padding:0 4px;text-align:left}.tlk-dn{border:0;background:none;padding:0;cursor:pointer;align-self:flex-start;font:inherit}
         .tlk-wk{position:relative;border-bottom:1px solid #e2e8f0}.tlk-wk:last-child{border-bottom:0}
         .tlk-wg{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.tlk-wg div{border-right:1px solid #e2e8f0;padding:4px 6px}.tlk-wg div:last-child{border-right:0}.tlk-wg .out{background:#f8fafc}
         .tlk-wg .n{font-size:12px;color:#64748b;display:inline-block;min-width:22px;text-align:center}.tlk-wg .now .n{color:#fff;background:#dc2626;border-radius:999px}
@@ -10465,6 +10467,7 @@
         let tlNara = {}, tlNaraH = {}, tlV = 'daftar', tlBulan = '', tlPicF = '', tlBidF = '', tlSel = '', tlG0 = '', tlPjF = '', tlHari = '', tlEdit = '', tlEdMsg = '';
         try { const v = localStorage.getItem('rk3_tl_pj'); if (['', 'lpmi', 'jabar'].includes(v)) tlPjF = v; } catch (e) {}
         const tlJb = () => window.__rk3Pjk3 === 'jabar', tlCls = (k) => 'tpj-' + (k.pj === 'jabar' ? 'j' : 'l') + (k.mk ? 'm' : ''), tlPjN = (pj) => pj === 'jabar' ? 'PJK3 LPMI Jawa Barat' : 'PJK3 LPMI';
+        const TL_STX = (k) => TL_ST[k.s];
         const tlBolehMk = (k) => !tlJb() || k.pj === 'jabar'; // jadwal marketing: Admin Utama & LPMI01 semua, LPMI02 hanya Jawa Barat
         try { const v = localStorage.getItem('rk3_tl_view'); if (['daftar', 'kalender', 'gantt'].includes(v)) tlV = v; } catch (e) {}
         function tlNaraKumpul(all) { // nama narasumber per kegiatan (o) dan per hari (oh[id][YYYY-MM-DD]); kunci baris: "2026-12-21", "2026-12-21_2", "<alat>~2026-12-21"
@@ -10523,27 +10526,17 @@
                 const V = Lb.slice().sort((x, y) => x.m.localeCompare(y.m) || x.n.localeCompare(y.n));
                 h = V.length ? `<div class="tlk-card tlk-scroll"><table class="tlk-t"><thead><tr><th>Nama kegiatan</th><th>PJK3</th><th>PIC</th><th>Instruktur</th><th>Mulai</th><th>Selesai</th><th>Status</th></tr></thead><tbody>${V.map(k => `<tr data-tlid="${dhEsc(k.id)}" tabindex="0"><td data-l="Kegiatan" class="pjb ${k.pj === 'jabar' ? 'j' : 'l'}"><b>${dhEsc(k.n)}</b><small>${k.mk ? 'Jadwal marketing · ' : ''}${dhEsc(k.b)}${k.t ? ' · ' + dhEsc(k.t) : ''} · ${tlLama(k)} hari</small></td><td data-l="PJK3"><span class="tlk-pjc ${k.pj === 'jabar' ? 'j' : 'l'}">${tlPjN(k.pj)}</span></td><td data-l="PIC">${picT(k)}</td><td data-l="Instruktur">${insT(k, '<br>')}</td><td data-l="Mulai" class="tlk-d">${tlTgl(k.m)}</td><td data-l="Selesai" class="tlk-d">${tlTgl(k.a)}</td><td data-l="Status"><span class="tlk-chip tls${k.s}">${TL_ST[k.s]}</span></td></tr>`).join('')}</tbody></table></div>` : '<div class="tlk-card tlk-kosong">Tidak ada kegiatan pada pilihan ini.</div>';
             } else if (tlV === 'kalender') {
-                /* Kalender (2026-12-26, disetujui Adrian dari gambaran): satu kegiatan = SATU batang memanjang per minggu (mulai..selesai), warna PJK3,
-                   titik status; maks. TL_LANE baris per minggu, sisanya "+N lainnya" -> daftar kegiatan hari itu (tlHari) di kotak rincian. */
-                const y = +bk.slice(0, 4), mo = +bk.slice(5) - 1, f1 = new Date(y, mo, 1), s0 = new Date(y, mo, 1 - ((f1.getDay() + 6) % 7)), TL_LANE = 4, BH = 22, BG = 3, TOP = 26;
-                const V = L.slice().sort((x, y2) => x.m.localeCompare(y2.m) || (tlLama(y2) - tlLama(x)) || x.n.localeCompare(y2.n)); let c = '';
-                for (let w = 0; w < 6; w++) {
-                    const ds = Array.from({ length: 7 }, (_, i) => { const d = new Date(s0); d.setDate(s0.getDate() + w * 7 + i); return d; });
-                    if (w >= 4 && ds[0].getMonth() !== mo && w > 0) break;
-                    const iso = ds.map(kpiIso), w0 = iso[0], w6 = iso[6], occ = [], hid = Array(7).fill(0); let bars = '';
-                    V.filter(k => k.m <= w6 && k.a >= w0).forEach(k => {
-                        const c0 = Math.max(0, iso.indexOf(k.m < w0 ? w0 : k.m)), c1 = k.a > w6 ? 6 : iso.indexOf(k.a); let l = 0;
-                        for (;; l++) { occ[l] = occ[l] || []; let ok = true; for (let x = c0; x <= c1; x++) if (occ[l][x]) ok = false; if (ok) break; }
-                        for (let x = c0; x <= c1; x++) occ[l][x] = 1;
-                        if (l >= TL_LANE) { for (let x = c0; x <= c1; x++) hid[x]++; return; }
-                        const it = k.ins.length ? k.ins.join(', ') : 'belum diisi', ket = k.lain ? ' · Instruktur: ' + it : (k.mk ? ' · Jadwal marketing' + (k.t ? ' · ' + k.t : '') + ' · ' + k.cl + ' client' : (k.pic ? ' · PIC ' + k.pic : '') + (k.t ? ' · ' + k.t : ''));
-                        bars += `<button type="button" class="tlk-bb ${tlCls(k)}${k.m < w0 ? ' cut-l' : ''}${k.a > w6 ? ' cut-r' : ''}${k.id === tlSel ? ' sel' : ''}" data-tlid="${dhEsc(k.id)}" style="left:calc(${c0} * 100% / 7 + 3px);width:calc(${c1 - c0 + 1} * 100% / 7 - 6px);top:${TOP + l * (BH + BG)}px" title="${dhEsc(k.n + '\n' + tlPjN(k.pj) + (k.mk ? ' · Jadwal marketing' : ' · ' + TL_ST[k.s]) + (k.lain ? '' : '\nPIC: ' + (k.pic || '-')) + '\nInstruktur: ' + it)}"><span class="tld tld${k.s}"></span>${dhEsc(k.n + ket)}</button>`;
-                    });
-                    const nL = Math.min(TL_LANE, occ.length), more = hid.some(Boolean);
-                    hid.forEach((n, x) => { if (n) bars += `<button type="button" class="tlk-more" data-tlhari="${iso[x]}" style="left:calc(${x} * 100% / 7);top:${TOP + nL * (BH + BG)}px">+${n} lainnya</button>`; });
-                    c += `<div class="tlk-wk" style="height:${Math.max(84, TOP + nL * (BH + BG) + (more ? 22 : 6))}px"><div class="tlk-wg">${ds.map((d, i) => `<div class="${d.getMonth() !== mo ? 'out' : ''}${iso[i] === hari ? ' now' : ''}"><button type="button" class="tlk-more" data-tlhari="${iso[i]}" style="position:static;padding:0;color:inherit;font-weight:400" aria-label="Kegiatan ${tlTgl(iso[i])}"><span class="n">${d.getDate()}</span></button></div>`).join('')}</div>${bars}</div>`;
-                }
-                h = `<div class="tlk-card"><div class="tlk-mh"><button type="button" data-tlm="-1" aria-label="Bulan sebelumnya">‹</button><b>${nb(bk)}</b><button type="button" data-tlm="1" aria-label="Bulan berikutnya">›</button></div><div class="tlk-cal">${TL_HR.map(x => `<div class="dw">${x}</div>`).join('')}</div>${c}</div>`;
+                /* Kalender (2026-12-26, permintaan Adrian): blok PER TANGGAL (instruktur bisa beda tiap hari), warna PJK3 + titik status,
+                   baris 1 nama kegiatan, baris 2 instruktur hari itu (tlNaraH); maks. TL_MAX blok per hari, sisanya "+N lainnya" -> daftar hari itu (tlHari). */
+                const y = +bk.slice(0, 4), mo = +bk.slice(5) - 1, f1 = new Date(y, mo, 1), s0 = new Date(y, mo, 1 - ((f1.getDay() + 6) % 7)), TL_MAX = 4;
+                const V = L.slice().sort((x, y2) => x.m.localeCompare(y2.m) || x.pj.localeCompare(y2.pj) || x.n.localeCompare(y2.n)); let c = '';
+                for (let i = 0; i < 42; i++) { const d = new Date(s0); d.setDate(s0.getDate() + i); if (i >= 35 && d.getMonth() !== mo) break; const s = kpiIso(d);
+                    const H = V.filter(k => k.m <= s && k.a >= s), tampil = H.slice(0, TL_MAX), sisa = H.length - tampil.length;
+                    c += `<div class="c${d.getMonth() !== mo ? ' out' : ''}${s === hari ? ' now' : ''}"><button type="button" class="tlk-dn" data-tlhari="${s}" aria-label="Kegiatan ${tlTgl(s)}"><span class="n">${d.getDate()}</span></button>${tampil.map(k => {
+                        const ih = ((tlNaraH[k.id] || {})[s]) || k.ins, it = ih.length ? ih.join(', ') : 'belum diisi', hk = Math.round((kpiTglD(s) - kpiTglD(k.m)) / 864e5) + 1;
+                        const l2 = k.mk ? 'Jadwal marketing · ' + k.cl + ' client' : 'Instruktur: ' + it;
+                        return `<button type="button" class="ev ${tlCls(k)}${k.id === tlSel ? ' sel' : ''}" data-tlid="${dhEsc(k.id)}" title="${dhEsc(k.n + '\n' + tlPjN(k.pj) + (k.mk ? ' · Jadwal marketing' : ' · ' + TL_STX(k)) + ' · hari ' + hk + ' dari ' + tlLama(k) + (k.lain || k.mk ? '' : '\nPIC: ' + (k.pic || '-')) + (k.t ? '\nTempat: ' + k.t : '') + (k.mk ? '' : '\nInstruktur: ' + it))}"><span class="t1"><span class="tld tld${k.s}"></span>${dhEsc(k.n)}</span><small class="ins">${dhEsc(l2)}</small></button>`; }).join('')}${sisa > 0 ? `<button type="button" class="tlk-more" data-tlhari="${s}">+${sisa} lainnya</button>` : ''}</div>`; }
+                h = `<div class="tlk-card"><div class="tlk-mh"><button type="button" data-tlm="-1" aria-label="Bulan sebelumnya">‹</button><b>${nb(bk)}</b><button type="button" data-tlm="1" aria-label="Bulan berikutnya">›</button></div><div class="tlk-cal">${TL_HR.map(x => `<div class="dw">${x}</div>`).join('')}${c}</div></div>`;
             } else {
                 const N = 31, days = Array.from({ length: N }, (_, i) => tlAdd(tlG0, i)), we = (s) => kpiTglD(s).getDay() % 6 === 0, cols = `grid-template-columns:repeat(${N},minmax(0,1fr))`, ti = days.indexOf(hari);
                 const tline = ti >= 0 ? `<span class="tl" style="left:calc(${(ti + .5) / N * 100}% - 1px)"></span>` : '';
