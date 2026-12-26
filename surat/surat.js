@@ -8,6 +8,7 @@ const URLX = n => new URL(n, import.meta.url).href;
 const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
 const tgl = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? { y: +m[1], m: +m[2], d: +m[3] } : null; };
+export const KOTA = 'Depok'; // kota surat selalu Depok (kantor pusat), keputusan Adrian 2026-12-26
 export const KODE = { skl: 'S-KL', stf: 'STF' };
 export const JUDUL = { skl: 'Surat Keterangan Lulus', stf: 'Sertifikat Sementara' };
 /** nomor surat: 0001/S-KL/LPMI/I/2026 (bulan & tahun = tanggal terbit = hari terakhir kegiatan) */
@@ -51,7 +52,7 @@ function halSkl(doc, A, r) {
   doc.addImage(A.bg, 'JPEG', 0, 0, W, 841.89, 'skl-bg', 'FAST');
   doc.setTextColor(0, 0, 0); f('normal', 12);
   const T = (s, x, y, o) => doc.text(String(s), x, y, { baseline: 'top', ...(o || {}) });
-  T('Nomor', L, 100.7); T(':  ' + ((r.skl && r.skl.no) || ''), 120.5, 100.7); T(`${r.kt || 'Morowali'}, ${tglPanjang(r.tt || r.m1)}`, 529.2, 100.7, { align: 'right' });
+  T('Nomor', L, 100.7); T(':  ' + ((r.skl && r.skl.no) || ''), 120.5, 100.7); T(`${KOTA}, ${tglPanjang(r.tt || r.m1)}`, 529.2, 100.7, { align: 'right' });
   T('Lampiran', L, 117.5); T(':  1 Lembar', 120.5, 117.5);
   T('Perihal', L, 134.3); T(':  Surat Keterangan Pelatihan', 120.5, 134.3);
   T('Kepada Yth.', L, 158.2); f('bold', 12); T('Pimpinan Perusahaan', L, 175.1); f('normal', 12); T('Di Tempat', L, 191.9);
@@ -103,7 +104,7 @@ function halStf(doc, A, r) {
   f('Roboto', 'bold', 12); T(`${r.me || 'Offline'} System :`, 536.7 + d); T(rentang(r.m0, r.m1, ' - '), 555.5 + d);
   f('Roboto', 'bolditalic', 12); T('Sertifikat ini bersifat sementara dan dapat digunakan sebagaimana mestinya', 574.2 + d); T('Sampai sertifikat asli dikeluarkan oleh Kementrian Tenaga Kerja RI', 593 + d);
   f('Roboto', 'italic', 9); T('This certificate and can be used as intended Until the original certifikate is issued by the Indonesian Ministry of Manpower', 610.2 + d);
-  f('Roboto', 'normal', 10); doc.text(`${r.kt || 'Morowali'}, ${tglPanjang(r.tt || r.m1)}`, 449.2, 699, { baseline: 'top', align: 'center' });
+  f('Roboto', 'normal', 10); doc.text(`${KOTA}, ${tglPanjang(r.tt || r.m1)}`, 449.2, 699, { baseline: 'top', align: 'center' });
 }
 
 /** list = rekaman dh_surat (satu halaman per peserta) -> jsPDF */
