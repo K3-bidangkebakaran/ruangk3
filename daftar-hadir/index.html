@@ -858,7 +858,7 @@ body.kp-on .quick{display:none}
       </div>
       <div class="row2">
         <div class="field"><label for="f-jabttd">Sebagai</label><input id="f-jabttd" data-k="jabatanTtd" placeholder="PIC"></div>
-        <div class="field"><label for="f-namattd">Nama <span class="hint">(nama PIC: kegiatan hanya tampil di APK PIC yang namanya sama; kosong = titik-titik &amp; belum tampil di APK)</span></label><input id="f-namattd" data-k="namaTtd"></div>
+        <div class="field"><label for="f-namattd">Nama PIC <span class="hint">(dari akun Portal PIC sesuai PJK3 kegiatan; kegiatan hanya tampil di APK PIC yang namanya sama; kosong = titik-titik &amp; belum tampil di APK)</span></label><select id="f-namattd" data-k="namaTtd"><option value="">— Pilih PIC —</option></select></div>
       </div>
       <div class="field" style="margin-bottom:4px"><label>Tanda Tangan Penyelenggara</label></div>
       <div class="ttd-row"><div class="ttd-thumb" id="ttdThumb">Belum ada</div>
@@ -2755,6 +2755,7 @@ function lpnForm() {
 }
 /* ---------- bind acara fields ---------- */
 function fillForm() {
+  isiPicNama();
   document.querySelectorAll("[data-k]").forEach(el => { el.value = S.acara[el.dataset.k] ?? ""; });
   $("#f-damkar").checked = !!S.acara.damkar;
   fillJenis();
@@ -2765,9 +2766,36 @@ document.querySelectorAll("[data-k]").forEach(el => {
   el.addEventListener(el.tagName === "SELECT" ? "change" : "input", () => {
     const k = el.dataset.k;
     S.acara[k] = el.hasAttribute("data-num") ? Math.max(0, Math.min(60, parseInt(el.value) || 0)) : el.value;
+    if (k === "penyelenggara") isiPicNama();
     changed();
   });
 });
+/* Nama PIC (2026-12-26, permintaan Adrian): pilihan dari akun Portal PIC (dh_pic, aktif) sesuai PJK3 kegiatan:
+   PJK3 LPMI = akun tanpa pjk3, PJK3 LPMI Jawa Barat = akun pjk3 'jabar'. Nama lama yang tidak ada di daftar tetap dipertahankan. */
+const PicNama = {
+  list: null, at: 0, busy: 0,
+  async muat(paksa) {
+    if (this.busy || (!paksa && this.list && Date.now() - this.at < 5 * 60000)) return; this.busy = 1;
+    try {
+      if (!(await Pic.load())) return;
+      const v = (await Pic.batas(Pic.d.get(Pic.r("dh_pic")), 20000)).val() || {};
+      this.list = Object.values(v).filter(p => p && String(p.nama || "").trim() && p.aktif !== false).map(p => ({ n: String(p.nama).replace(/\s+/g, " ").trim(), pj: p.pjk3 === "jabar" ? "jabar" : "lpmi" }));
+      this.at = Date.now(); this.err = ""; isiPicNama();
+    } catch (e) { this.err = "Daftar PIC gagal dimuat"; this.gagal = Date.now(); isiPicNama(); }
+    finally { this.busy = 0; }
+  }
+};
+function pjKeg(a) { return a && (a.pjk3 === "jabar" || /jawa\s*barat|jabar/i.test(String(a.penyelenggara || ""))) ? "jabar" : "lpmi"; }
+function isiPicNama() {
+  const el = $("#f-namattd"); if (!el || !S || !S.acara) return;
+  const pj = pjKeg(S.acara), cur = String(S.acara.namaTtd || ""), nm = pj === "jabar" ? "PJK3 LPMI Jawa Barat" : "PJK3 LPMI";
+  const L = [...new Set((PicNama.list || []).filter(p => p.pj === pj).map(p => p.n))].sort((x, y) => x.localeCompare(y, "id"));
+  let h = `<option value="">${PicNama.list ? `— Pilih PIC ${nm} —` : PicNama.err ? `— ${PicNama.err} —` : "Memuat daftar PIC…"}</option>` + L.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  if (cur && !L.includes(cur)) h += `<option value="${esc(cur)}">${esc(cur)} (bukan akun PIC ${nm})</option>`;
+  if (PicNama.list && !L.length) h += `<option value="" disabled>Belum ada akun PIC ${nm} (buat di Portal PIC)</option>`;
+  el.innerHTML = h; el.value = cur;
+  if ((!PicNama.list || Date.now() - PicNama.at > 5 * 60000) && !PicNama.busy && Date.now() - (PicNama.gagal || 0) > 30000) setTimeout(() => PicNama.muat(), 0); // ditunda: Pic dideklarasikan lebih bawah
+}
 
 function fillJenis() {
   const A = S.acara, j = jenisOf(A);
