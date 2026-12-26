@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SKL & Sertifikat Sementara – Admin</title>
+<script>try{if(Date.now()-(+localStorage.getItem('rk3_admin_at')||0)>12*36e5)location.replace('/');}catch(e){}</script>
+<style>
+/* Menu panel admin "SKL & Sertifikat Sementara" (2026-12-26): daftar surat yang diterbitkan otomatis (dh_surat, modul Surat di daftar-hadir/index.html),
+   unduh PDF per peserta / sekaligus per kegiatan (surat/surat.js). Admin Utama & LPMI01 melihat PJK3 LPMI + PJK3 LPMI Jawa Barat, LPMI02 hanya Jawa Barat. */
+:root{--bg:#f6f7f9;--s:#fff;--s2:#f1f4f8;--ink:#17202b;--mut:#5c6878;--line:#dde3ea;--pri:#1f4e8c;--or:#d97706;--ok:#14804a;--okS:#dcf2e5;--bad:#b42318}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:14px}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--pri);outline-offset:2px}
+h2{margin:0;font-size:19px}small,.mut{color:var(--mut)}
+.card{background:var(--s);border:1px solid var(--line);border-radius:12px;padding:16px}
+.stack{display:flex;flex-direction:column;gap:12px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--s);border-radius:8px;padding:6px 12px;font-weight:700;font-size:13px;min-height:34px;white-space:nowrap}
+.btn:hover{background:var(--s2)}.btn.p{background:var(--pri);border-color:var(--pri);color:#fff}.btn.p:hover{filter:brightness(1.1)}
+.btn.sm{padding:3px 9px;min-height:28px;font-size:12px}.btn[disabled]{opacity:.5;cursor:wait}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--s);padding:7px 12px;font-weight:700;font-size:13px;color:var(--mut)}
+.seg button+button{border-left:1px solid var(--line)}.seg button.on{background:var(--pri);color:#fff}
+input[type=search],select{border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--s);min-height:36px}
+input[type=search]{min-width:240px;flex:1}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.kpi div{background:var(--s);border:1px solid var(--line);border-radius:10px;padding:10px 14px}.kpi b{display:block;font-size:22px}
+.keg{background:var(--s);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.kh{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:11px 14px;border-left:5px solid var(--pri);background:#eef3fa}
+.kh.jabar{border-left-color:var(--or);background:#fff6ea}
+.kh h3{margin:0;font-size:14.5px}.kh small{display:block}
+.pj{display:inline-block;font-size:11px;font-weight:800;padding:1px 8px;border-radius:99px;background:#dbe7f7;color:var(--pri);margin-left:6px;vertical-align:1px}
+.kh.jabar .pj{background:#fde7c8;color:#9a4a00}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th{background:var(--s2);text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--mut);padding:8px 10px;white-space:nowrap}
+td{border-top:1px solid var(--line);padding:7px 10px;vertical-align:middle}
+td.no{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12.5px}
+td.ak{white-space:nowrap;text-align:right}
+.empty{padding:28px;text-align:center;color:var(--mut)}
+.note{border-radius:10px;padding:10px 12px;font-size:13px;background:var(--s2);border:1px solid var(--line)}
+.note.bad{background:#fde2df;border-color:#f2b8b2;color:#7a1810}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#17202b;color:#fff;padding:9px 16px;border-radius:9px;font-size:13px;z-index:9}
+</style>
+</head>
+<body>
+<div class="stack" id="root"><div class="empty">Memuat…</div></div>
+<script type="module">
+import { signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+import { onValue } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
+import * as M from '../marketing/mk.js';
+import * as SR from './surat.js';
+const { esc } = M;
+const { auth, P } = M.fb('surat-web');
+const ADMIN = (() => { try { return window.parent !== window && !!window.parent.__rk3AdminPeran; } catch (e) { return false; } })();
+const PJ_WEB = (() => { try { return window.parent !== window ? (window.parent.__rk3Pjk3 || '') : ''; } catch (e) { return ''; } })();
+const PJN = { lpmi: 'PJK3 LPMI', jabar: 'PJK3 LPMI JAWA BARAT' };
+const S = { data: null, err: '', pj: localStorage.getItem('rk3_srt_pj') || '', q: '', th: '', sibuk: '', msg: '' };
+const pjOf = x => x && x.pj === 'jabar' ? 'jabar' : 'lpmi';
+const pjBoleh = () => PJ_WEB === 'jabar' ? ['jabar'] : ['lpmi', 'jabar'];
+const pjAktif = () => PJ_WEB !== 'jabar';
+const norm = s => String(s || '').toLowerCase();
+
+function kegiatan() { // [{kid, meta, ps:[{pid,...}]}] sesuai hak & saringan
+  const out = [], q = norm(S.q).trim();
+  Object.entries(S.data || {}).forEach(([kid, K]) => {
+    if (!K || typeof K !== 'object') return;
+    const ps = Object.entries(K).filter(([pid, r]) => pid !== '_' && r && r.skl && r.stf && !r.cabut).map(([pid, r]) => ({ pid, kid, ...r }));
+    if (!ps.length) return;
+    const meta = K._ || { k: ps[0].k, m0: ps[0].m0, m1: ps[0].m1, pj: ps[0].pj }, pj = pjOf(meta);
+    if (!pjBoleh().includes(pj) || (S.pj && S.pj !== pj)) return;
+    if (S.th && String(meta.m1 || '').slice(0, 4) !== S.th) return;
+    const cocok = q ? ps.filter(r => [r.n, r.i, r.k, r.skl.no, r.stf.no, meta.k].some(t => norm(t).includes(q))) : ps;
+    if (!cocok.length) return;
+    out.push({ kid, meta, pj, ps: cocok.sort((a, b) => (a.skl.n || 0) - (b.skl.n || 0)) });
+  });
+  return out.sort((a, b) => String(b.meta.m1 || '').localeCompare(String(a.meta.m1 || '')) || String(a.meta.k).localeCompare(String(b.meta.k)));
+}
+function render() {
+  const R = document.getElementById('root');
+  if (!ADMIN) { R.innerHTML = '<div class="card empty">Halaman ini hanya bisa dibuka dari panel admin (menu SKL &amp; Sertifikat Sementara).</div>'; return; }
+  if (S.err) { R.innerHTML = `<div class="note bad">${esc(S.err)}</div>`; return; }
+  if (!S.data) { R.innerHTML = '<div class="card empty">Memuat daftar surat…</div>'; return; }
+  const semua = Object.values(S.data).flatMap(K => Object.entries(K || {}).filter(([p, r]) => p !== '_' && r && r.skl && !r.cabut).map(([, r]) => r)).filter(r => pjBoleh().includes(pjOf(r)));
+  const tahun = [...new Set(semua.map(r => String(r.m1 || '').slice(0, 4)).filter(Boolean))].sort().reverse();
+  const L = kegiatan(), n = L.reduce((a, k) => a + k.ps.length, 0);
+  const seg = pjAktif() ? `<div class="seg" role="group" aria-label="Penyelenggara">${[['', 'Semua'], ['lpmi', 'PJK3 LPMI'], ['jabar', 'PJK3 LPMI Jawa Barat']].map(([v, t]) => `<button type="button" data-pj="${v}" class="${S.pj === v ? 'on' : ''}">${t} · ${semua.filter(r => !v || pjOf(r) === v).length}</button>`).join('')}</div>` : '';
+  R.innerHTML = `<div class="card stack">
+      <div><h2>Surat Keterangan Lulus &amp; Sertifikat Sementara</h2>
+      <small>Terbit otomatis untuk peserta yang dinyatakan <b>LULUS</b> setelah hari terakhir kegiatan (kegiatan format laporan baru). Nomor berurutan untuk semua bidang: 0001/S-KL/LPMI/…/tahun dan 0001/STF/LPMI/…/tahun.${PJ_WEB === 'jabar' ? ' Akun ini hanya melihat kegiatan PJK3 LPMI Jawa Barat.' : ''}</small></div>
+      <div class="row">${seg}<select id="th" aria-label="Tahun"><option value="">Semua tahun</option>${tahun.map(t => `<option ${S.th === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <input type="search" id="q" placeholder="Cari nama, instansi, kegiatan, nomor surat" value="${esc(S.q)}"></div>
+    </div>
+    <div class="kpi"><div><small>Kegiatan</small><b>${L.length}</b></div><div><small>Peserta lulus (surat terbit)</small><b>${n}</b></div></div>
+    ${L.length ? L.map(K => `<div class="keg"><div class="kh ${K.pj}"><div><h3>${esc(K.meta.k || K.ps[0].k)}<span class="pj">${PJN[K.pj]}</span></h3><small>${esc(SR.rentang(K.meta.m0, K.meta.m1))} · ${K.ps.length} peserta lulus</small></div>
+        <div class="row"><button type="button" class="btn sm" data-all="skl" data-kid="${esc(K.kid)}">⬇ Semua SKL (PDF)</button><button type="button" class="btn sm" data-all="stf" data-kid="${esc(K.kid)}">⬇ Semua Sertifikat (PDF)</button></div></div>
+        <div class="tw"><table><thead><tr><th>No</th><th>Nama peserta</th><th>Instansi</th><th>Kegiatan / program</th><th>No. SKL</th><th>No. Sertifikat</th><th></th></tr></thead><tbody>
+        ${K.ps.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(String(r.n).toUpperCase())}</b></td><td>${esc(r.i || '-')}</td><td>${esc(r.k)}</td><td class="no">${esc(r.skl.no)}</td><td class="no">${esc(r.stf.no)}</td>
+          <td class="ak"><button type="button" class="btn sm p" data-j="skl" data-kid="${esc(r.kid)}" data-pid="${esc(r.pid)}">SKL</button> <button type="button" class="btn sm p" data-j="stf" data-kid="${esc(r.kid)}" data-pid="${esc(r.pid)}">Sertifikat</button></td></tr>`).join('')}
+        </tbody></table></div></div>`).join('') : `<div class="card empty">${S.q || S.th || S.pj ? 'Tidak ada surat yang cocok dengan saringan.' : 'Belum ada surat yang terbit. Surat terbit otomatis setelah kegiatan (format laporan baru) selesai dan peserta dinyatakan lulus di Daftar Nilai / Keterangan Lulus.'}</div>`}
+    ${S.msg ? `<div class="toast" role="status">${esc(S.msg)}</div>` : ''}`;
+  const q = document.getElementById('q'); if (q && S.fokus) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
+}
+const toast = m => { S.msg = m; render(); clearTimeout(S.tt); S.tt = setTimeout(() => { S.msg = ''; render(); }, 3500); };
+document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; S.fokus = true; render(); S.fokus = false; } });
+document.addEventListener('change', e => { if (e.target.id === 'th') { S.th = e.target.value; render(); } });
+document.addEventListener('click', async e => {
+  const pj = e.target.closest('[data-pj]'); if (pj) { S.pj = pj.dataset.pj; try { localStorage.setItem('rk3_srt_pj', S.pj); } catch (_) { } render(); return; }
+  const b = e.target.closest('[data-j],[data-all]'); if (!b || b.disabled) return;
+  const j = b.dataset.j || b.dataset.all, K = (S.data || {})[b.dataset.kid] || {};
+  const list = b.dataset.pid ? [{ ...K[b.dataset.pid] }] : Object.entries(K).filter(([p, r]) => p !== '_' && r && r.skl && !r.cabut).map(([, r]) => r).sort((a, c) => (a.skl.n || 0) - (c.skl.n || 0));
+  if (!list.length || !list[0].skl) return;
+  b.disabled = true; const t = b.textContent; b.textContent = 'Menyiapkan…';
+  try { await SR.unduh(list, j, list.length > 1 ? `${SR.JUDUL[j]} - ${String((K._ && K._.k) || list[0].k).replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 90)}.pdf` : undefined); }
+  catch (er) { toast(M.ramahErr(er)); }
+  finally { b.disabled = false; b.textContent = t; }
+});
+if (ADMIN) onAuthStateChanged(auth, u => {
+  if (!u) { signInAnonymously(auth).catch(e => { S.err = M.ramahErr(e); render(); }); return; }
+  if (S.lis) return; S.lis = 1;
+  onValue(P('dh_surat'), x => { S.data = x.val() || {}; S.err = ''; render(); }, e => { S.err = M.ramahErr(e); render(); });
+});
+render();
+</script>
+</body>
+</html>

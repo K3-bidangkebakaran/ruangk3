@@ -602,7 +602,7 @@ function renderSet(S) { // S = kegiatan (atau kegiatan turunan satu kelas); menu
       <div class="sx"><span>C.</span><span>NARASUMBER</span></div>${kh("a)", "Instruktur")}${org(P.instr, "Nama/NIP")}${kh("b)", "Evaluator Teori")}${org(P.evT.n ? [P.evT] : [], "Nama / NIP")}${kh("c)", "Evaluator Praktek")}${org(P.evP, "Nama / NIP")}
       <div class="sx"><span>D.</span><span>KEPESERTAAN</span></div>${kv("a)", "Jumlah Pendaftar", jml(P.nPes))}${kv("b)", "Jumlah Peserta Cancel", jml(P.nC))}${kv("c)", "Jumlah Peserta Tidak Lulus", jml(P.nT))}${kv("d)", "Jumlah Peserta Lulus", jml(P.nL))}</div>`, "pg-lap pg-lpn");
     const skpImg = AS.url("skp-" + P.skpKey);
-    sec.skp = page(skpImg ? `<img src="${skpImg}" alt="Lampiran SKP">` : `<div class="none">LAMPIRAN SKP<br><b>${esc(SKP_BID.find(y => y.k === P.skpKey).n)}</b><br><br>Belum termuat. Unggah lewat Tindakan → Aset laporan (perlu Google Drive terhubung).</div>`, "pg-lap pg-skp");
+    sec.skp = page(skpImg ? `<img src="${skpImg}" alt="Lampiran SKP">` : `<div class="none">LAMPIRAN SKP<br><b>${esc(SKP_BID.find(y => y.k === P.skpKey).n)}</b><br><br>${esc(AS.ket ? AS.ket("skp-" + P.skpKey) : "Belum termuat. Unggah lewat Tindakan → Aset laporan (perlu Google Drive terhubung).")}</div>`, "pg-lap pg-skp");
     const ttdDir = AS.url("ttd-direktur"), img = (u, alt) => u ? `<img src="${u}" alt="${alt}">` : "";
     sec.ba = page(`<div class="ba-h">BERITA ACARA PELAKSANAAN<br>PEMBINAAN SERTIFIKASI ${esc(LT.keg)} ${esc(LT.rentang)}</div>
       <p>Pada tanggal <b>${x(P.tglBA)}</b> telah dilaksanakan <b>Kompetensi Bimbingan Sertifikasi</b> secara <b>${x(P.metBA)}</b> yang bertempat di <b>${x(P.kota)}${P.prov ? ", Provinsi " + esc(P.prov) : ""}</b>.</p>

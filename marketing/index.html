@@ -131,6 +131,8 @@
 .viewer iframe{width:100%;height:100%;border:0;background:#fff}
 .menu{display:flex;gap:6px}
 .menu .ikon{width:44px;height:44px}
+.srt{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 10px;border-radius:10px;background:#e7f6ee;color:#0c5a33;font-size:13px}
+.srt.bs{margin-top:0}.srt-b{display:flex;gap:6px;flex-wrap:wrap}.srt .btn{height:36px}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--sky-ink);background:var(--sky2);border-radius:99px;padding:3px 10px}
 </style>
 </head>
@@ -138,7 +140,7 @@
 <div class="app" id="app"><div class="load">Memuat…</div></div>
 <script type="module">
 import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-import { onValue, set, update, remove, push, child, query, orderByChild, equalTo } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
+import { onValue, get, set, update, remove, push, child, query, orderByChild, equalTo } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
 import * as M from './mk.js';
 const { $, esc } = M;
 const { auth, P } = M.fb('mk-app');
@@ -382,6 +384,41 @@ function vLink(c) {
     <div class="foot">${akhir ? `<a class="btn sec" href="${esc(M.linkClient(akhir.key))}" target="_blank" rel="noopener">Lihat tampilan client</a>` : ''}<button class="btn" type="button" data-a="go" data-s="peserta" data-jid="${c.jid}">Lihat semua peserta</button></div>`;
 }
 
+/* ===== SKL & Sertifikat Sementara (2026-12-26) =====
+   Diterbitkan otomatis oleh Daftar Hadir untuk peserta yang LULUS: dh_surat/{kid}/{pid} (kid = mk_jadwal/{jid}/run.id, kegiatan hasil Running).
+   Peserta dicocokkan lewat mkp = "<rid link>/<id peserta>" (dikirim saat Running), cadangan nama yang sama persis (kegiatan yang di-Running sebelum ini).
+   PDF disusun di HP (surat/surat.js, pustaka dimuat saat tombol ditekan). */
+const SRT = {};
+function suratKeg(jid) {
+  const j = (S.jadwalAll || {})[jid] || S.jadwal[jid], kid = j && j.run && j.run.id; if (!kid) return null;
+  const c = SRT[kid];
+  if (!c || (!c.busy && Date.now() - c.t > 120000)) {
+    SRT[kid] = { t: Date.now(), d: c ? c.d : null, busy: 1 };
+    M.withTimeout(get(P(`dh_surat/${kid}`)), 20000).then(x => { SRT[kid] = { t: Date.now(), d: x.val() || {} }; render(); }).catch(() => { SRT[kid] = { t: Date.now() - 90000, d: c ? c.d : null }; });
+  }
+  return SRT[kid].d;
+}
+const nmN = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+function suratP(jid, l, p) {
+  const d = suratKeg(jid); if (!d || !l || !p) return null;
+  const rs = Object.entries(d).filter(([k, r]) => k !== '_' && r && r.skl && r.stf && !r.cabut), key = (l.rid || '') + '/' + p.id;
+  let r = rs.find(([, x]) => x.mkp === key);
+  if (!r) { const n = nmN(p.nama), cc = rs.filter(([, x]) => !x.mkp && nmN(x.n) === n); if (cc.length === 1) r = cc[0]; }
+  return r ? r[1] : null;
+}
+function srtRow(jid, l, p, besar) {
+  const r = suratP(jid, l, p); if (!r) return '';
+  const at = j => `data-a="srt" data-j="${j}" data-jid="${esc(jid)}" data-k="${esc(l.key)}" data-pid="${esc(p.id)}"`;
+  return `<div class="srt${besar ? ' bs' : ''}"><span><b>✓ Lulus</b> · SKL ${esc(r.skl.no)}</span><span class="srt-b"><button type="button" class="btn sec sm" ${at('skl')}>⬇ SKL</button><button type="button" class="btn sec sm" ${at('stf')}>⬇ Sertifikat sementara</button></span></div>`;
+}
+async function unduhSurat(b) {
+  const l = S.links[b.dataset.k], p = l && (l.peserta || {})[b.dataset.pid], r = p && suratP(b.dataset.jid, { ...l, key: b.dataset.k }, { id: b.dataset.pid, ...p });
+  if (!r) return; const t = b.textContent; b.disabled = true; b.textContent = 'Menyiapkan…';
+  try { const SR = await import('../surat/surat.js'); await SR.unduh([r], b.dataset.j); }
+  catch (e) { S.err = M.ramahErr(e); render(); }
+  finally { b.disabled = false; b.textContent = t; }
+}
+
 /* ===== semua peserta (marketing & koordinator) ===== */
 function vPeserta(c) {
   const j = S.jadwal[c.jid]; if (!j) return `${hd('Semua peserta')}<main class="main"><p class="muted">Jadwal tidak ditemukan.</p></main>`;
@@ -397,7 +434,7 @@ function vPeserta(c) {
   const isiG = g => { const penuh = S.buka[g.pt + g.mk] || g.ps.length <= 4, ps = penuh ? g.ps : g.ps.slice(0, 3), bukaNik = K || g.saya;
     return `<section class="gp"><div class="gh${g.saya && !K ? ' saya' : ''}"><div><h2>${esc(g.pt)}</h2><span style="font-weight:600;white-space:nowrap">${g.ps.length} peserta</span></div><span>Marketing: <strong style="color:var(--ink)">${esc(g.mk)}</strong></span>${g.l ? subTag(g.l) + topEdit(g.l) : ''}</div>
       ${ps.map(p => { const ok = g.l ? M.lengkap(p, j) : !!p.ok, kur = g.l ? M.kurangData(p, j).concat(M.kurangBerkas(p, j).map(k => M.labelBerkas(k, p))) : [];
-        return `<div class="pp"><div class="t"><button type="button" class="tx" ${g.l ? `data-a="go" data-s="pdetail" data-k="${g.l.key}" data-pid="${p.id}"` : 'disabled'}><b>${esc(p.nama || '(tanpa nama)')}</b>${g.l && M.kelasPeserta(p, j) && M.pilihanKelas(j) ? `<span>${esc(M.kelasPeserta(p, j))}</span>` : ''}${bukaNik ? `<span>NIK ${esc(p.nik || '–')}</span>` : `<span class="kunci">${ic.lock}NIK disembunyikan</span>`}</button><span class="pill${ok ? '' : ' kurang'}">${ok ? 'Lengkap' : 'Belum lengkap'}</span></div>
+        return `<div class="pp"><div class="t"><button type="button" class="tx" ${g.l ? `data-a="go" data-s="pdetail" data-k="${g.l.key}" data-pid="${p.id}"` : 'disabled'}><b>${esc(p.nama || '(tanpa nama)')}</b>${g.l && M.kelasPeserta(p, j) && M.pilihanKelas(j) ? `<span>${esc(M.kelasPeserta(p, j))}</span>` : ''}${bukaNik ? `<span>NIK ${esc(p.nik || '–')}</span>` : `<span class="kunci">${ic.lock}NIK disembunyikan</span>`}</button><span class="pill${ok ? '' : ' kurang'}">${ok ? 'Lengkap' : 'Belum lengkap'}</span></div>${g.l ? srtRow(c.jid, g.l, p) : ''}
           ${!ok && g.l ? `<div class="mt"><span>${esc(kur.join(', '))}</span>${tut || K ? `<button type="button" class="btn dark sm" data-a="go" data-s="pberkas" data-k="${g.l.key}" data-pid="${p.id}" style="height:44px">Lengkapi</button>` : `<a class="btn dark sm" style="height:44px" href="${esc(M.waUrl(M.pesanKurang(g.l, p)))}" target="_blank" rel="noopener">Minta kekurangan</a>`}</div>` : ''}</div>`; }).join('')}
       ${g.ps.length > 4 ? `<button type="button" class="more" data-a="lebih" data-g="${esc(g.pt + g.mk)}">${penuh ? 'Tampilkan lebih sedikit' : `Tampilkan ${g.ps.length - 3} peserta lagi`}</button>` : ''}${!g.ps.length ? '<div class="pp"><span class="muted">Belum ada peserta</span></div>' : ''}</section>`; };
   return `<header class="hd tinggi"><div class="row1"><button class="ikon" type="button" data-a="back" aria-label="Kembali">${ic.back}</button><h1>Semua peserta</h1><span class="r">${peranTxt().split(' ')[0]}</span></div>
@@ -416,6 +453,7 @@ function vPDetail(c) {
   const j = l.jadwal || {}, b = p.berkas || {}, w = M.wajib(p, j);
   return `${hd('Data peserta', l.pt)}<main class="main">${errBox()}
     <dl class="dl"><div><dt>Nama</dt><dd>${esc(p.nama)}</dd></div>${M.kelasPeserta(p, j) ? `<div><dt>${j.jenis === 'angkat' ? 'Jenis alat' : 'Program / kelas'}</dt><dd>${esc(M.kelasPeserta(p, j))}</dd></div>` : ''}<div><dt>NIK</dt><dd>${esc(p.nik)}</dd></div><div><dt>Tempat, tgl lahir</dt><dd>${esc(p.tempat)}, ${esc(p.tgl)}</dd></div><div><dt>Perusahaan</dt><dd>${esc(p.pt || l.pt)}</dd></div><div><dt>Alamat</dt><dd>${esc(p.alamat)}</dd></div><div><dt>Ijazah</dt><dd>${p.ijazah === 'kopi' ? 'Fotokopi legalisir' : 'Asli'}</dd></div><div><dt>Diisi oleh</dt><dd>${p.by === 'client' ? 'Client (link)' : 'Marketing'}</dd></div></dl>
+    ${l.jid && suratP(l.jid, { ...l, key: c.k }, { ...p, id: c.pid }) ? `<h2 style="font-size:16px">Surat kelulusan</h2>${srtRow(l.jid, { ...l, key: c.k }, { ...p, id: c.pid }, 1)}` : ''}
     <h2 style="font-size:16px">Berkas</h2><div class="bklist">${w.map(k => `<div class="bk${b[k] ? ' ada' : ''}"><div class="bk-t"><b>${esc(M.labelBerkas(k, p))}</b><span class="${b[k] ? 'okc' : 'muted'}">${b[k] ? esc(b[k].name || 'Terunggah') : 'Belum ada'}</span></div>${b[k] ? `<button type="button" class="btn sec sm" data-a="lihat" data-k="${c.k}" data-id="${esc(b[k].id)}" aria-label="Lihat ${esc(M.labelBerkas(k, p))}">Lihat</button>` : ''}</div>`).join('')}</div></main>
     <div class="foot"><button class="btn out" type="button" data-a="go" data-s="pform" data-k="${c.k}" data-pid="${c.pid}">Ubah data</button><button class="btn" type="button" data-a="go" data-s="pberkas" data-k="${c.k}" data-pid="${c.pid}">Unggah / ganti berkas</button></div>`;
 }
@@ -595,6 +633,7 @@ document.addEventListener('click', async e => {
     else if (a === 'kirimWa') { const l = { ...S.links[b.dataset.k], key: b.dataset.k }; S.akhir = l.key; window.open(M.waUrl(M.pesanLink(l)), '_blank', 'noopener'); await M.withTimeout(update(P(`mk_link/${l.key}`), { dikirim: Date.now() })); }
     else if (a === 'lebih') { S.buka[b.dataset.g] = !S.buka[b.dataset.g]; render(); }
     else if (a === 'lihat') lihat(b.dataset.k || c.k, b.dataset.id);
+    else if (a === 'srt') unduhSurat(b);
     else if (a === 'tutupV') { const v = b.closest('.viewer'); if (v._u) URL.revokeObjectURL(v._u); v.remove(); }
     else if (a === 'tambahP') { // pilih perusahaan lalu formulir (H-1: diisi marketing)
       const ls = linksJ(b.dataset.jid).filter(l => l.mk === S.me.uid); if (!ls.length) return;
