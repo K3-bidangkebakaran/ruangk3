@@ -10101,7 +10101,16 @@
         window.dhMuatHasil = async function(force) {
             if (dhHasilBusy || !dhIsAdmin()) return; if (!force && dhHasilAll && Date.now() - dhHasilAt < 20000) return;
             dhHasilBusy = true;
-            try { const sn = await window.withTimeout(get(ref(db, dhBase() + '/dh_hasil')), 30000); dhHasilAll = sn.val() || {}; dhHasilAt = Date.now(); } catch (e) { /* belum bisa membaca hasil PIC: semua tetap di tab Berjalan */ }
+            /* 2026-12-26: dibaca PER KEGIATAN (6 sekaligus), bukan satu permintaan dh_hasil utuh. Dulu di Admin Utama (yang juga memuat peserta,
+               riwayat ujian & bank soal lewat koneksi Firebase yang sama) permintaan besar itu sering habis waktu 30 dtk -> dhHasilAll hanya berisi
+               kegiatan yang pernah dibuka Progres -> sebagian kegiatan Selesai tampil di tab Berjalan. Kegiatan yang gagal dibaca memakai data
+               terakhir dan dicoba lagi 15 dtk kemudian. */
+            try {
+                const ids = [...new Set(dhEventsAll.map(e => e && e.id).filter(Boolean))], baru = { ...(dhHasilAll || {}) }, q = ids.slice(); let gagal = 0;
+                await Promise.all([0, 1, 2, 3, 4, 5].map(async () => { while (q.length) { const id = q.shift(); try { const sn = await window.withTimeout(get(ref(db, dhBase() + '/dh_hasil/' + id)), 30000); const v = sn.val(); if (v) baru[id] = v; else delete baru[id]; } catch (e) { gagal++; } } }));
+                if (ids.length && gagal < ids.length) { dhHasilAll = baru; dhHasilAt = Date.now(); }
+                clearTimeout(window.__dhHasilUlang); if (gagal) window.__dhHasilUlang = setTimeout(() => { if (dhIsAdmin()) window.dhMuatHasil(true); }, 15000);
+            } catch (e) { /* belum bisa membaca hasil PIC: data terakhir tetap dipakai */ }
             try { const sa = await window.withTimeout(get(ref(db, dhBase() + '/dh_adm')), 20000); dhAdm = sa.val() || {}; } catch (e) { /* penanda admin belum terbaca: dipakai yang sudah ada */ }
             try { await dhHitungSemua(); } catch (e) { /* kelengkapan belum bisa dihitung: badge Lengkap tidak ditampilkan */ }
             finally { dhHasilBusy = false; window.dhRender(); }

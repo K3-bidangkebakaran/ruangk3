@@ -5770,6 +5770,17 @@ const Db = {
       };
       const q = ids.slice(); // 6 sekaligus (Apps Script lambat per permintaan)
       await Promise.all([0, 1, 2, 3, 4, 5].map(async () => { while (q.length) await ambil(q.shift()); }));
+      // nomor SKL & Sertifikat Sementara (dh_surat, diterbitkan modul Surat) untuk kolom Database Peserta
+      const SR = {};
+      try {
+        if (evs.some(FMT2) && await Pic.load()) {
+          say("Membaca nomor SKL & Sertifikat Sementara…");
+          await Surat.jalan().catch(() => { }); // terbitkan dulu yang belum (urutan nomor tetap menurut tanggal selesai)
+          const qs = evs.filter(FMT2).map(e => e.id);
+          await Promise.all([0, 1, 2, 3, 4, 5].map(async () => { while (qs.length) { const id = qs.shift(); try { SR[id] = (await Pic.batas(Pic.d.get(Pic.r(`dh_surat/${id}`)), 20000)).val() || {}; } catch (e) { /* nomor kegiatan ini belum terbaca: kolom kosong */ } } }));
+        }
+      } catch (e) { /* Firebase belum siap: kolom nomor surat kosong */ }
+      const nSurat = (id, pid, j) => { const x = SR[id] && SR[id][pid]; return x && !x.cabut && x[j] && x[j].no ? String(x[j].no) : ""; };
       const rows = [];
       evs.forEach(ev => {
         const a = ev.acara || {}, pj = String(a.penyelenggara || "").trim() || PJK3_DEF;
@@ -5778,7 +5789,7 @@ const Db = {
           e.peserta.forEach(p => {
             const nama = String(p.nama || "").trim(); if (!nama) return;
             rows.push({ pjk3: pjk3Ev(ev), hp: p.hp || "", mk: p.mk || "", top: p.top || "", nama, instansi: String(p.instansi || "").trim(), kegiatan: String(ea.kegiatan || "").trim() || "(tanpa nama)", tgl: hariTanggal(ea, days), mulai: days[0] || "", selesai: days[days.length - 1] || "", tempat: String(ea.tempat || "").trim(), pj,
-              batal: !!p.batal, remedial: !p.batal && !!p.remedial, hasil: p.batal ? "" : (p.hasil || ""), ut: p.ut || "", up: p.up || "", ev: ev.id, k: ev.id + "|" + (kl || "") + "|" + (p.id || nama) });
+              batal: !!p.batal, remedial: !p.batal && !!p.remedial, hasil: p.batal ? "" : (p.hasil || ""), ut: p.ut || "", up: p.up || "", skl: nSurat(ev.id, p.id, "skl"), stf: nSurat(ev.id, p.id, "stf"), ev: ev.id, k: ev.id + "|" + (kl || "") + "|" + (p.id || nama) });
           });
         });
       });
@@ -5803,13 +5814,13 @@ const Db = {
   tabel(rows, hanyaPj) { // -> { <nama sheet>: {head, rows, keys, warna, lebar, wch} } (dipakai Google Sheets di Drive & cadangan unduh .xlsx)
     const b = this.bagi(rows), tgl = d => d ? fmtTglPendek(d) : "", ikut = b.lulus.concat(b.cancel, b.remedial.filter(r => !(r.hasil === "lulus")));
     ikut.sort((x, y) => String(y.mulai).localeCompare(String(x.mulai)) || x.kegiatan.localeCompare(y.kegiatan) || x.nama.localeCompare(y.nama, "id", { sensitivity: "base" }));
-    const HEAD = ["No", "Nama Peserta", "No. HP", "Instansi / Perusahaan", "Nama Kegiatan Pelatihan", "Tanggal Kegiatan", "Tanggal Mulai", "Tanggal Selesai", "Tempat", "Penyelenggara", "Nilai Ujian Teori", "Nilai Ujian Praktek", "Status", "Marketing", "Time of Payment"],
-      LB = [5, 32, 16, 32, 58, 30, 16, 16, 26, 22, 16, 16, 22, 22, 36], out = {};
+    const HEAD = ["No", "Nama Peserta", "No. HP", "Instansi / Perusahaan", "Nama Kegiatan Pelatihan", "Tanggal Kegiatan", "Tanggal Mulai", "Tanggal Selesai", "Tempat", "Penyelenggara", "Nilai Ujian Teori", "Nilai Ujian Praktek", "Status", "No. Surat Keterangan Lulus", "No. Sertifikat Sementara", "Marketing", "Time of Payment"],
+      LB = [5, 32, 16, 32, 58, 30, 16, 16, 26, 22, 16, 16, 22, 26, 26, 22, 36], out = {};
     Object.entries(PJK3_SHEET).forEach(([pj, nm]) => {
       if (hanyaPj && pj !== hanyaPj) return;
       const list = ikut.filter(r => (r.pjk3 || "lpmi") === pj);
       out[nm] = { head: HEAD, lebar: LB.map(w => Math.round(w * 7.5)), wch: LB, keys: list.map(r => r.k), warna: list.map(r => DB_WARNA[this.status(r)]),
-        rows: list.map((r, i) => [i + 1, r.nama, r.hp, r.instansi, r.kegiatan, r.tgl, tgl(r.mulai), tgl(r.selesai), r.tempat, r.pj, r.ut, r.up, this.status(r), r.mk, r.top]) };
+        rows: list.map((r, i) => [i + 1, r.nama, r.hp, r.instansi, r.kegiatan, r.tgl, tgl(r.mulai), tgl(r.selesai), r.tempat, r.pj, r.ut, r.up, this.status(r), r.skl, r.stf, r.mk, r.top]) };
     });
     return out;
   },
