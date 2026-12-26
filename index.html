@@ -880,8 +880,30 @@
         .tlk-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.tlk-act button{min-height:40px;border-radius:8px;border:1px solid #e2e8f0;background:#fff;padding:0 14px;font-size:14px;cursor:pointer}.tlk-act .p{background:#1f4e8c;border-color:#1f4e8c;color:#fff}
         .tlk-note{align-self:center;font-size:13px;color:#64748b;margin-right:auto}
         .tlk-note{margin:12px 2px 0;font-size:12.5px;color:#64748b}
+        /* warna per PJK3 (sama dengan Rekap: biru PJK3 LPMI, oranye PJK3 LPMI Jawa Barat); jadwal marketing = arsir + garis putus-putus; titik = status */
+        .tpj-l{background:#dbe7f7;color:#12325e;border-left:4px solid #1f4e8c!important}.tpj-j{background:#fde9cf;color:#6b3a04;border-left:4px solid #d97706!important}
+        .tpj-lm{background:repeating-linear-gradient(135deg,#eef4fc 0 6px,#dbe7f7 6px 12px);color:#12325e;border:1.5px dashed #1f4e8c!important}
+        .tpj-jm{background:repeating-linear-gradient(135deg,#fff5e8 0 6px,#fde9cf 6px 12px);color:#6b3a04;border:1.5px dashed #d97706!important}
+        .tld{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0;flex:none}.tld0{background:#94a3b8}.tld1{background:#2563eb}.tld2{background:#eab308}.tld3{background:#16a34a}.tld4{background:#9333ea}
+        .tlk-pjc{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+        .tlk-pjc.l{background:#dbe7f7;color:#1f4e8c}.tlk-pjc.j{background:#fde9cf;color:#b45309}
+        .tlk-tabs .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+        .tlk-leg{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin:0 2px 10px;font-size:12.5px;color:#334155}.tlk-leg i.bx{display:inline-block;width:22px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+        .tlk-wk{position:relative;border-bottom:1px solid #e2e8f0}.tlk-wk:last-child{border-bottom:0}
+        .tlk-wg{position:absolute;inset:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}.tlk-wg div{border-right:1px solid #e2e8f0;padding:4px 6px}.tlk-wg div:last-child{border-right:0}.tlk-wg .out{background:#f8fafc}
+        .tlk-wg .n{font-size:12px;color:#64748b;display:inline-block;min-width:22px;text-align:center}.tlk-wg .now .n{color:#fff;background:#dc2626;border-radius:999px}
+        .tlk-bb{position:absolute;height:22px;border:0;border-radius:5px;font-size:12px;line-height:22px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;cursor:pointer;box-sizing:border-box;z-index:2}
+        .tlk-bb.cut-l{border-top-left-radius:0;border-bottom-left-radius:0}.tlk-bb.cut-r{border-top-right-radius:0;border-bottom-right-radius:0}
+        .tlk-bb:hover{filter:brightness(.96)}.tlk-bb.sel{outline:2px solid #0f172a;outline-offset:1px}
+        .tlk-more{position:absolute;border:0;background:none;font-size:12px;font-weight:600;color:#1f4e8c;cursor:pointer;padding:0 6px;z-index:2;text-align:left}
+        .tlk-hl{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}.tlk-hl button{width:100%;text-align:left;border:0;border-radius:6px;padding:8px 10px;font-size:13.5px;cursor:pointer;display:flex;align-items:center;gap:6px}.tlk-hl small{margin-left:auto;opacity:.8;white-space:nowrap}
+        .tlk-ed{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:12px;padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc}
+        .tlk-ed label{display:grid;gap:4px;font-size:12.5px;color:#475569}.tlk-ed input,.tlk-ed select{font:inherit;font-size:14px;min-height:38px;border:1px solid #cbd5e1;border-radius:8px;padding:0 10px;background:#fff}
+        .tlk-ed .msg{grid-column:1/-1;font-size:13px;color:#64748b}.tlk-ed .msg.err{color:#b91c1c}
+        .tlk-t td.pjb{border-left:4px solid transparent}.tlk-t td.pjb.l{border-left-color:#1f4e8c}.tlk-t td.pjb.j{border-left-color:#d97706}
+        .tlk-gantt .gb .tld{margin-right:4px}
         .tlk button:focus-visible,.tlk select:focus-visible,.tlk tr:focus-visible{outline:2px solid #22c55e;outline-offset:2px}
-        @media (max-width:640px){.tlk-cal .c{min-height:64px}.tlk-cal .ev small{display:none}.tlk-cal .ev small.ins{display:none}.tlk-cal .ev{font-size:11px;padding:2px 4px}.tlk-t thead{display:none}.tlk-t tr{display:grid;padding:8px 0}.tlk-t td{border:0;padding:2px 12px}.tlk-t td::before{content:attr(data-l);display:block;font-size:11px;color:#94a3b8}.tlk-bar .tlk-new{margin-left:0}}
+        @media (max-width:640px){.tlk-bb{font-size:11px;padding:0 4px;height:20px;line-height:20px}.tlk-leg{font-size:11.5px}.tlk-cal .c{min-height:64px}.tlk-cal .ev small{display:none}.tlk-cal .ev small.ins{display:none}.tlk-cal .ev{font-size:11px;padding:2px 4px}.tlk-t thead{display:none}.tlk-t tr{display:grid;padding:8px 0}.tlk-t td{border:0;padding:2px 12px}.tlk-t td::before{content:attr(data-l);display:block;font-size:11px;color:#94a3b8}.tlk-bar .tlk-new{margin-left:0}}
         .kp{font-family:"IBM Plex Sans",system-ui,sans-serif;color:#0f172a}
         .kp-top{background:#0f172a;color:#fff;border-radius:12px;padding:20px 22px}
         .kp-top h2{margin:0;font-size:clamp(22px,2.6vw,32px);line-height:1.1;font-weight:700}
@@ -2633,10 +2655,11 @@
                     <div class="tlk">
                         <div class="tlk-top">
                             <h2>Timeline kegiatan</h2>
-                            <p>Jadwal semua kegiatan dari Input Kegiatan Daftar Hadir dan matriks jadwal koordinator marketing (ungu: Jadwal marketing, belum Running). Kegiatan baru langsung muncul di sini.</p>
+                            <p>Jadwal semua kegiatan dari Input Kegiatan Daftar Hadir dan matriks jadwal koordinator marketing. Warna = PJK3 (biru PJK3 LPMI, oranye PJK3 LPMI Jawa Barat); garis putus-putus = jadwal marketing yang belum Running. Kegiatan baru langsung muncul di sini.</p>
                             <div class="tlk-bar">
                                 <div class="tlk-tabs" role="group" aria-label="Tampilan"><button type="button" data-tlv="daftar">Daftar</button><button type="button" data-tlv="kalender">Kalender</button><button type="button" data-tlv="gantt">Grafik batang</button></div>
                                 <select id="tl-bulan" aria-label="Bulan"></select>
+                                <div class="tlk-tabs" role="group" aria-label="PJK3" id="tl-pj"><button type="button" data-tlpj="">Semua PJK3</button><button type="button" data-tlpj="lpmi"><i class="sw" style="background:#1f4e8c"></i>PJK3 LPMI</button><button type="button" data-tlpj="jabar"><i class="sw" style="background:#d97706"></i>PJK3 LPMI Jawa Barat</button></div>
                                 <select id="tl-pic" aria-label="PIC"></select>
                                 <select id="tl-bid" aria-label="Bidang"></select>
                                 <button type="button" id="tl-baru" class="tlk-new">+ Kegiatan baru</button>
@@ -2645,6 +2668,7 @@
                         <p id="tl-st" class="kp-st" role="status"></p>
                         <div id="tl-isi" hidden>
                             <div id="tl-sum" class="tlk-sum"></div>
+                            <div class="tlk-leg"><b>Warna = PJK3:</b><span><i class="bx tpj-l"></i>PJK3 LPMI</span><span><i class="bx tpj-j"></i>PJK3 LPMI Jawa Barat</span><span><i class="bx tpj-lm"></i><i class="bx tpj-jm"></i>Jadwal marketing (belum Running)</span><b>Titik = status:</b><span><i class="tld tld0"></i>Belum mulai</span><span><i class="tld tld1"></i>Berjalan</span><span><i class="tld tld2"></i>Menunggu laporan</span><span><i class="tld tld3"></i>Selesai</span></div>
                             <div id="tl-view"></div>
                             <div id="tl-det" class="tlk-card tlk-det" hidden></div>
                             <p class="tlk-note">PIC = akun Portal PIC yang mengerjakan kegiatan (sama dengan KPI PIC). Instruktur = narasumber di Absensi Narasumber. Status otomatis: Belum mulai, Berjalan, Menunggu laporan (tanggal lewat, belum ditandai Selesai), Selesai.</p>
@@ -2831,7 +2855,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, sendPasswordResetEmail, signOut, updatePassword, updateEmail, reauthenticateWithCredential, EmailAuthProvider } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getDatabase, ref, push, onValue, set, update, remove, get, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+        import { getDatabase, ref, push, onValue, set, update, remove, get, runTransaction, query, orderByChild, equalTo } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
         /* Catatan: Firebase Storage (upload file besar seperti PDF/video langsung) memerlukan
            paket Blaze (berbayar) di Firebase. Karena project ini masih di paket Spark (gratis),
            upload PDF materi disimpan sebagai base64 langsung di Realtime Database (lihat
@@ -10438,7 +10462,10 @@
         let tlMk = {};
         const TL_ST = ['Belum mulai', 'Berjalan', 'Menunggu laporan', 'Selesai', 'Jadwal marketing'], TL_HR = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
         const TL_BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-        let tlNara = {}, tlNaraH = {}, tlV = 'daftar', tlBulan = '', tlPicF = '', tlBidF = '', tlSel = '', tlG0 = '';
+        let tlNara = {}, tlNaraH = {}, tlV = 'daftar', tlBulan = '', tlPicF = '', tlBidF = '', tlSel = '', tlG0 = '', tlPjF = '', tlHari = '', tlEdit = '', tlEdMsg = '';
+        try { const v = localStorage.getItem('rk3_tl_pj'); if (['', 'lpmi', 'jabar'].includes(v)) tlPjF = v; } catch (e) {}
+        const tlJb = () => window.__rk3Pjk3 === 'jabar', tlCls = (k) => 'tpj-' + (k.pj === 'jabar' ? 'j' : 'l') + (k.mk ? 'm' : ''), tlPjN = (pj) => pj === 'jabar' ? 'PJK3 LPMI Jawa Barat' : 'PJK3 LPMI';
+        const tlBolehMk = (k) => !tlJb() || k.pj === 'jabar'; // jadwal marketing: Admin Utama & LPMI01 semua, LPMI02 hanya Jawa Barat
         try { const v = localStorage.getItem('rk3_tl_view'); if (['daftar', 'kalender', 'gantt'].includes(v)) tlV = v; } catch (e) {}
         function tlNaraKumpul(all) { // nama narasumber per kegiatan (o) dan per hari (oh[id][YYYY-MM-DD]); kunci baris: "2026-12-21", "2026-12-21_2", "<alat>~2026-12-21"
             const o = {}, oh = {}, ambil = (set, hs, v, d, tg) => { if (!v || typeof v !== 'object' || d > 3) return;
@@ -10458,16 +10485,18 @@
             const hari = kpiIso(Date.now()), K = {}; kpiData(dhEventsAll).forEach(k => { K[k.id] = k; });
             const mk = Object.entries(tlMk || {}).filter(([, j]) => j && j.mulai && !(j.run && dhEventsAll.some(e => e.id === j.run))).map(([jid, j]) => { // jadwal koordinator marketing yang belum Running (sudah Running = tampil sebagai kegiatan Daftar Hadir)
                 const m = String(j.mulai).slice(0, 10), a0 = String(j.selesai || j.mulai).slice(0, 10);
-                return { id: 'mk:' + jid, mk: 1, n: j.nama || '(tanpa nama)', t: j.tempat || '', m, a: a0 < m ? m : a0, pic: '', ins: [], s: 4, b: tlBidang(j.nama), cl: +j.client || 0, ps: +j.peserta || 0, ok: +j.lengkap || 0, run: j.run || '' };
-            });
+                return { id: 'mk:' + jid, jid, mk: 1, n: j.nama || '(tanpa nama)', t: j.tempat || '', z: j.zona || 'WITA', m, a: a0 < m ? m : a0, pic: '', ins: [], s: 4, b: tlBidang(j.nama), cl: +j.client || 0, ps: +j.peserta || 0, ok: +j.lengkap || 0, run: j.run || '', pj: j.pjk3 === 'jabar' ? 'jabar' : 'lpmi' };
+            }).filter(tlBolehMk); // LPMI02 tidak melihat jadwal marketing PJK3 LPMI
             return mk.concat(dhEventsAll.filter(e => e && e.tanggal).map(e => {
                 const m = String(e.tanggal).slice(0, 10), a0 = String(e.tanggal2 || e.tanggal).slice(0, 10), a = a0 < m ? m : a0, k = K[e.id] || {}, pic = k.pic && k.pic !== 'Belum ada PIC' ? k.pic : '';
                 const s = k.sel ? 3 : hari < m ? 0 : hari <= a ? 1 : 2;
-                return { id: e.id, n: e.kegiatan || '(tanpa nama)', t: e.tempat || '', m, a, pic, ins: tlNara[e.id] || [], s, b: tlBidang(e.kegiatan), pj: e.pjk3 === 'jabar' ? 'jabar' : 'lpmi', lain: !dhBoleh(e) };
+                const lain = !dhBoleh(e); // LPMI02 melihat kegiatan PJK3 LPMI: hanya nama kegiatan, tanggal & instruktur
+                return { id: e.id, n: e.kegiatan || '(tanpa nama)', t: lain ? '' : e.tempat || '', m, a, pic: lain ? '' : pic, ins: tlNara[e.id] || [], s, b: tlBidang(e.kegiatan), pj: e.pjk3 === 'jabar' ? 'jabar' : 'lpmi', lain, pct: lain ? null : k.pct, tglSel: lain ? '' : k.tglSel || '', jp: lain ? 0 : (+e.n || 0) };
             }));
         }
-        function tlRender() {
+        function tlRender(paksa) {
             if (!tlPanelBuka()) return;
+            const ae = document.activeElement; if (paksa !== true && ae && ae.closest && ae.matches('input,select') && ae.closest('#tl-edf')) { clearTimeout(tlRender.t); tlRender.t = setTimeout(tlRender, 1500); return; } // sedang mengisi formulir Ubah jadwal: jangan dirender ulang
             const box = document.getElementById('tl-isi'), st = document.getElementById('tl-st'); if (!box) return;
             document.querySelectorAll('[data-tlv]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tlv === tlV));
             if (!dhEventsAll.length && !Object.keys(tlMk || {}).length) { box.hidden = true; st.textContent = dhLoading ? 'Memuat kegiatan dari Google Drive…' : (dhCfg() ? 'Belum ada kegiatan. Tekan + Kegiatan baru untuk membuat.' : 'Drive belum dihubungkan. Buka menu Daftar Hadir & Dokumentasi untuk menghubungkan.'); return; }
@@ -10483,35 +10512,82 @@
             document.getElementById('tl-pic').innerHTML = '<option value="">Semua PIC</option>' + pics.map(p => `<option value="${dhEsc(p)}"${p === tlPicF ? ' selected' : ''}>${dhEsc(p)}</option>`).join('') + `<option value="-"${tlPicF === '-' ? ' selected' : ''}>Belum ada PIC</option>`;
             const bids = [...new Set(D.map(k => k.b))].sort(); if (tlBidF && !bids.includes(tlBidF)) tlBidF = '';
             document.getElementById('tl-bid').innerHTML = '<option value="">Semua bidang</option>' + bids.map(p => `<option${p === tlBidF ? ' selected' : ''}>${dhEsc(p)}</option>`).join('');
-            const L = D.filter(k => (!tlPicF || (tlPicF === '-' ? !k.pic : k.pic === tlPicF)) && (!tlBidF || k.b === tlBidF));
+            document.querySelectorAll('[data-tlpj]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tlpj === tlPjF));
+            const L = D.filter(k => (!tlPicF || (!k.lain && (tlPicF === '-' ? !k.pic : k.pic === tlPicF))) && (!tlBidF || k.b === tlBidF) && (!tlPjF || k.pj === tlPjF));
             const diB = (k, b) => !b || (k.m.slice(0, 7) <= b && k.a.slice(0, 7) >= b), bk = tlBulan || hari.slice(0, 7), g1 = tlAdd(tlG0, 30);
             const Lb = tlV === 'gantt' ? L.filter(k => k.a >= tlG0 && k.m <= g1) : L.filter(k => diB(k, tlV === 'kalender' ? bk : tlBulan));
-            document.getElementById('tl-sum').innerHTML = `<span class="tlk-chip tlk-all">${Lb.length} kegiatan</span>` + TL_ST.map((x, i) => `<span class="tlk-chip tls${i}">${x}: ${Lb.filter(k => k.s === i).length}</span>`).join('');
-            const picT = (k) => dhEsc(k.pic || 'Belum ada PIC'), insT = (k, sep) => k.ins.length ? k.ins.map(dhEsc).join(sep) : '<span class="tlk-mut">Belum diisi</span>';
+            document.getElementById('tl-sum').innerHTML = `<span class="tlk-chip tlk-all">${Lb.length} kegiatan</span>` + (tlPjF ? '' : `<span class="tlk-pjc l">PJK3 LPMI: ${Lb.filter(k => k.pj !== 'jabar').length}</span><span class="tlk-pjc j">Jawa Barat: ${Lb.filter(k => k.pj === 'jabar').length}</span>`) + TL_ST.map((x, i) => `<span class="tlk-chip tls${i}">${x}: ${Lb.filter(k => k.s === i).length}</span>`).join('');
+            const picT = (k) => k.lain ? '<span class="tlk-mut">–</span>' : dhEsc(k.pic || (k.mk ? '–' : 'Belum ada PIC')), insT = (k, sep) => k.ins.length ? k.ins.map(dhEsc).join(sep) : '<span class="tlk-mut">Belum diisi</span>';
             let h = '';
             if (tlV === 'daftar') {
                 const V = Lb.slice().sort((x, y) => x.m.localeCompare(y.m) || x.n.localeCompare(y.n));
-                h = V.length ? `<div class="tlk-card tlk-scroll"><table class="tlk-t"><thead><tr><th>Nama kegiatan</th><th>PIC</th><th>Instruktur</th><th>Mulai</th><th>Selesai</th><th>Status</th></tr></thead><tbody>${V.map(k => `<tr data-tlid="${dhEsc(k.id)}" tabindex="0"><td data-l="Kegiatan"><b>${dhEsc(k.n)}</b><small>${dhEsc(k.b)}${k.t ? ' · ' + dhEsc(k.t) : ''} · ${tlLama(k)} hari</small></td><td data-l="PIC">${picT(k)}</td><td data-l="Instruktur">${insT(k, '<br>')}</td><td data-l="Mulai" class="tlk-d">${tlTgl(k.m)}</td><td data-l="Selesai" class="tlk-d">${tlTgl(k.a)}</td><td data-l="Status"><span class="tlk-chip tls${k.s}">${TL_ST[k.s]}</span></td></tr>`).join('')}</tbody></table></div>` : '<div class="tlk-card tlk-kosong">Tidak ada kegiatan pada pilihan ini.</div>';
+                h = V.length ? `<div class="tlk-card tlk-scroll"><table class="tlk-t"><thead><tr><th>Nama kegiatan</th><th>PJK3</th><th>PIC</th><th>Instruktur</th><th>Mulai</th><th>Selesai</th><th>Status</th></tr></thead><tbody>${V.map(k => `<tr data-tlid="${dhEsc(k.id)}" tabindex="0"><td data-l="Kegiatan" class="pjb ${k.pj === 'jabar' ? 'j' : 'l'}"><b>${dhEsc(k.n)}</b><small>${k.mk ? 'Jadwal marketing · ' : ''}${dhEsc(k.b)}${k.t ? ' · ' + dhEsc(k.t) : ''} · ${tlLama(k)} hari</small></td><td data-l="PJK3"><span class="tlk-pjc ${k.pj === 'jabar' ? 'j' : 'l'}">${tlPjN(k.pj)}</span></td><td data-l="PIC">${picT(k)}</td><td data-l="Instruktur">${insT(k, '<br>')}</td><td data-l="Mulai" class="tlk-d">${tlTgl(k.m)}</td><td data-l="Selesai" class="tlk-d">${tlTgl(k.a)}</td><td data-l="Status"><span class="tlk-chip tls${k.s}">${TL_ST[k.s]}</span></td></tr>`).join('')}</tbody></table></div>` : '<div class="tlk-card tlk-kosong">Tidak ada kegiatan pada pilihan ini.</div>';
             } else if (tlV === 'kalender') {
-                const y = +bk.slice(0, 4), mo = +bk.slice(5) - 1, f1 = new Date(y, mo, 1), s0 = new Date(y, mo, 1 - ((f1.getDay() + 6) % 7)); let c = '';
-                for (let i = 0; i < 42; i++) { const d = new Date(s0); d.setDate(s0.getDate() + i); if (i >= 35 && d.getMonth() !== mo) break; const s = kpiIso(d);
-                    c += `<div class="c${d.getMonth() !== mo ? ' out' : ''}${s === hari ? ' now' : ''}"><span class="n">${d.getDate()}</span>${L.filter(k => k.m <= s && k.a >= s).map(k => { const ih = ((tlNaraH[k.id] || {})[s]) || k.ins, it = ih.length ? ih.join(', ') : 'belum diisi';
-                    return `<button type="button" class="ev tls${k.s}" data-tlid="${dhEsc(k.id)}" title="${dhEsc(k.n + '\nPIC: ' + (k.pic || 'Belum ada PIC') + '\nInstruktur: ' + it)}">${dhEsc(k.n)}<small>PIC: ${picT(k)}</small><small class="ins">Instruktur: ${dhEsc(it)}</small></button>`; }).join('')}</div>`; }
-                h = `<div class="tlk-card"><div class="tlk-mh"><button type="button" data-tlm="-1" aria-label="Bulan sebelumnya">‹</button><b>${nb(bk)}</b><button type="button" data-tlm="1" aria-label="Bulan berikutnya">›</button></div><div class="tlk-cal">${TL_HR.map(x => `<div class="dw">${x}</div>`).join('')}${c}</div></div>`;
+                /* Kalender (2026-12-26, disetujui Adrian dari gambaran): satu kegiatan = SATU batang memanjang per minggu (mulai..selesai), warna PJK3,
+                   titik status; maks. TL_LANE baris per minggu, sisanya "+N lainnya" -> daftar kegiatan hari itu (tlHari) di kotak rincian. */
+                const y = +bk.slice(0, 4), mo = +bk.slice(5) - 1, f1 = new Date(y, mo, 1), s0 = new Date(y, mo, 1 - ((f1.getDay() + 6) % 7)), TL_LANE = 4, BH = 22, BG = 3, TOP = 26;
+                const V = L.slice().sort((x, y2) => x.m.localeCompare(y2.m) || (tlLama(y2) - tlLama(x)) || x.n.localeCompare(y2.n)); let c = '';
+                for (let w = 0; w < 6; w++) {
+                    const ds = Array.from({ length: 7 }, (_, i) => { const d = new Date(s0); d.setDate(s0.getDate() + w * 7 + i); return d; });
+                    if (w >= 4 && ds[0].getMonth() !== mo && w > 0) break;
+                    const iso = ds.map(kpiIso), w0 = iso[0], w6 = iso[6], occ = [], hid = Array(7).fill(0); let bars = '';
+                    V.filter(k => k.m <= w6 && k.a >= w0).forEach(k => {
+                        const c0 = Math.max(0, iso.indexOf(k.m < w0 ? w0 : k.m)), c1 = k.a > w6 ? 6 : iso.indexOf(k.a); let l = 0;
+                        for (;; l++) { occ[l] = occ[l] || []; let ok = true; for (let x = c0; x <= c1; x++) if (occ[l][x]) ok = false; if (ok) break; }
+                        for (let x = c0; x <= c1; x++) occ[l][x] = 1;
+                        if (l >= TL_LANE) { for (let x = c0; x <= c1; x++) hid[x]++; return; }
+                        const it = k.ins.length ? k.ins.join(', ') : 'belum diisi', ket = k.lain ? ' · Instruktur: ' + it : (k.mk ? ' · Jadwal marketing' + (k.t ? ' · ' + k.t : '') + ' · ' + k.cl + ' client' : (k.pic ? ' · PIC ' + k.pic : '') + (k.t ? ' · ' + k.t : ''));
+                        bars += `<button type="button" class="tlk-bb ${tlCls(k)}${k.m < w0 ? ' cut-l' : ''}${k.a > w6 ? ' cut-r' : ''}${k.id === tlSel ? ' sel' : ''}" data-tlid="${dhEsc(k.id)}" style="left:calc(${c0} * 100% / 7 + 3px);width:calc(${c1 - c0 + 1} * 100% / 7 - 6px);top:${TOP + l * (BH + BG)}px" title="${dhEsc(k.n + '\n' + tlPjN(k.pj) + (k.mk ? ' · Jadwal marketing' : ' · ' + TL_ST[k.s]) + (k.lain ? '' : '\nPIC: ' + (k.pic || '-')) + '\nInstruktur: ' + it)}"><span class="tld tld${k.s}"></span>${dhEsc(k.n + ket)}</button>`;
+                    });
+                    const nL = Math.min(TL_LANE, occ.length), more = hid.some(Boolean);
+                    hid.forEach((n, x) => { if (n) bars += `<button type="button" class="tlk-more" data-tlhari="${iso[x]}" style="left:calc(${x} * 100% / 7);top:${TOP + nL * (BH + BG)}px">+${n} lainnya</button>`; });
+                    c += `<div class="tlk-wk" style="height:${Math.max(84, TOP + nL * (BH + BG) + (more ? 22 : 6))}px"><div class="tlk-wg">${ds.map((d, i) => `<div class="${d.getMonth() !== mo ? 'out' : ''}${iso[i] === hari ? ' now' : ''}"><button type="button" class="tlk-more" data-tlhari="${iso[i]}" style="position:static;padding:0;color:inherit;font-weight:400" aria-label="Kegiatan ${tlTgl(iso[i])}"><span class="n">${d.getDate()}</span></button></div>`).join('')}</div>${bars}</div>`;
+                }
+                h = `<div class="tlk-card"><div class="tlk-mh"><button type="button" data-tlm="-1" aria-label="Bulan sebelumnya">‹</button><b>${nb(bk)}</b><button type="button" data-tlm="1" aria-label="Bulan berikutnya">›</button></div><div class="tlk-cal">${TL_HR.map(x => `<div class="dw">${x}</div>`).join('')}</div>${c}</div>`;
             } else {
                 const N = 31, days = Array.from({ length: N }, (_, i) => tlAdd(tlG0, i)), we = (s) => kpiTglD(s).getDay() % 6 === 0, cols = `grid-template-columns:repeat(${N},minmax(0,1fr))`, ti = days.indexOf(hari);
                 const tline = ti >= 0 ? `<span class="tl" style="left:calc(${(ti + .5) / N * 100}% - 1px)"></span>` : '';
                 const V = Lb.slice().sort((x, y) => x.m.localeCompare(y.m));
                 const rows = V.map(k => { const a = Math.max(0, Math.round((kpiTglD(k.m) - kpiTglD(tlG0)) / 864e5)), z = Math.min(N - 1, Math.round((kpiTglD(k.a) - kpiTglD(tlG0)) / 864e5));
-                    return `<div class="gr"><div class="gl"><b title="${dhEsc(k.n)}">${dhEsc(k.n)}</b><small>${picT(k)} · ${k.ins.length ? dhEsc(k.ins.join(', ')) : 'Instruktur belum diisi'}</small></div><div class="gt" style="${cols}">${days.map(s => `<i class="${we(s) ? 'we' : ''}"></i>`).join('')}${tline}<button type="button" class="gb tls${k.s}" data-tlid="${dhEsc(k.id)}" style="left:calc(${a / N * 100}% + 2px);width:calc(${(z - a + 1) / N * 100}% - 4px)" title="${dhEsc(k.n)}">${tlLama(k)} hari</button></div></div>`; }).join('');
+                    return `<div class="gr"><div class="gl"><b title="${dhEsc(k.n)}">${dhEsc(k.n)}</b><small>${k.lain ? '' : picT(k) + ' · '}${k.ins.length ? dhEsc(k.ins.join(', ')) : 'Instruktur belum diisi'}</small></div><div class="gt" style="${cols}">${days.map(s => `<i class="${we(s) ? 'we' : ''}"></i>`).join('')}${tline}<button type="button" class="gb ${tlCls(k)}" data-tlid="${dhEsc(k.id)}" style="left:calc(${a / N * 100}% + 2px);width:calc(${(z - a + 1) / N * 100}% - 4px)" title="${dhEsc(k.n + ' · ' + tlPjN(k.pj))}"><span class="tld tld${k.s}"></span>${tlLama(k)} hari</button></div></div>`; }).join('');
                 h = `<div class="tlk-card"><div class="tlk-gc"><label for="tl-g0">Tampilkan 31 hari mulai</label><input type="date" id="tl-g0" value="${tlG0}"><button type="button" data-tlg="-14">‹ 2 minggu</button><button type="button" data-tlg="0">Hari ini</button><button type="button" data-tlg="14">2 minggu ›</button></div><div class="tlk-scroll"><div class="tlk-gantt"><div class="gr gh"><div class="gl"><b>Nama kegiatan</b><small>PIC · Instruktur</small></div><div class="gt" style="${cols}">${days.map(s => `<span class="${we(s) ? 'we' : ''}">${kpiTglD(s).getDate()}<br>${TL_BLN[kpiTglD(s).getMonth()].slice(0, 3)}</span>`).join('')}</div></div>${rows || '<div class="tlk-kosong">Tidak ada kegiatan pada rentang ini.</div>'}</div></div></div>`;
             }
             document.getElementById('tl-view').innerHTML = h;
-            const k = D.find(x => x.id === tlSel), det = document.getElementById('tl-det');
+            const k = D.find(x => x.id === tlSel), det = document.getElementById('tl-det'), tgl = (k) => (k.m === k.a ? tlTgl(k.m) : tlTgl(k.m) + ' – ' + tlTgl(k.a)) + ` (${tlLama(k)} hari)`;
+            const pjc = (k) => `<span class="tlk-pjc ${k.pj === 'jabar' ? 'j' : 'l'}">${tlPjN(k.pj)}</span>`;
+            if (!k && tlHari) { // "+N lainnya" / klik tanggal: semua kegiatan hari itu
+                const H = L.filter(x => x.m <= tlHari && x.a >= tlHari).sort((x, y2) => x.pj.localeCompare(y2.pj) || x.n.localeCompare(y2.n));
+                det.hidden = false; det.innerHTML = `<h3>${tlTgl(tlHari)} · ${H.length} kegiatan</h3>${H.length ? `<ul class="tlk-hl">${H.map(x => `<li><button type="button" class="${tlCls(x)}" data-tlid="${dhEsc(x.id)}"><span class="tld tld${x.s}"></span>${dhEsc(x.n)}<small>${x.mk ? 'Jadwal marketing · ' : ''}${tlPjN(x.pj)}</small></button></li>`).join('')}</ul>` : '<p class="tlk-mut">Tidak ada kegiatan.</p>'}<div class="tlk-act"><button type="button" data-tltutup="1">Tutup</button></div>`; return;
+            }
             if (!k) { det.hidden = true; det.innerHTML = ''; return; }
             det.hidden = false;
-            if (k.mk) { det.innerHTML = `<h3>${dhEsc(k.n)}</h3><span class="tlk-chip tls4">Jadwal marketing</span><dl><dt>Tanggal</dt><dd>${k.m === k.a ? tlTgl(k.m) : tlTgl(k.m) + ' – ' + tlTgl(k.a)} (${tlLama(k)} hari)</dd><dt>Tempat</dt><dd>${dhEsc(k.t || '–')}</dd><dt>Bidang</dt><dd>${dhEsc(k.b)}</dd><dt>Client</dt><dd>${k.cl} perusahaan</dd><dt>Peserta</dt><dd>${k.ps} peserta (${k.ok} lengkap)</dd><dt>Status</dt><dd>${k.run ? 'Sudah Running, menunggu kegiatan dimuat dari Daftar Hadir' : 'Belum Running. Tekan Running di Rekap Kegiatan Marketing setelah semua peserta lengkap.'}</dd></dl><div class="tlk-act"><button type="button" class="p" data-tlmk="1">Buka Rekap Kegiatan Marketing</button><button type="button" data-tltutup="1">Tutup</button></div>`; return; }
-            det.innerHTML = `<h3>${dhEsc(k.n)}</h3><span class="tlk-chip tls${k.s}">${TL_ST[k.s]}</span><dl><dt>Tanggal</dt><dd>${k.m === k.a ? tlTgl(k.m) : tlTgl(k.m) + ' – ' + tlTgl(k.a)} (${tlLama(k)} hari)</dd><dt>Tempat</dt><dd>${dhEsc(k.t || '–')}</dd><dt>Bidang</dt><dd>${dhEsc(k.b)}</dd>${window.__rk3Pjk3 ? `<dt>PJK3</dt><dd>${k.pj === 'jabar' ? 'PJK3 LPMI Jawa Barat' : 'PJK3 LPMI'}</dd>` : ''}<dt>PIC</dt><dd>${picT(k)}</dd><dt>Instruktur</dt><dd>${k.ins.length ? '<ul>' + k.ins.map(x => `<li>${dhEsc(x)}</li>`).join('') + '</ul>' : 'Belum diisi di Absensi Narasumber'}</dd></dl><div class="tlk-act">${k.lain ? '<span class="tlk-note">Kegiatan PJK3 LPMI: hanya bisa dilihat.</span>' : `<button type="button" class="p" data-tlbuka="${dhEsc(k.id)}">Buka di Input Kegiatan</button>`}<button type="button" data-tltutup="1">Tutup</button></div>`;
+            const insL = (k) => k.ins.length ? '<ul>' + k.ins.map(x => `<li>${dhEsc(x)}</li>`).join('') + '</ul>' : 'Belum diisi di Absensi Narasumber';
+            if (k.mk) {
+                const boleh = tlBolehMk(k), ed = boleh && tlEdit === k.id;
+                det.innerHTML = `<h3>${dhEsc(k.n)}</h3><span class="tlk-chip tls4">Jadwal marketing</span> ${pjc(k)}<dl><dt>Tanggal</dt><dd>${tgl(k)}</dd><dt>Tempat</dt><dd>${dhEsc(k.t || '–')} · ${dhEsc(k.z)}</dd><dt>Bidang</dt><dd>${dhEsc(k.b)}</dd><dt>Client</dt><dd>${k.cl} perusahaan</dd><dt>Peserta</dt><dd>${k.ps} peserta (${k.ok} lengkap)</dd><dt>Status</dt><dd>${k.run ? 'Sudah Running, menunggu kegiatan dimuat dari Daftar Hadir' : 'Belum Running. Tekan Running di Rekap Kegiatan Marketing setelah semua peserta lengkap.'}</dd></dl>`
+                    + (ed ? `<form class="tlk-ed" id="tl-edf"><label>Tanggal mulai<input type="date" name="mulai" value="${k.m}" required></label><label>Tanggal selesai<input type="date" name="selesai" value="${k.a}" required></label><label>Tempat<input name="tempat" value="${dhEsc(k.t)}" maxlength="80"></label><label>Zona waktu<select name="zona">${['WIB', 'WITA', 'WIT'].map(z => `<option${z === k.z ? ' selected' : ''}>${z}</option>`).join('')}</select></label><div class="tlk-act" style="grid-column:1/-1;margin:0"><button type="submit" class="p">Simpan perubahan</button><button type="button" data-tledit="">Batal</button></div><p class="msg${/^Gagal/.test(tlEdMsg) ? ' err' : ''}">${dhEsc(tlEdMsg || 'Perubahan tanggal ikut memperbarui link client (batas isi H-1) dan matriks jadwal koordinator.')}</p></form>` : '')
+                    + `<div class="tlk-act">${boleh && !ed ? `<button type="button" class="p" data-tledit="${dhEsc(k.id)}">Ubah jadwal</button>` : ''}<button type="button" data-tlmk="1">Buka Rekap Kegiatan Marketing</button><button type="button" data-tltutup="1">Tutup</button></div>`; return;
+            }
+            if (k.lain) { det.innerHTML = `<h3>${dhEsc(k.n)}</h3>${pjc(k)}<dl><dt>Tanggal</dt><dd>${tgl(k)}</dd><dt>Instruktur</dt><dd>${insL(k)}</dd></dl><div class="tlk-act"><span class="tlk-note">Kegiatan PJK3 LPMI: hanya nama instruktur yang ditampilkan.</span><button type="button" data-tltutup="1">Tutup</button></div>`; return; }
+            det.innerHTML = `<h3>${dhEsc(k.n)}</h3><span class="tlk-chip tls${k.s}">${TL_ST[k.s]}</span> ${pjc(k)}<dl><dt>Tanggal</dt><dd>${tgl(k)}</dd><dt>Tempat</dt><dd>${dhEsc(k.t || '–')}</dd><dt>Bidang</dt><dd>${dhEsc(k.b)}</dd>${k.jp ? `<dt>Peserta</dt><dd>${k.jp} peserta</dd>` : ''}<dt>PIC</dt><dd>${picT(k)}</dd><dt>Instruktur</dt><dd>${insL(k)}</dd>${k.pct != null ? `<dt>Laporan</dt><dd>${k.pct}% lengkap${k.tglSel ? ' · Selesai ' + tlTgl(k.tglSel) : ''}</dd>` : ''}</dl><div class="tlk-act"><button type="button" class="p" data-tlbuka="${dhEsc(k.id)}">Lihat / ubah di Input Kegiatan</button><button type="button" data-tltutup="1">Tutup</button></div>`;
+        }
+        /* Ubah jadwal marketing dari Timeline (Admin Utama & LPMI01 semua, LPMI02 Jawa Barat): tanggal, tempat, zona -> mk_jadwal/{jid}, salinan
+           mk_link/{kode}/jadwal + tutup (H-1 00.00 waktu kegiatan, sama dengan M.tutupDari di marketing/mk.js), dan ringkasan mk_timeline/{jid}. */
+        async function tlSimpanMk(k, f) {
+            const mulai = f.mulai.value, selesai = f.selesai.value, tempat = f.tempat.value.trim().toUpperCase(), zona = f.zona.value;
+            const lama = Math.round((kpiTglD(selesai) - kpiTglD(mulai)) / 864e5) + 1;
+            if (!mulai || !selesai || selesai < mulai) { tlEdMsg = 'Gagal: tanggal selesai harus sama dengan / sesudah tanggal mulai.'; tlRender(true); return; }
+            if (lama > 35) { tlEdMsg = 'Gagal: kegiatan maksimal 35 hari.'; tlRender(true); return; }
+            tlEdMsg = 'Menyimpan…'; tlRender(true);
+            try {
+                const base = dhBase(), d = mulai.split('-').map(Number), tutup = Date.UTC(d[0], d[1] - 1, d[2] - 1, 0, 0) - ({ WIB: 7, WITA: 8, WIT: 9 }[zona] ?? 8) * 36e5;
+                const ls = (await window.withTimeout(get(query(ref(db, base + '/mk_link'), orderByChild('jid'), equalTo(k.jid))), 30000)).val() || {};
+                const up = {}, j = `mk_jadwal/${k.jid}/`, t = `mk_timeline/${k.jid}/`;
+                Object.assign(up, { [j + 'mulai']: mulai, [j + 'selesai']: selesai, [j + 'tempat']: tempat, [j + 'zona']: zona, [t + 'mulai']: mulai, [t + 'selesai']: selesai, [t + 'tempat']: tempat, [t + 'zona']: zona, [t + 't']: Date.now() });
+                Object.entries(ls).forEach(([kd, l]) => { if (!l || l.jid !== k.jid) return; const p = `mk_link/${kd}/`; if (l.jadwal) Object.assign(up, { [p + 'jadwal/mulai']: mulai, [p + 'jadwal/selesai']: selesai, [p + 'jadwal/tempat']: tempat, [p + 'jadwal/zona']: zona }); up[p + 'tutup'] = tutup; });
+                await window.withTimeout(update(ref(db, base), up), 30000);
+                tlEdit = ''; tlEdMsg = ''; tlRender(true);
+            } catch (e) { tlEdMsg = 'Gagal menyimpan: ' + ((e && e.message) || e) + '. Periksa koneksi lalu coba lagi.'; tlRender(true); }
         }
         const tlKeApp = (msg) => { // buka sub menu Input Kegiatan lalu kirim perintah ke aplikasi Daftar Hadir (menunggu iframe siap)
             try { localStorage.setItem('rk3_dh_view', 'app'); } catch (e) {}
@@ -10581,12 +10657,16 @@
             if (t.dataset.tlv) { tlV = t.dataset.tlv; try { localStorage.setItem('rk3_tl_view', tlV); } catch (x) {} tlRender(); return; }
             if (t.dataset.tlbuka) { const e0 = dhEventsAll.find(x => x.id === t.dataset.tlbuka); if (e0 && !dhBoleh(e0)) return; tlKeApp({ rk3: 'dh-buka', id: t.dataset.tlbuka }); return; }
             if (t.dataset.tlmk) { document.querySelector('#mk-subnav [data-mkv=rekap]')?.click(); return; }
-            if (t.dataset.tlid) { tlSel = t.dataset.tlid; tlRender(); document.getElementById('tl-det')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
-            if (t.dataset.tltutup) { tlSel = ''; tlRender(); return; }
+            if (t.dataset.tlpj != null) { tlPjF = t.dataset.tlpj; try { localStorage.setItem('rk3_tl_pj', tlPjF); } catch (x) {} tlRender(); return; }
+            if (t.dataset.tlhari) { tlHari = t.dataset.tlhari; tlSel = ''; tlRender(); document.getElementById('tl-det')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+            if (t.dataset.tledit != null) { tlEdit = t.dataset.tledit; tlEdMsg = ''; tlRender(); return; }
+            if (t.dataset.tlid) { if (tlSel !== t.dataset.tlid) { tlEdit = ''; tlEdMsg = ''; } tlSel = t.dataset.tlid; tlRender(); document.getElementById('tl-det')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+            if (t.dataset.tltutup) { tlSel = ''; tlHari = ''; tlEdit = ''; tlRender(); return; }
             if (t.dataset.tlm) { const b = tlBulan || kpiIso(Date.now()).slice(0, 7), d = new Date(+b.slice(0, 4), +b.slice(5) - 1 + (+t.dataset.tlm), 1); tlBulan = kpiIso(d).slice(0, 7); tlRender(); return; }
             if (t.dataset.tlg != null) { tlG0 = +t.dataset.tlg ? tlAdd(tlG0, +t.dataset.tlg) : tlAdd(kpiIso(Date.now()), -10); tlRender(); return; }
             if (t.id === 'tl-baru') tlKeApp({ rk3: 'dh-baru' });
         });
+        document.getElementById('admin-panel-timeline')?.addEventListener('submit', (e) => { if (e.target.id !== 'tl-edf') return; e.preventDefault(); const k = tlData().find(x => x.id === tlSel); if (k && k.mk && tlBolehMk(k)) tlSimpanMk(k, e.target); });
         document.getElementById('admin-panel-timeline')?.addEventListener('keydown', (e) => { const r = e.target.closest && e.target.closest('tr[data-tlid]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); r.click(); } });
         document.getElementById('admin-panel-timeline')?.addEventListener('change', (e) => {
             const id = e.target.id; if (id === 'tl-bulan') tlBulan = e.target.value; else if (id === 'tl-pic') tlPicF = e.target.value; else if (id === 'tl-bid') tlBidF = e.target.value; else if (id === 'tl-g0' && e.target.value) tlG0 = e.target.value; else return;
