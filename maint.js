@@ -9,7 +9,7 @@
    Website: pintu tersembunyi untuk Admin Utama = ketuk ikon roda gigi 5x dalam 3 detik. */
 (function () {
   'use strict';
-  var me = document.currentScript, PAGE = (me && me.getAttribute('data-page')) || 'web';
+  var me = document.currentScript, PAGE = (me && me.getAttribute('data-page')) || 'web', TG = (me && me.getAttribute('data-target')) || (PAGE === 'mk' ? 'web' : PAGE); // TG = kunci target di pengaturan (aplikasi marketing ikut target website)
   var URL_ = 'https://portal-k3-bidang-kebakaran-default-rtdb.asia-southeast1.firebasedatabase.app/artifacts/k3-kebakaran-app-v5/public/data/pengaturan_pemeliharaan.json';
   var BY = 'rk3_maint_by'; // Admin Utama sudah lewat pintu tersembunyi di perangkat ini (berlaku sampai pemeliharaan selesai)
   var cfg = null, shown = false, root = null, timer = 0, pollT = 0, startT = 0, finishing = false;
@@ -37,7 +37,7 @@
     if (!c || c.aktif !== true) return false;
     var n = now(), sel = +c.selesai || 0, mul = +c.mulai || 0;
     if (!sel || n >= sel || n < mul) return false;
-    var tg = c.target; if (tg && typeof tg === 'object' && tg[PAGE] === false) return false;
+    var tg = c.target; if (tg && typeof tg === 'object' && tg[TG] === false) return false;
     return true;
   }
   function lewat(c) { return PAGE === 'web' && c && (window.__rk3AdminUtama === true || (!!ls(BY) && ls(BY) === kunci(c))); } // Admin Utama yang sedang login tidak ditutup
@@ -78,6 +78,10 @@
     '#rk3info p{margin:6px 0 0}#rk3info .ps{color:#5E6672}#rk3info .a{display:flex;justify-content:flex-end;margin-top:10px}#rk3info button{min-height:38px;padding:0 18px;border-radius:8px;border:1px solid #1F4E8C;background:#1F4E8C;color:#fff;font-weight:600;font-size:14px;cursor:pointer}' +
     '@media (min-width:900px){#rk3info{left:auto;right:24px;transform:none;bottom:24px}}' +
     '@media (prefers-color-scheme:dark){#rk3info{background:#152033;color:#EEF2F7;border-color:#5C4A10}#rk3info .w{background:#2A2208;color:#F5D46B}#rk3info .ps{color:#C3CCD8}}' +
+    '#rk3run{position:fixed;left:0;right:0;z-index:2147481500;height:30px;overflow:hidden;background:#F5B700;color:#1A1300;font:600 13px/30px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.18)}#rk3run.at{top:0}#rk3run.ab{bottom:0;padding-bottom:env(safe-area-inset-bottom,0px);height:calc(30px + env(safe-area-inset-bottom,0px))}' +
+    '#rk3run .tr{display:inline-flex;animation:rk3mq 40s linear infinite;will-change:transform}#rk3run .it{display:inline-flex;gap:0;padding-right:60px}#rk3run .it>*{padding:0 14px;border-right:1px solid rgba(26,19,0,.25)}#rk3run .it>b:first-child{background:#1A1300;color:#F5B700;letter-spacing:.04em}#rk3run:hover .tr{animation-play-state:paused}' +
+    '@keyframes rk3mq{to{transform:translateX(-50%)}}@media (prefers-reduced-motion:reduce){#rk3run{white-space:normal;height:auto;line-height:1.4;padding:4px 0}#rk3run .tr{animation:none;display:block}#rk3run .it[aria-hidden]{display:none}#rk3run .it{flex-wrap:wrap;padding:0}}' +
+    'html.rk3-run #view-admin{top:30px}' +
     '#rk3bar b{font-family:ui-monospace,Menlo,Consolas,monospace}#rk3bar button{margin-left:auto;border:1px solid #1A1300;background:transparent;color:#1A1300;border-radius:3px;padding:3px 12px;font-weight:700;cursor:pointer}';
   var GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
   function gaya() { if (document.getElementById('rk3m-css')) return; var st = document.createElement('style'); st.id = 'rk3m-css'; st.textContent = CSS; (document.head || document.documentElement).appendChild(st); }
@@ -172,7 +176,8 @@
   function bilah() {
     if (PAGE !== 'web') return;
     var on = berlaku(cfg) && lewat(cfg), b = document.getElementById('rk3bar');
-    if (!on) { if (b) b.remove(); clearInterval(barT); return; }
+    if (!on) { if (b) { b.remove(); geser(!!document.getElementById('rk3run')); } clearInterval(barT); return; }
+    geser(true);
     gaya();
     if (!b) {
       b = document.createElement('div'); b.id = 'rk3bar'; b.setAttribute('role', 'status');
@@ -189,59 +194,61 @@
   }
   function alertMsg(m) { if (typeof window.showToast === 'function') window.showToast(m, 'error'); else { try { console.warn(m); } catch (e) { } } }
 
-  // ---------- pemberitahuan pemeliharaan TERJADWAL untuk admin lain (website: admin yang login selain Admin Utama; APK PIC & Riksa Uji: semua pengguna) ----------
-  var INFO = 'rk3_maint_info', infoT = 0, SEBELUM = 30 * 60e3; // ditutup "Mengerti" per jadwal; muncul lagi 30 menit sebelum mulai
+  // ---------- pemberitahuan pemeliharaan TERJADWAL: teks berjalan (2026-12-26, permintaan Adrian; menggantikan pop up "Mengerti") ----------
+  // Website: SEMUA admin yang login (Admin Utama, LPMI01, LPMI02, instruktur, tim; bukan peserta/pengunjung). APK PIC, Riksa Uji, aplikasi marketing: semua pengguna.
+  // Tampil terus (tidak bisa ditutup) dari jadwal disimpan sampai jam mulai; pada jam mulai halaman tertutup layar pemeliharaan (Admin Utama: bilah kuning).
+  var infoT = 0;
   function terjadwal(c) {
     if (!c || c.aktif !== true) return false;
     var n = now(), mul = +c.mulai || 0, sel = +c.selesai || 0;
     if (!mul || mul <= n || (sel && sel <= mul)) return false;
-    var tg = c.target; if (tg && typeof tg === 'object' && tg[PAGE] === false) return false;
+    var tg = c.target; if (tg && typeof tg === 'object' && tg[TG] === false) return false;
     return true;
   }
   function untukSaya() {
-    if (PAGE === 'pic' || PAGE === 'riksa') return true;
+    if (PAGE === 'pic' || PAGE === 'riksa' || PAGE === 'mk') return true;
     if (PAGE !== 'web') return false;
-    var r = window.__rk3AdminPeran; return !!r && r !== 'admin_utama' && r !== 'peserta';
+    var r = window.__rk3AdminPeran; return !!r && r !== 'peserta';
   }
-  function tahap(c) { return +c.mulai - now() <= SEBELUM ? 2 : 1; }
   function lama(ms) { var t = Math.max(1, Math.ceil(ms / 6e4)), d = Math.floor(t / 1440), h = Math.floor(t % 1440 / 60), m = t % 60, o = []; if (d) o.push(d + ' hari'); if (h) o.push(h + ' jam'); if (!d && (m || !o.length)) o.push(m + ' menit'); return o.join(' '); }
-  function infoTutup() { var b = document.getElementById('rk3info'); if (b) b.remove(); clearInterval(infoT); }
+  function geser(on) { try { document.documentElement.classList.toggle('rk3-run', !!on); } catch (e) { } }
+  function infoTutup() { var b = document.getElementById('rk3run'); if (b) b.remove(); clearInterval(infoT); geser(!!document.getElementById('rk3bar')); }
   function info() {
+    var lama0 = document.getElementById('rk3info'); if (lama0) lama0.remove(); // pop up versi lama
     if (!cfg || !terjadwal(cfg) || !untukSaya() || window.RK3_MAINT_PREVIEW) { infoTutup(); return; }
-    var kk = kunci(cfg) + ':' + tahap(cfg);
-    if (ls(INFO) === kk) { infoTutup(); return; }
     gaya();
-    var b = document.getElementById('rk3info'), apa = PAGE === 'pic' ? 'Portal PIC' : PAGE === 'riksa' ? 'Aplikasi Riksa Uji' : 'Website dan panel admin RuangK3';
-    var tg = cfg.target && typeof cfg.target === 'object' ? cfg.target : {}, nm = { web: 'website', pic: 'Portal PIC', riksa: 'Riksa Uji', link: 'halaman link peserta' };
+    var kk = kunci(cfg) + ':' + (+cfg.mulai), b = document.getElementById('rk3run');
+    var apa = PAGE === 'pic' ? 'Portal PIC' : PAGE === 'riksa' ? 'Aplikasi Riksa Uji' : PAGE === 'mk' ? 'Aplikasi marketing' : 'Website dan panel admin RuangK3';
+    var tg = cfg.target && typeof cfg.target === 'object' ? cfg.target : {}, nm = { web: 'website & panel admin', pic: 'Portal PIC', riksa: 'Riksa Uji', link: 'halaman link peserta' };
     var kena = ['web', 'pic', 'riksa', 'link'].filter(function (k) { return tg[k] !== false; }).map(function (k) { return nm[k]; }).join(', ');
     if (!b || b.getAttribute('data-k') !== kk) {
       if (b) b.remove();
-      b = document.createElement('div'); b.id = 'rk3info'; b.setAttribute('role', 'alert'); b.setAttribute('data-k', kk);
-      b.innerHTML = '<b class="t">⚙ Pemeliharaan sistem terjadwal</b>' +
-        '<div class="w">Dimulai dalam <span data-mulai></span></div>' +
-        '<p><b>Mulai:</b> ' + fmt(+cfg.mulai) + '<br><b>Perkiraan selesai:</b> ' + fmt(+cfg.selesai) + '</p>' +
-        '<p>' + esc(apa) + ' tidak dapat digunakan selama pemeliharaan' + (kena ? ' (berlaku untuk: ' + esc(kena) + ')' : '') + '. ' + (PAGE === 'web' ? 'Simpan pekerjaan Anda sebelum waktu mulai.' : 'Isian yang sudah ada di HP tetap tersimpan dan dikirim otomatis setelah selesai; kirim dulu yang belum terkirim bila sempat.') + '</p>' +
-        (cfg.pesan ? '<p class="ps">' + esc(String(cfg.pesan).slice(0, 300)) + '</p>' : '') +
-        '<div class="a"><button type="button">Mengerti</button></div>';
+      var isi = '<b>⚙ PEMELIHARAAN SISTEM TERJADWAL</b><span>Dimulai dalam <b data-mulai></b></span><span>Mulai: <b>' + esc(fmt(+cfg.mulai)) + '</b></span><span>Perkiraan selesai: <b>' + esc(fmt(+cfg.selesai)) + '</b></span>' +
+        '<span>' + esc(apa) + ' tidak dapat digunakan selama pemeliharaan' + (kena ? ' (berlaku untuk: ' + esc(kena) + ')' : '') + '</span>' +
+        '<span>' + (PAGE === 'web' || PAGE === 'mk' ? 'Simpan pekerjaan Anda sebelum waktu mulai' : 'Isian di HP tetap tersimpan dan dikirim otomatis setelah selesai; kirim dulu yang belum terkirim bila sempat') + '</span>' +
+        (cfg.pesan ? '<span>' + esc(String(cfg.pesan).slice(0, 300)) + '</span>' : '');
+      b = document.createElement('div'); b.id = 'rk3run'; b.setAttribute('role', 'status'); b.setAttribute('data-k', kk); b.className = PAGE === 'web' ? 'at' : 'ab';
+      b.innerHTML = '<div class="tr"><div class="it">' + isi + '</div><div class="it" aria-hidden="true">' + isi + '</div></div>';
       (document.body || document.documentElement).appendChild(b);
-      b.querySelector('button').onclick = function () { ls(INFO, kk); infoTutup(); };
+      var it = b.querySelector('.it'), dur = Math.max(25, Math.round(((it && it.scrollWidth) || 1600) / 70)); b.querySelector('.tr').style.animationDuration = dur + 's';
     }
-    var upd = function () { if (!cfg || !terjadwal(cfg)) { infoTutup(); return; } if (kunci(cfg) + ':' + tahap(cfg) !== kk) { info(); return; } var e = b.querySelector('[data-mulai]'); if (e) e.textContent = lama(+cfg.mulai - now()); };
-    clearInterval(infoT); upd(); infoT = setInterval(upd, 20000);
+    geser(PAGE === 'web');
+    var upd = function () { if (!cfg || !terjadwal(cfg)) { infoTutup(); return; } [].forEach.call(b.querySelectorAll('[data-mulai]'), function (e) { e.textContent = lama(+cfg.mulai - now()); }); };
+    clearInterval(infoT); upd(); infoT = setInterval(upd, 30000);
   }
 
   // ---------- pemeriksaan berkala ----------
   function terapkan(c) {
-    if (c === undefined) return; // gagal ambil: biarkan
+    if (c === undefined) { if (cfg) { bilah(); info(); } return; } // gagal ambil: jadwal terakhir tetap dipakai (peran admin bisa baru saja berubah)
     cfg = c || null;
     clearTimeout(startT);
     if (berlaku(cfg) && !lewat(cfg)) { if (!shown) tampil(); }
     else if (shown) { if (!berlaku(cfg)) selesai(); else tutup(); }
-    else if (cfg && cfg.aktif === true && +cfg.mulai > now() && +cfg.mulai - now() < 864e5) startT = setTimeout(periksa, +cfg.mulai - now() + 500); // terjadwal: tampil tepat pada jam mulai
+    else if (cfg && cfg.aktif === true && +cfg.mulai > now() && +cfg.mulai - now() < 864e5) startT = setTimeout(function () { terapkan(cfg); periksa(); }, +cfg.mulai - now() + 500); // terjadwal: tampil tepat pada jam mulai (dinilai dari jadwal yang sudah diketahui, tidak menunggu jaringan)
     bilah(); info();
   }
   function periksa() { return ambil().then(terapkan); }
-  window.RK3Maint = { periksa: periksa, cfg: function () { return cfg; }, page: PAGE, info: info };
+  window.RK3Maint = { periksa: periksa, cfg: function () { return cfg; }, page: PAGE, info: info, terapkan: function (c) { terapkan(c == null ? null : c); } }; // terapkan: dipakai index.html (pendengar Firebase langsung) supaya jadwal berlaku seketika
   if (window.RK3_MAINT_PREVIEW) { // halaman pratinjau admin: tampilkan tanpa mengubah apa pun
     PAGE = window.RK3_MAINT_PREVIEW.page || PAGE;
     ambil().then(function (c) { var now = Date.now(); cfg = (c && c.aktif === true && +c.selesai > now) ? c : { aktif: true, mulai: now - 30 * 60e3, selesai: now + 2 * 3600e3, pesan: (c && c.pesan) || '' }; finishing = true; tampil(); });
@@ -249,6 +256,8 @@
   }
   periksa();
   var lastP = Date.now();
+  var stLama = -1; function keadaan() { return berlaku(cfg) ? 1 : terjadwal(cfg) ? 2 : 0; }
+  setInterval(function () { var k = keadaan(); if (stLama !== -1 && k !== stLama) terapkan(cfg); stLama = k; }, 5000); // jadwal dinilai ulang tiap 5 dtk dari data terakhir: pemeliharaan mulai/selesai tepat waktu walau jaringan sedang lambat
   pollT = setInterval(function () { var gap = shown ? 30000 : 60000; if ((shown || !document.hidden) && Date.now() - lastP >= gap) { lastP = Date.now(); periksa(); } }, 15000); // permintaan sangat kecil (< 1 KB): dicek tiap 30 dtk saat layar tampil, tiap 1 mnt selain itu (dulu 5 mnt -> halaman yang sudah terbuka telat tertutup)
   document.addEventListener('visibilitychange', function () { if (!document.hidden) periksa(); });
   window.addEventListener('online', periksa);

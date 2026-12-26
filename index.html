@@ -6,7 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RuangK3 - Pusat Edukasi & Informasi K3</title>
-    <script src="/maint.js?v=4" data-page="web" defer></script>
+    <script src="/maint.js?v=5" data-page="web" defer></script>
 
     <!-- Preconnect ke semua host eksternal yang dipakai halaman ini (Tailwind CDN, Google
          Fonts, Firebase Auth/Database via gstatic.com, Realtime Database itu sendiri,
@@ -2889,6 +2889,11 @@
 
         /* ---------- Mode Pemeliharaan (pengaturan_pemeliharaan, dibaca /maint.js lewat REST) ---------- */
         const pmPath = () => `artifacts/${cleanAppId}/public/data/pengaturan_pemeliharaan`;
+        /* 2026-12-26: pendengar langsung (Firebase SDK) pengaturan_pemeliharaan -> /maint.js: jadwal baru / dimatikan berlaku seketika di halaman yang
+           terbuka, juga bila REST publik (.read: true) belum dipasang. Node sangat kecil (< 1 KB), jadi aman dipasang saat halaman dimuat. */
+        let pmDengarOn = false;
+        window.pmDengar = () => { if (pmDengarOn) return; pmDengarOn = true;
+            try { onValue(ref(db, pmPath()), sn => { try { window.RK3Maint && window.RK3Maint.terapkan(sn.val()); } catch (e) {} }, () => { pmDengarOn = false; }); } catch (e) { pmDengarOn = false; } };
         window.rk3MaintSet = async (patch) => { // dipakai bilah kuning "Matikan sekarang" & form pengaturan
             if (!currentUser || currentUser.role !== 'admin_utama') throw new Error('Hanya Admin Utama');
             await window.withTimeout(update(ref(db, pmPath()), { ...patch, t: Date.now() }), TIMEOUT_JARINGAN_MS);
@@ -11371,6 +11376,7 @@
 
         onAuthStateChanged(auth, async (user) => {
             if (user) {
+                window.pmDengar && window.pmDengar();
                 if (!user.isAnonymous && currentUser === null) {
                     // Sebelumnya request ini TIDAK PERNAH punya batas waktu -- kalau sinyal
                     // device drop persis di tahap ini, peserta yang sudah berhasil login lewat
