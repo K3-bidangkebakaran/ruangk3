@@ -13,7 +13,7 @@
 //   riksa_log/{pushId}           jejak aktivitas {waktu, uid, nama, aksi, reportId, ket}
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-import { getDatabase, ref, get, set, push, remove } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
+import { getDatabase, ref, get, set, push, remove, onValue } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyA2ow2lR4Z3lX7zBcZC5Xg3eWlDm7KNAAg',
@@ -28,6 +28,14 @@ const ROOT = 'artifacts/k3-kebakaran-app-v5/public/data';
 const app = initializeApp(firebaseConfig, 'riksa-uji');
 const auth = getAuth(app);
 const db = getDatabase(app);
+
+/* Mode Pemeliharaan (2026-12-26): pendengar langsung pengaturan_pemeliharaan (node < 1 KB) -> /maint.js (RK3Maint.terapkan), supaya teks berjalan
+   jadwal & layar pemeliharaan berlaku seketika dan tetap jalan walau aturan REST publik belum terpasang. Dipasang sekali setelah login. */
+let maintOff = null;
+onAuthStateChanged(auth, (u) => {
+  if (u && !maintOff) { try { maintOff = onValue(ref(db, `${ROOT}/pengaturan_pemeliharaan`), (s) => { try { window.RK3Maint && window.RK3Maint.terapkan(s.val()); } catch (e) { } }, () => { maintOff = null; }); } catch (e) { maintOff = null; } }
+  else if (!u && maintOff) { try { maintOff(); } catch (e) { } maintOff = null; }
+});
 
 const fail = (code, message) => Object.assign(new Error(message), { code });
 function withTimeout(promise, ms, message) {

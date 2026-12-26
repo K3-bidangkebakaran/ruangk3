@@ -9,7 +9,7 @@
    Website: pintu tersembunyi untuk Admin Utama = ketuk ikon roda gigi 5x dalam 3 detik. */
 (function () {
   'use strict';
-  var me = document.currentScript, PAGE = (me && me.getAttribute('data-page')) || 'web', TG = (me && me.getAttribute('data-target')) || (PAGE === 'mk' ? 'web' : PAGE); // TG = kunci target di pengaturan (aplikasi marketing ikut target website)
+  var me = document.currentScript, PAGE = (me && me.getAttribute('data-page')) || 'web', TG = (me && me.getAttribute('data-target')) || (PAGE === 'mk' || PAGE === 'app' ? 'web' : PAGE), NAMA = (me && me.getAttribute('data-nama')) || ''; // TG = kunci target di pengaturan (aplikasi marketing ikut target website)
   var URL_ = 'https://portal-k3-bidang-kebakaran-default-rtdb.asia-southeast1.firebasedatabase.app/artifacts/k3-kebakaran-app-v5/public/data/pengaturan_pemeliharaan.json';
   var BY = 'rk3_maint_by'; // Admin Utama sudah lewat pintu tersembunyi di perangkat ini (berlaku sampai pemeliharaan selesai)
   var cfg = null, shown = false, root = null, timer = 0, pollT = 0, startT = 0, finishing = false;
@@ -81,7 +81,7 @@
     '#rk3run{position:fixed;left:0;right:0;z-index:2147481500;height:30px;overflow:hidden;background:#F5B700;color:#1A1300;font:600 13px/30px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.18)}#rk3run.at{top:0}#rk3run.ab{bottom:0;padding-bottom:env(safe-area-inset-bottom,0px);height:calc(30px + env(safe-area-inset-bottom,0px))}' +
     '#rk3run .tr{display:inline-flex;animation:rk3mq 40s linear infinite;will-change:transform}#rk3run .it{display:inline-flex;gap:0;padding-right:60px}#rk3run .it>*{padding:0 14px;border-right:1px solid rgba(26,19,0,.25)}#rk3run .it>b:first-child{background:#1A1300;color:#F5B700;letter-spacing:.04em}#rk3run:hover .tr{animation-play-state:paused}' +
     '@keyframes rk3mq{to{transform:translateX(-50%)}}@media (prefers-reduced-motion:reduce){#rk3run{white-space:normal;height:auto;line-height:1.4;padding:4px 0}#rk3run .tr{animation:none;display:block}#rk3run .it[aria-hidden]{display:none}#rk3run .it{flex-wrap:wrap;padding:0}}' +
-    'html.rk3-run #view-admin{top:30px}' +
+    'html.rk3-run #view-admin{top:30px}html.rk3-runb body{padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}' +
     '#rk3bar b{font-family:ui-monospace,Menlo,Consolas,monospace}#rk3bar button{margin-left:auto;border:1px solid #1A1300;background:transparent;color:#1A1300;border-radius:3px;padding:3px 12px;font-weight:700;cursor:pointer}';
   var GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
   function gaya() { if (document.getElementById('rk3m-css')) return; var st = document.createElement('style'); st.id = 'rk3m-css'; st.textContent = CSS; (document.head || document.documentElement).appendChild(st); }
@@ -205,27 +205,26 @@
     var tg = c.target; if (tg && typeof tg === 'object' && tg[TG] === false) return false;
     return true;
   }
-  function untukSaya() {
-    if (PAGE === 'pic' || PAGE === 'riksa' || PAGE === 'mk') return true;
-    if (PAGE !== 'web') return false;
+  function untukSaya() { // 2026-12-26 (permintaan Adrian): teks berjalan tampil di SEMUA aplikasi; website utama hanya untuk admin yang login
+    if (PAGE !== 'web') return true;
     var r = window.__rk3AdminPeran; return !!r && r !== 'peserta';
   }
   function lama(ms) { var t = Math.max(1, Math.ceil(ms / 6e4)), d = Math.floor(t / 1440), h = Math.floor(t % 1440 / 60), m = t % 60, o = []; if (d) o.push(d + ' hari'); if (h) o.push(h + ' jam'); if (!d && (m || !o.length)) o.push(m + ' menit'); return o.join(' '); }
-  function geser(on) { try { document.documentElement.classList.toggle('rk3-run', !!on); } catch (e) { } }
+  function geser(on) { try { document.documentElement.classList.toggle('rk3-run', !!on); document.documentElement.classList.toggle('rk3-runb', !!document.getElementById('rk3run') && PAGE !== 'web'); } catch (e) { } }
   function infoTutup() { var b = document.getElementById('rk3run'); if (b) b.remove(); clearInterval(infoT); geser(!!document.getElementById('rk3bar')); }
   function info() {
     var lama0 = document.getElementById('rk3info'); if (lama0) lama0.remove(); // pop up versi lama
     if (!cfg || !terjadwal(cfg) || !untukSaya() || window.RK3_MAINT_PREVIEW) { infoTutup(); return; }
     gaya();
     var kk = kunci(cfg) + ':' + (+cfg.mulai), b = document.getElementById('rk3run');
-    var apa = PAGE === 'pic' ? 'Portal PIC' : PAGE === 'riksa' ? 'Aplikasi Riksa Uji' : PAGE === 'mk' ? 'Aplikasi marketing' : 'Website dan panel admin RuangK3';
+    var apa = NAMA || (PAGE === 'pic' ? 'Portal PIC' : PAGE === 'riksa' ? 'Aplikasi Riksa Uji' : PAGE === 'mk' ? 'Aplikasi marketing' : PAGE === 'link' ? 'Halaman ini' : 'Website dan panel admin RuangK3');
     var tg = cfg.target && typeof cfg.target === 'object' ? cfg.target : {}, nm = { web: 'website & panel admin', pic: 'Portal PIC', riksa: 'Riksa Uji', link: 'halaman link peserta' };
     var kena = ['web', 'pic', 'riksa', 'link'].filter(function (k) { return tg[k] !== false; }).map(function (k) { return nm[k]; }).join(', ');
     if (!b || b.getAttribute('data-k') !== kk) {
       if (b) b.remove();
       var isi = '<b>⚙ PEMELIHARAAN SISTEM TERJADWAL</b><span>Dimulai dalam <b data-mulai></b></span><span>Mulai: <b>' + esc(fmt(+cfg.mulai)) + '</b></span><span>Perkiraan selesai: <b>' + esc(fmt(+cfg.selesai)) + '</b></span>' +
         '<span>' + esc(apa) + ' tidak dapat digunakan selama pemeliharaan' + (kena ? ' (berlaku untuk: ' + esc(kena) + ')' : '') + '</span>' +
-        '<span>' + (PAGE === 'web' || PAGE === 'mk' ? 'Simpan pekerjaan Anda sebelum waktu mulai' : 'Isian di HP tetap tersimpan dan dikirim otomatis setelah selesai; kirim dulu yang belum terkirim bila sempat') + '</span>' +
+        '<span>' + (PAGE === 'link' ? 'Selesaikan & kirim isian Anda sebelum waktu mulai' : PAGE !== 'pic' && PAGE !== 'riksa' ? 'Simpan pekerjaan Anda sebelum waktu mulai' : 'Isian di HP tetap tersimpan dan dikirim otomatis setelah selesai; kirim dulu yang belum terkirim bila sempat') + '</span>' +
         (cfg.pesan ? '<span>' + esc(String(cfg.pesan).slice(0, 300)) + '</span>' : '');
       b = document.createElement('div'); b.id = 'rk3run'; b.setAttribute('role', 'status'); b.setAttribute('data-k', kk); b.className = PAGE === 'web' ? 'at' : 'ab';
       b.innerHTML = '<div class="tr"><div class="it">' + isi + '</div><div class="it" aria-hidden="true">' + isi + '</div></div>';

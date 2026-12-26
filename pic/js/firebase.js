@@ -52,6 +52,14 @@ let firstState;
 const ready = new Promise((res) => { firstState = res; });
 onAuthStateChanged(auth, (u) => { firstState(); window.dispatchEvent(new CustomEvent('pic-auth', { detail: u ? { uid: u.uid } : null })); });
 
+/* Mode Pemeliharaan (2026-12-26): pendengar langsung pengaturan_pemeliharaan (node < 1 KB) -> /maint.js (RK3Maint.terapkan), supaya teks berjalan
+   jadwal & layar pemeliharaan berlaku seketika dan tetap jalan walau aturan REST publik belum terpasang. Dipasang sekali setelah login. */
+let maintOff = null;
+onAuthStateChanged(auth, (u) => {
+  if (u && !maintOff) { try { maintOff = onValue(ref(db, `${ROOT}/pengaturan_pemeliharaan`), (s) => { try { window.RK3Maint && window.RK3Maint.terapkan(s.val()); } catch (e) { } }, () => { maintOff = null; }); } catch (e) { maintOff = null; } }
+  else if (!u && maintOff) { try { maintOff(); } catch (e) { } maintOff = null; }
+});
+
 window.PicFB = {
   ready,
   uid: () => (auth.currentUser ? auth.currentUser.uid : null),
