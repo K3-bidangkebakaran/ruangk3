@@ -1564,7 +1564,7 @@ function migTtd(d) {
   return (d.peserta || []).map(p => {
     const t = {}, src = p.ttd && typeof p.ttd === "object" ? p.ttd : {};
     Object.keys(src).forEach(k => { const m = /^h(\d+)$/.exec(k); const key = m ? old[+m[1] - 1] : k; if (key && src[k]) t[key] = src[k]; });
-    return { id: p.id || uid(), nama: p.nama || "", instansi: p.instansi || "", ...(p.hp ? { hp: String(p.hp) } : {}), ...(p.mk ? { mk: String(p.mk) } : {}), ...(p.top ? { top: String(p.top) } : {}), foto: p.foto || "", foto2: p.foto2 || "", foto3: p.foto3 || "", foto4: p.foto4 || "", foto5: p.foto5 || "", foto6: p.foto6 || "", ttd: t, sf: sfNorm(p.sf), kelas: String(p.kelas || "").trim(), batal: !!p.batal, remedial: !!p.remedial && !p.batal, ut: String(p.ut || ""), up: String(p.up || ""), sm: String(p.sm || ""), nl: nlNorm(p.nl), et: String(p.et || ""), hasil: p.hasil === "lulus" || p.hasil === "tidak" ? p.hasil : "" };
+    return { id: p.id || uid(), nama: p.nama || "", instansi: p.instansi || "", ...(p.hp ? { hp: String(p.hp) } : {}), ...(p.mk ? { mk: String(p.mk) } : {}), ...(p.top ? { top: String(p.top) } : {}), ...(p.mkp ? { mkp: String(p.mkp) } : {}), foto: p.foto || "", foto2: p.foto2 || "", foto3: p.foto3 || "", foto4: p.foto4 || "", foto5: p.foto5 || "", foto6: p.foto6 || "", ttd: t, sf: sfNorm(p.sf), kelas: String(p.kelas || "").trim(), batal: !!p.batal, remedial: !!p.remedial && !p.batal, ut: String(p.ut || ""), up: String(p.up || ""), sm: String(p.sm || ""), nl: nlNorm(p.nl), et: String(p.et || ""), hasil: p.hasil === "lulus" || p.hasil === "tidak" ? p.hasil : "" };
   });
 }
 function judulRigger(ev) { // judul tersimpan lama "(OPERATOR RIGGER)" -> "(JURU IKAT RIGGER)"
@@ -2094,7 +2094,7 @@ function renderSet(S) { // S = kegiatan (atau kegiatan turunan satu kelas); menu
       <div class="sx"><span>C.</span><span>NARASUMBER</span></div>${kh("a)", "Instruktur")}${org(P.instr, "Nama/NIP")}${kh("b)", "Evaluator Teori")}${org(P.evT.n ? [P.evT] : [], "Nama / NIP")}${kh("c)", "Evaluator Praktek")}${org(P.evP, "Nama / NIP")}
       <div class="sx"><span>D.</span><span>KEPESERTAAN</span></div>${kv("a)", "Jumlah Pendaftar", jml(P.nPes))}${kv("b)", "Jumlah Peserta Cancel", jml(P.nC))}${kv("c)", "Jumlah Peserta Tidak Lulus", jml(P.nT))}${kv("d)", "Jumlah Peserta Lulus", jml(P.nL))}</div>`, "pg-lap pg-lpn");
     const skpImg = AS.url("skp-" + P.skpKey);
-    sec.skp = page(skpImg ? `<img src="${skpImg}" alt="Lampiran SKP">` : `<div class="none">LAMPIRAN SKP<br><b>${esc(SKP_BID.find(y => y.k === P.skpKey).n)}</b><br><br>Belum termuat. Unggah lewat Tindakan → Aset laporan (perlu Google Drive terhubung).</div>`, "pg-lap pg-skp");
+    sec.skp = page(skpImg ? `<img src="${skpImg}" alt="Lampiran SKP">` : `<div class="none">LAMPIRAN SKP<br><b>${esc(SKP_BID.find(y => y.k === P.skpKey).n)}</b><br><br>${esc(AS.ket ? AS.ket("skp-" + P.skpKey) : "Belum termuat. Unggah lewat Tindakan → Aset laporan (perlu Google Drive terhubung).")}</div>`, "pg-lap pg-skp");
     const ttdDir = AS.url("ttd-direktur"), img = (u, alt) => u ? `<img src="${u}" alt="${alt}">` : "";
     sec.ba = page(`<div class="ba-h">BERITA ACARA PELAKSANAAN<br>PEMBINAAN SERTIFIKASI ${esc(LT.keg)} ${esc(LT.rentang)}</div>
       <p>Pada tanggal <b>${x(P.tglBA)}</b> telah dilaksanakan <b>Kompetensi Bimbingan Sertifikasi</b> secara <b>${x(P.metBA)}</b> yang bertempat di <b>${x(P.kota)}${P.prov ? ", Provinsi " + esc(P.prov) : ""}</b>.</p>
@@ -3893,7 +3893,7 @@ async function dariMarketing(d) {
   if (d.zona) A.zona = d.zona;
   const jenis = d.jenis || "lain"; A.jenis = jenis;
   const ps = (d.peserta || []).filter(p => String(p.nama || "").trim());
-  b.peserta = ps.map(p => ({ id: uid(), nama: String(p.nama).trim(), instansi: String(p.pt || "").trim(), ...(p.hp ? { hp: String(p.hp) } : {}), ...(p.mk ? { mk: String(p.mk) } : {}), ...(p.top ? { top: String(p.top) } : {}), foto: "", ttd: {}, kelas: "" })); // hp / nama marketing / time of payment dari aplikasi marketing (untuk Database Peserta)
+  b.peserta = ps.map(p => ({ id: uid(), nama: String(p.nama).trim(), instansi: String(p.pt || "").trim(), ...(p.hp ? { hp: String(p.hp) } : {}), ...(p.mk ? { mk: String(p.mk) } : {}), ...(p.top ? { top: String(p.top) } : {}), ...(p.mkp ? { mkp: String(p.mkp) } : {}), foto: "", ttd: {}, kelas: "" })); // hp / nama marketing / time of payment dari aplikasi marketing (untuk Database Peserta)
   S = b;
   if (jenis === "damkar") { A.damkar = true; A.papa = false; A.kelasDamkar = d.kelasDamkar || ""; A.kegiatan = judulAuto(A); }
   else if (jenis === "angkat") {
@@ -4776,13 +4776,19 @@ const Word = (() => {
 
 /* ---------- Aset laporan tetap (SKP per bidang + TTD & cap Direktur) di Google Drive (Code.gs aksi asetDaftar / asetAmbil / asetSimpan) ---------- */
 const Aset = {
-  meta: null, img: {}, busy: null,
-  async muat(force) {
-    if (this.meta && !force) return this.meta;
+  meta: null, img: {}, busy: null, okAt: 0, tryAt: 0,
+  /* Daftar aset dari Drive. BUG lama (2026-12-26): bila Drive belum siap / permintaan gagal saat kegiatan pertama dibuka, hasil kosong {} dipakai
+     terus sampai halaman dimuat ulang (SKP & TTD Direktur tidak pernah tampil). Kini hanya hasil yang BERHASIL dianggap termuat; selain itu dicoba
+     lagi (maks. tiap 15 dtk), dan daftar disegarkan tiap 3 menit / bila aset yang diminta belum ada (mungkin baru diunggah di perangkat lain). */
+  async muat(force, perlu) {
     if (!this.meta) { try { this.meta = (await idbGet("aset-meta")) || null; } catch (e) { } }
+    const umur = Date.now() - this.okAt, kurang = perlu && perlu.some(k => !(this.meta || {})[k]);
+    if (!force && this.okAt && umur < (kurang ? 30000 : 180000)) return this.meta;
+    if (!force && !this.okAt && Date.now() - this.tryAt < 15000) return (this.meta = this.meta || {});
     if (!Cloud.ready() || !navigator.onLine) return (this.meta = this.meta || {});
     if (this.busy) return this.busy;
-    this.busy = (async () => { try { const r = await Cloud.api("asetDaftar"); this.meta = r.aset || {}; idbPut("aset-meta", this.meta).catch(() => { }); } catch (e) { this.meta = this.meta || {}; } finally { this.busy = null; } return this.meta; })();
+    this.tryAt = Date.now();
+    this.busy = (async () => { try { const r = await Cloud.api("asetDaftar"); this.meta = r.aset || {}; this.okAt = Date.now(); idbPut("aset-meta", this.meta).catch(() => { }); } catch (e) { this.meta = this.meta || {}; this.err = String((e && e.message) || e); } finally { this.busy = null; } return this.meta; })();
     return this.busy;
   },
   async ambil(key) {
@@ -4793,7 +4799,16 @@ const Aset = {
     try { const r = await Cloud.api("asetAmbil", { key }); if (r.dataUrl) { o = { u: m.u, d: r.dataUrl }; this.img[key] = o; idbPut("aset:" + key, o).catch(() => { }); return o.d; } } catch (e) { }
     if (o) { this.img[key] = o; return o.d; } return "";
   },
-  async siapkan(ev) { if (!FMT2(ev)) return; await this.muat(); await Promise.all(["ttd-direktur", "skp-" + skpKey(ev.acara)].map(k => this.ambil(k))); },
+  async siapkan(ev) {
+    if (!FMT2(ev)) return; const ks = ["ttd-direktur", "skp-" + skpKey(ev.acara)]; await this.muat(false, ks); await Promise.all(ks.map(k => this.ambil(k)));
+    if (!this.okAt && !this.ulang) this.ulang = setTimeout(() => { this.ulang = 0; if (FMT2(S) && !this.okAt) { const id = S.id; this.siapkan(S).then(() => { if (S.id === id && this.okAt) renderPages(); }).catch(() => { }); } }, 16000); // belum termuat: coba lagi sendiri
+  },
+  ket(key) { // alasan lembar aset kosong (ditampilkan di pratinjau)
+    if (!Cloud.ready()) return "Google Drive belum terhubung di perangkat ini (tombol ☁️ Drive).";
+    if (!this.okAt) return /tidak dikenal/i.test(this.err || "") ? "Apps Script belum diperbarui: tempel Code.gs terbaru lalu Deploy versi baru." : "Sedang memuat dari Google Drive… (bila tetap kosong, periksa koneksi lalu tekan Muat ulang).";
+    if (!(this.meta || {})[key]) return "Belum diunggah. Unggah sekali lewat Tindakan → Aset laporan (berlaku untuk semua kegiatan bidang ini).";
+    return "Gagal mengambil gambar dari Google Drive. Coba Muat ulang.";
+  },
   url(key) { return (this.img[key] || {}).d || ""; },
   async buka() {
     $("#asetModal").hidden = false;
@@ -5097,6 +5112,7 @@ const Cloud = {
       if (loadBusy || !this.ready() || !navigator.onLine || document.hidden || this.busy) return;
       if (!back && this.fail && Date.now() < this.nextAt) return; // masih menunggu jadwal coba-ulang
       if (this.cfg.auto && this.dirty(S)) this.sync(false);
+      if (FMT2(S) && !Aset.okAt) { const id = S.id; Aset.siapkan(S).then(() => { if (S.id === id && Aset.okAt) renderPages(); }).catch(() => { }); } // aset laporan belum pernah termuat (Drive baru tersambung / sinyal kembali)
       this.verify(!!this.lastErr); this.flushDeletes().then(() => this.reconcile());
     };
     document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => kick(true), 800); });
@@ -5244,7 +5260,7 @@ const Cloud = {
     return {
       id: ev.id, created: ev.created, acara: a, wm: ev.wm, days, lap,
       hariTanggal: hariTanggal(ev.acara, days), waktu: waktu(ev.acara),
-      peserta: [...ev.peserta].filter(p => (p.nama || "").trim()).map(p => ({ id: p.id, nama: p.nama, instansi: p.instansi, ...(p.hp ? { hp: String(p.hp) } : {}), ...(p.mk ? { mk: String(p.mk) } : {}), ...(p.top ? { top: String(p.top) } : {}), kelas: p.kelas || "", foto: !!p.foto, foto2: !!p.foto2, foto3: !!p.foto3, foto4: !!p.foto4, foto5: !!p.foto5, foto6: !!p.foto6, batal: !!p.batal, remedial: !!p.remedial, ut: p.ut || "", up: p.up || "", sm: p.sm || "", et: p.et || "", hasil: p.hasil || "", ttd: Object.keys(p.ttd || {}).filter(k => p.ttd[k]) }))
+      peserta: [...ev.peserta].filter(p => (p.nama || "").trim()).map(p => ({ id: p.id, nama: p.nama, instansi: p.instansi, ...(p.hp ? { hp: String(p.hp) } : {}), ...(p.mk ? { mk: String(p.mk) } : {}), ...(p.top ? { top: String(p.top) } : {}), ...(p.mkp ? { mkp: String(p.mkp) } : {}), kelas: p.kelas || "", foto: !!p.foto, foto2: !!p.foto2, foto3: !!p.foto3, foto4: !!p.foto4, foto5: !!p.foto5, foto6: !!p.foto6, batal: !!p.batal, remedial: !!p.remedial, ut: p.ut || "", up: p.up || "", sm: p.sm || "", et: p.et || "", hasil: p.hasil || "", ttd: Object.keys(p.ttd || {}).filter(k => p.ttd[k]) }))
     };
   },
   async sync(manual, evArg) {
@@ -5518,7 +5534,7 @@ const Cloud = {
       id: d.id, created: d.created, wm: d.wm,
       acara: { ...d.acara, ttd: "" },
       lap: (lp => ({ ...lp, s1: { ...(lp.s1 || {}), ttd: "" }, s2: { ...(lp.s2 || {}), ttd: "" }, hari: Object.fromEntries(Object.entries(lp.hari || {}).map(([k, h]) => [k, { materi: (h && h.materi) || "", fotos: [], ...(h && h.mk ? { mk: h.mk } : {}) }])), nr: Object.fromEntries(Object.entries(lp.nr || {}).map(([k, r]) => [k, { ...(r || {}), ttd: "" }])), nrk: Object.fromEntries(Object.entries(lp.nrk || {}).map(([kk, D]) => [kk, Object.fromEntries(Object.entries(D || {}).map(([k, r]) => [k, { ...(r || {}), ttd: "" }]))])) }))(d.lap || {}),
-      peserta: (d.peserta || []).map(p => ({ id: p.id, nama: p.nama, instansi: p.instansi, ...(p.hp ? { hp: String(p.hp) } : {}), ...(p.mk ? { mk: String(p.mk) } : {}), ...(p.top ? { top: String(p.top) } : {}), kelas: p.kelas || "", foto: "", foto2: "", foto3: "", foto4: "", foto5: "", foto6: "", ttd: {}, sf: {}, batal: !!p.batal, remedial: !!p.remedial, ut: p.ut, up: p.up, sm: p.sm, nl: p.nl, et: p.et, hasil: p.hasil }))
+      peserta: (d.peserta || []).map(p => ({ id: p.id, nama: p.nama, instansi: p.instansi, ...(p.hp ? { hp: String(p.hp) } : {}), ...(p.mk ? { mk: String(p.mk) } : {}), ...(p.top ? { top: String(p.top) } : {}), ...(p.mkp ? { mkp: String(p.mkp) } : {}), kelas: p.kelas || "", foto: "", foto2: "", foto3: "", foto4: "", foto5: "", foto6: "", ttd: {}, sf: {}, batal: !!p.batal, remedial: !!p.remedial, ut: p.ut, up: p.up, sm: p.sm, nl: p.nl, et: p.et, hasil: p.hasil }))
     });
     if (noFiles) return ev;
     const keys = Object.keys(files).filter(k => !k.startsWith("doc:")); // berkas Word tidak perlu diunduh
@@ -6572,6 +6588,95 @@ const Pic = {
   }
 };
 
+/* ---------- Surat Keterangan Lulus (SKL) & Sertifikat Sementara (STF), 2026-12-26 ----------
+   Terbit OTOMATIS untuk peserta yang dinyatakan LULUS (p.hasil "lulus", bukan Cancel) setelah hari terakhir kegiatan (per alat/program
+   memakai hari kelasnya), HANYA kegiatan format laporan baru (acara.fmt 2). Nomor urut SATU untuk semua bidang & PJK3 per tahun:
+   0001/S-KL/LPMI/<bulan romawi>/<tahun> dan 0001/STF/LPMI/..., bulan & tahun = hari terakhir kegiatan. Penghitung dh_surat_no/{tahun}
+   {skl, stf} (transaksi), data per peserta dh_surat/{kid}/{pid} (kecil, tanpa NIK; dipakai menu web surat/ dan aplikasi marketing,
+   PDF disusun di perangkat oleh surat/surat.js). Nomor yang sudah terbit TIDAK berubah: nama/instansi/kegiatan yang dikoreksi ikut
+   diperbarui, peserta yang batal lulus ditandai `cabut` (nomor tetap dicadangkan, aktif lagi bila lulus lagi). Berjalan di perangkat admin
+   (panel Daftar Hadir terbuka); klaim per peserta lewat transaksi agar dua perangkat tidak menerbitkan dobel. */
+const Surat = {
+  ROM: ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"], dev: uid(), busy: false, t: null, err: "",
+  nomor(j, n, iso) { return `${String(n).padStart(4, "0")}/${j === "skl" ? "S-KL" : "STF"}/LPMI/${this.ROM[+iso.slice(5, 7) - 1]}/${iso.slice(0, 4)}`; },
+  judul(ev, g) { // nama kegiatan di surat: program / alat (seperti contoh "AHLI K3 MUDA LINGKUNGAN KERJA"), selain itu judul kegiatan
+    const a = ev.acara, jud = String((g.ev.acara.kegiatan || a.kegiatan || "")).trim(), m = /\(([^()]+)\)\s*$/.exec(jud);
+    return (g.kelas && m && (a.jenis === "angkat" || isB3(a))) ? m[1].trim() : jud;
+  },
+  data(ev) {
+    const a = ev.acara || {}, ps = {}, kini = isoOf(new Date()); let akhir = "", m0a = "";
+    for (const g of kelasGroups(ev)) {
+      const hr = hariList(g.ev.acara).filter(Boolean); if (!hr.length) continue;
+      const m0 = hr[0], m1 = hr[hr.length - 1]; if (m1 > kini) continue; // belum selesai
+      const k = this.judul(ev, g);
+      for (const p of g.ev.peserta) {
+        const n = String(p.nama || "").replace(/\s+/g, " ").trim(); if (!n) continue;
+        ps[p.id] = { n, i: String(p.instansi || "").replace(/\s+/g, " ").trim(), k, m0, m1, kt: String(a.kota || a.tempat || "").trim(), tt: m1, me: String(a.metode || "").trim() || "Offline", pj: a.pjk3 === "jabar" ? "jabar" : "", ...(p.mkp ? { mkp: String(p.mkp) } : {}), ok: !p.batal && p.hasil === "lulus" ? 1 : 0 };
+        if (m1 > akhir) akhir = m1; if (!m0a || m0 < m0a) m0a = m0;
+      }
+    }
+    if (!akhir) return null;
+    return { ps, akhir, meta: { k: String(a.kegiatan || "").trim(), m0: m0a, m1: akhir, pj: a.pjk3 === "jabar" ? "jabar" : "", ...(a.mkJid ? { jid: a.mkJid } : {}) } };
+  },
+  soon(ms) { clearTimeout(this.t); this.t = setTimeout(() => this.jalan().catch(() => { }), ms == null ? 4000 : ms); },
+  start() { this.soon(45000); setInterval(() => this.soon(0), 4 * 60000); },
+  async jalan() {
+    if (this.busy || !navigator.onLine || loadBusy) return; this.busy = true;
+    try {
+      if (!(await Pic.load())) return;
+      const sig = (await idbGet("srt-sig")) || {}, kini = isoOf(new Date()), batas = isoOf(new Date(Date.now() - 400 * 864e5)), list = [];
+      for (const e of EV) {
+        if (!e || !e.id || TOMBS.has(e.id) || Cloud.gone.has(e.id)) continue;
+        const hr = (e.hari || []).filter(Boolean), m1 = hr[hr.length - 1] || e.tanggal2 || e.tanggal || ""; if (!m1 || hr[0] > kini || m1 < batas) continue;
+        if (sig[e.id] && sig[e.id].u === e.updated) continue; // tidak berubah sejak diperiksa
+        let ev = e.id === S.id ? S : await idbGet("event:" + e.id); if (!ev || !ev.acara) continue;
+        if (!FMT2(ev)) { sig[e.id] = { u: e.updated, s: "" }; continue; }
+        const W = this.data(ev); if (!W) continue;
+        list.push({ id: e.id, u: e.updated, W }); ev = null;
+      }
+      list.sort((a, b) => a.W.akhir.localeCompare(b.W.akhir) || a.W.meta.m0.localeCompare(b.W.meta.m0)); // urut tanggal selesai: nomor berurutan antar kegiatan
+      for (const x of list) {
+        const s = JSON.stringify([x.W.ps, x.W.meta]);
+        if (sig[x.id] && sig[x.id].s === s) { sig[x.id].u = x.u; continue; }
+        if (await this.satu(x.id, x.W)) sig[x.id] = { u: x.u, s };
+        await idbPut("srt-sig", sig).catch(() => { });
+      }
+      await idbPut("srt-sig", sig).catch(() => { }); this.err = "";
+    } catch (e) { this.err = String((e && e.message) || e); }
+    finally { this.busy = false; }
+  },
+  async satu(kid, W) {
+    const d = Pic.d, cur = (await Pic.batas(d.get(Pic.r(`dh_surat/${kid}`)), 20000)).val() || {}, up = {};
+    const sama = (a, b) => JSON.stringify(a) === JSON.stringify(b), isi = w => { const { ok, ...r } = w; return r; };
+    const ada = Object.keys(cur).some(k => k !== "_") || Object.values(W.ps).some(w => w.ok);
+    if (!ada) return true; // belum ada peserta lulus: tidak ada yang ditulis
+    if (!sama(cur._, W.meta)) up[`dh_surat/${kid}/_`] = W.meta;
+    Object.keys(cur).forEach(pid => { if (pid !== "_" && !W.ps[pid] && cur[pid] && cur[pid].skl && !cur[pid].cabut) up[`dh_surat/${kid}/${pid}/cabut`] = true; }); // peserta dihapus dari kegiatan
+    let gagal = false;
+    const urut = Object.entries(W.ps).sort((a, b) => a[1].k.localeCompare(b[1].k) || a[1].n.localeCompare(b[1].n));
+    for (const [pid, w] of urut) {
+      const c = cur[pid];
+      if (c && c.skl && c.stf) { // sudah terbit: nomor tetap, data ikut koreksi
+        const nv = { ...c, ...isi(w), cabut: w.ok ? null : true }; delete nv.lock; delete nv.lockT;
+        const a1 = { ...c }, b1 = { ...nv }; delete a1.u; delete b1.u; if (b1.cabut == null) delete b1.cabut;
+        if (!sama(Object.entries(a1).sort(), Object.entries(b1).sort())) { nv.u = Date.now(); if (nv.cabut == null) delete nv.cabut; up[`dh_surat/${kid}/${pid}`] = nv; }
+        continue;
+      }
+      if (!w.ok) continue;
+      try {
+        const kl = await Pic.batas(d.runTransaction(Pic.r(`dh_surat/${kid}/${pid}`), x => (x && (x.skl || (x.lock && x.lock !== this.dev && Date.now() - (x.lockT || 0) < 120000))) ? undefined : { ...(x || {}), lock: this.dev, lockT: Date.now() }), 20000);
+        if (!kl.committed) continue; const kv = kl.snapshot.val() || {}; if (kv.skl || kv.lock !== this.dev) continue;
+        const th = w.tt.slice(0, 4), nr = await Pic.batas(d.runTransaction(Pic.r(`dh_surat_no/${th}`), x => ({ skl: ((x && x.skl) || 0) + 1, stf: ((x && x.stf) || 0) + 1, t: Date.now() })), 20000);
+        if (!nr.committed) { gagal = true; continue; }
+        const v = nr.snapshot.val();
+        await Pic.batas(d.set(Pic.r(`dh_surat/${kid}/${pid}`), { ...isi(w), skl: { no: this.nomor("skl", v.skl, w.tt), n: v.skl }, stf: { no: this.nomor("stf", v.stf, w.tt), n: v.stf }, t: Date.now(), u: Date.now() }), 20000);
+      } catch (e) { gagal = true; }
+    }
+    if (Object.keys(up).length) { try { await Pic.batas(d.update(d.ref(Pic.db, Pic.ROOT), up), 20000); } catch (e) { gagal = true; } }
+    return !gagal;
+  }
+};
+
 /* ---------- init ---------- */
 (async () => {
   EV = (await idbGet(IDX)) || [];
@@ -6599,6 +6704,8 @@ const Pic = {
   Cloud.flushDeletes().then(() => Cloud.reconcile(true)).then(() => Ev.quick());
   Cloud.verify();
   Pic.start();
+  Surat.start();
+  if (navigator.webdriver) window.__dhUji = { get S() { return S; }, set S(v) { S = v; }, doSave, applyState, Surat, Aset, renderPages }; // hanya untuk uji otomatis (Playwright)
   Ev.quick();
   $("#saveSt").textContent = EV.length ? "Pilih kegiatan" : "Tersimpan otomatis";
 })();

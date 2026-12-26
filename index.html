@@ -1858,6 +1858,7 @@
                 </div>
                 <button id="nav-btn-timeline" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-timeline"><span>Timeline Kegiatan</span></button>
                 <button id="nav-btn-kpipic" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-kpipic"><span>KPI PIC</span></button>
+                <button id="nav-btn-surat" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-surat"><span>SKL &amp; Sertifikat Sementara</span></button>
                 <div class="admin-utama-only text-[10px] font-bold text-slate-500 uppercase tracking-wider pt-6 pb-2 px-4">Pengaturan</div>
                 <button id="nav-btn-pemeliharaan" class="admin-nav-btn admin-utama-only w-full flex items-center space-x-3 px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-white rounded-lg transition-colors text-sm font-medium" data-target="admin-panel-pemeliharaan"><span>Mode Pemeliharaan</span></button>
             </nav>
@@ -2657,6 +2658,10 @@
                         <div class="mk-bar"><p id="mk-bar-teks">Akun aplikasi marketing: <b>Marketing</b> dan <b>Koordinator marketing</b>.</p><div class="mk-aksi"><a id="btn-mk-app" class="mk-btn mk-btn-p" href="/marketing/" target="_blank" rel="noopener">Buka aplikasi marketing ↗</a><button type="button" id="btn-mk-muat" class="mk-btn">Muat ulang</button></div></div>
                         <iframe id="mk-frame" title="Akun Marketing" class="block w-full border-0 bg-white" style="height:calc(100vh - 12rem);min-height:560px"></iframe>
                     </div>
+                </div>
+                <!-- SKL & Sertifikat Sementara (Admin Utama & Admin LPMI): surat/index.html, data dh_surat diterbitkan otomatis oleh Daftar Hadir (modul Surat) -->
+                <div id="admin-panel-surat" class="admin-panel hidden">
+                    <iframe id="srt-frame" title="SKL &amp; Sertifikat Sementara" class="block w-full border-0 bg-white" style="height:calc(100vh - 9rem);min-height:560px;border:1px solid #e2e8f0;border-radius:12px"></iframe>
                 </div>
                 <div id="admin-panel-kpipic" class="admin-panel hidden">
                     <div class="kp">
@@ -4848,7 +4853,7 @@
             
             document.querySelectorAll('.admin-utama-only').forEach(el => {
                 if (isUtama) { el.classList.remove('hidden'); } 
-                else if (isLpmi) { if (['nav-btn-marketing', 'admin-panel-marketing', 'mk-subnav', 'nav-btn-daftarhadir', 'admin-panel-daftarhadir', 'nav-btn-timeline', 'nav-btn-kpipic', 'dh-subnav'].includes(el.id)) el.classList.remove('hidden'); else el.classList.add('hidden'); }
+                else if (isLpmi) { if (['nav-btn-marketing', 'admin-panel-marketing', 'mk-subnav', 'nav-btn-daftarhadir', 'admin-panel-daftarhadir', 'nav-btn-timeline', 'nav-btn-kpipic', 'nav-btn-surat', 'admin-panel-surat', 'dh-subnav'].includes(el.id)) el.classList.remove('hidden'); else el.classList.add('hidden'); }
                 else if (isBidang && el.classList.contains('bidang-access')) { el.classList.remove('hidden'); } 
                 else if (isEldi && el.classList.contains('eldi-access')) { el.classList.remove('hidden'); } 
                 else if (isViewer && el.closest('#admin-panel-pendapatan')) { el.classList.remove('hidden'); } 
@@ -4908,7 +4913,7 @@
             }
 
             if (isLpmi) { // Admin LPMI: hanya menu Daftar Hadir & Dokumentasi (seluruh tab: Rekap, Input Kegiatan, Portal PIC)
-                document.querySelectorAll('.admin-nav-btn').forEach(b => { if (b.id !== 'nav-btn-daftarhadir' && b.id !== 'nav-btn-kpipic' && b.id !== 'nav-btn-timeline' && b.id !== 'nav-btn-marketing' && !b.classList.contains('hidden')) { b.classList.add('hidden'); b.setAttribute('data-lpmi-hid', '1'); } });
+                document.querySelectorAll('.admin-nav-btn').forEach(b => { if (b.id !== 'nav-btn-daftarhadir' && b.id !== 'nav-btn-kpipic' && b.id !== 'nav-btn-surat' && b.id !== 'nav-btn-timeline' && b.id !== 'nav-btn-marketing' && !b.classList.contains('hidden')) { b.classList.add('hidden'); b.setAttribute('data-lpmi-hid', '1'); } });
                 document.querySelectorAll('.admin-panel').forEach(pn => { if (pn.id !== 'admin-panel-daftarhadir') pn.classList.add('hidden'); });
             }
             document.getElementById('admin-name-display').innerText = currentUser.nama;
@@ -6355,7 +6360,7 @@
         document.getElementById('btn-admin-logout')?.addEventListener('click', async () => {
             currentUser = null; try { window.adminSesiHapus && window.adminSesiHapus(); } catch (e) {} window.__rk3Pjk3 = ''; try { window.mkRunStop && window.mkRunStop(); } catch (e) {}
             try { localStorage.removeItem('rk3_admin_at'); localStorage.removeItem('rk3_dh_cache'); /* rk3_dh_cfg sengaja dipertahankan: koneksi Drive permanen, hanya tombol Putuskan yang menghapus */ localStorage.removeItem('rk3_dh_view'); } catch (e) {}
-            try { ['dh-frame', 'dh-pic-frame', 'mk-frame'].forEach(id => { const fr = document.getElementById(id); if (fr && fr.getAttribute('src')) fr.src = 'about:blank'; }); } catch (e) {}
+            try { ['dh-frame', 'dh-pic-frame', 'mk-frame', 'srt-frame'].forEach(id => { const fr = document.getElementById(id); if (fr && fr.getAttribute('src')) fr.src = 'about:blank'; }); } catch (e) {}
             try { await window.withTimeout(signInAnonymously(auth), TIMEOUT_JARINGAN_MS); } catch(e){}
             window.location.reload();
         });
@@ -10824,7 +10829,15 @@
             if (e.target.closest('[data-target="admin-panel-kpipic"]')) window.kpiBuka();
             if (e.target.closest('[data-target="admin-panel-marketing"]')) window.mkBuka();
             if (e.target.closest('[data-target="admin-panel-timeline"]')) window.tlBuka();
+            if (e.target.closest('[data-target="admin-panel-surat"]')) window.srtBuka();
         });
+        /* SKL & Sertifikat Sementara: halaman surat/index.html dimuat saat menu dibuka (LPMI02 hanya melihat kegiatan PJK3 LPMI Jawa Barat). Daftar Hadir dimuat di latar agar penerbitan otomatis berjalan. */
+        window.srtBuka = function (ulang) {
+            if (!dhIsAdmin()) return; const f = document.getElementById('srt-frame'); if (!f) return;
+            try { localStorage.setItem('rk3_admin_at', String(Date.now())); } catch (e) {}
+            if (ulang || !f.getAttribute('src') || f.getAttribute('src') === 'about:blank') f.src = '/surat/';
+            try { window.dhBukaPanel(); } catch (e) {}
+        };
         document.getElementById('btn-dh-segarkan')?.addEventListener('click', () => window.dhMuat(true));
         /* Akun Marketing: halaman marketing/admin.html (akun Marketing & Koordinator marketing, node mk_akun) dimuat saat menu dibuka, pola sama dengan Portal PIC. */
         window.mkBuka = function (ulang, v) { // sub menu: akun (marketing/admin.html) | rekap (marketing/rekap.html)
