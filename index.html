@@ -646,6 +646,20 @@
 #dh-view-rekap .rk-kpi span:first-child{font-size:12px;font-weight:700;letter-spacing:.06em;color:#64748b;text-transform:uppercase}
 #dh-view-rekap .rk-kpi .v{font-size:32px;font-weight:800;letter-spacing:-.02em;line-height:1.1;color:#0f172a}
 #dh-view-rekap .rk-kpi .s{font-size:13px;color:#475569}
+/* Pemisah PJK3 di Rekap (Admin Utama & LPMI01): PJK3 LPMI biru, PJK3 LPMI Jawa Barat oranye */
+#dh-view-rekap .rk-pjw{display:flex;flex-direction:column;gap:4px}
+#dh-view-rekap .rk-pjl{font-size:11px;font-weight:700;letter-spacing:.06em;color:#64748b}
+#dh-view-rekap .rk-seg2{display:inline-flex;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#fff}
+#dh-view-rekap .rk-seg2 button{padding:9px 14px;font-size:13px;font-weight:600;color:#475569;border-right:1px solid #cbd5e1;background:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+#dh-view-rekap .rk-seg2 button:last-child{border-right:0}
+#dh-view-rekap .rk-seg2 button.on{background:#0f172a;color:#fff}
+#dh-view-rekap .rk-pjd{display:inline-block;width:10px;height:10px;border-radius:3px}
+#dh-view-rekap .rk-pjs{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:#334155;margin-top:4px}
+#dh-view-rekap .rk-pjs span{display:inline-flex;align-items:center;gap:6px}
+#dh-view-rekap tr.rk-pjh td{padding:10px 14px;font-weight:700;font-size:13px}
+#dh-view-rekap tr.rk-pjh.lpmi td{background:#e8f0fb;color:#1f4e8c;box-shadow:inset 5px 0 0 #1f4e8c}
+#dh-view-rekap tr.rk-pjh.jabar td{background:#fff4e5;color:#9a4a00;box-shadow:inset 5px 0 0 #d97706}
+#dh-view-rekap tr.rk-pjh small{font-weight:500;margin-left:14px;font-size:12px}
 #dh-view-rekap .rk-pill{font-size:12px;font-weight:700;color:#475569;background:#eef2ef;border-radius:999px;padding:6px 12px;white-space:nowrap}
 #dh-view-rekap .rk-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:flex-start}
 #dh-view-rekap .rk-barwrap{display:flex;gap:6px;min-width:0;margin-top:18px}
@@ -2544,13 +2558,14 @@
                         <section class="rk-filter" aria-label="Filter rekap kegiatan">
                             <label class="rk-sel">Tahun <select id="rk-tahun" aria-label="Tahun"></select></label>
                             <label class="rk-sel">Bulan <select id="rk-bulan" aria-label="Bulan"></select></label>
+                            <span id="rk-pj" style="display:contents"></span>
                             <span class="rk-lbl">Jenis kegiatan</span>
                             <span id="rk-jenis" style="display:contents"></span>
                         </section>
                         <section class="rk-kpis" aria-label="Ringkasan kegiatan">
-                            <div class="rk-kpi"><span>Total kegiatan</span><span class="v" id="dh-stat-total">0</span><span class="s" id="rk-s-total"></span></div>
-                            <div class="rk-kpi"><span>Total peserta</span><span class="v" id="dh-stat-peserta">0</span><span class="s" id="rk-s-pes"></span></div>
-                            <div class="rk-kpi"><span>Sedang berjalan</span><span class="v" id="dh-stat-run">0</span><span class="s" id="rk-s-run"></span></div>
+                            <div class="rk-kpi"><span>Total kegiatan</span><span class="v" id="dh-stat-total">0</span><span class="s" id="rk-s-total"></span><span class="rk-pjs" id="rk-p-total" hidden></span></div>
+                            <div class="rk-kpi"><span>Total peserta</span><span class="v" id="dh-stat-peserta">0</span><span class="s" id="rk-s-pes"></span><span class="rk-pjs" id="rk-p-pes" hidden></span></div>
+                            <div class="rk-kpi"><span>Sedang berjalan</span><span class="v" id="dh-stat-run">0</span><span class="s" id="rk-s-run"></span><span class="rk-pjs" id="rk-p-run" hidden></span></div>
                         </section>
                         <section class="rk-row">
                             <div class="rk-card" style="flex:2 1 560px">
@@ -10148,13 +10163,21 @@
         const RK_J = { angkat: { n: 'Pesawat Angkat & Angkut', c: '#2a78d6' }, b3: { n: 'K3 Lingkungan Kerja (LKBB)', c: '#eb6834' }, damkar: { n: 'Penanggulangan Kebakaran', c: '#1baf7a' }, ptp: { n: 'Pesawat Tenaga & Produksi (PTP)', c: '#8b5cf6' }, pubt: { n: 'Pesawat Uap, Bejana Tekanan & Tangki Timbun', c: '#b45309' }, kesehatan: { n: 'Kesehatan Kerja', c: '#db2777' }, ketinggian: { n: 'Bekerja Pada Ketinggian', c: '#0891b2' }, listrik: { n: 'Listrik', c: '#ca8a04' }, konstruksi: { n: 'Konstruksi & Bangunan', c: '#4d7c0f' }, lain: { n: 'Lainnya', c: '#8a94a6' } };
         const RK_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
         const RK_MONL = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-        const rkSt = { year: 0, month: -1, off: {} };
+        const rkSt = { year: 0, month: -1, off: {}, pj: (() => { try { const v = localStorage.getItem('rk3_rk_pj') || ''; return v === 'lpmi' || v === 'jabar' ? v : ''; } catch (e) { return ''; } })() };
+        /* Pemisah PJK3 (2026-12-26): Admin Utama & LPMI01 melihat semua kegiatan, bisa dipilih Semua / PJK3 LPMI / PJK3 LPMI Jawa Barat (diingat rk3_rk_pj).
+           LPMI02 tidak melihat pilihan ini (dhEvents sudah hanya kegiatan Jawa Barat). Kegiatan tanpa pjk3 = PJK3 LPMI. */
+        const RK_PJ = { lpmi: { n: 'PJK3 LPMI', s: 'LPMI', c: '#1f4e8c' }, jabar: { n: 'PJK3 LPMI Jawa Barat', s: 'Jawa Barat', c: '#d97706' } };
+        const rkPjOf = (e) => (e && e.pjk3 === 'jabar') ? 'jabar' : 'lpmi';
+        const rkPjAktif = () => window.__rk3Pjk3 !== 'jabar';
+        const rkPj = () => rkPjAktif() ? rkSt.pj : '';
+        const rkPjPass = (e) => !rkPj() || rkPjOf(e) === rkPj();
+        const rkPjSplit = () => rkPjAktif() && !rkSt.pj;
         const rkNorm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
         const rkJenis = (e) => { const t = rkNorm(e.kegiatan); if (/pesawat tenaga|\bptp\b/.test(t)) return 'ptp'; if (/^k3 pesawat uap|bejana tekanan|tangki timbun/.test(t)) return 'pubt'; if (/^k3 kesehatan kerja/.test(t)) return 'kesehatan'; if (/^k3 bekerja pada ketinggian/.test(t)) return 'ketinggian'; if (/^k3 listrik/.test(t)) return 'listrik'; if (/^k3 konstruksi dan bangunan/.test(t)) return 'konstruksi'; if (/bahan berbahaya|ruang terbatas|lingkungan kerja|lkbb/.test(t)) return 'b3'; if (/kebakaran|damkar|pemadam/.test(t)) return 'damkar'; if (/pesawat angkat|pesawat angkut|papa|hoist|crane|forklift|conveyor|rigger/.test(t)) return 'angkat'; return 'lain'; };
         const rkYM = (e) => { const m = /^(\d{4})-(\d{2})/.exec(String(e.tanggal || '')); return m ? { y: +m[1], m: +m[2] - 1 } : null; };
         const rkFrac = (v) => { const m = /^(\d+)\s*\/\s*(\d+)$/.exec(String(v == null ? '' : v).trim()); return m ? [+m[1], +m[2]] : [0, 0]; };
         // dipakai tabel: kegiatan yang lolos filter tahun / bulan / jenis (kegiatan tanpa tanggal tidak pernah disembunyikan)
-        const rkPass = (e) => { const ym = rkYM(e); if (!ym) return true; if (rkSt.year && ym.y !== rkSt.year) return false; if (rkSt.month >= 0 && ym.m !== rkSt.month) return false; return !rkSt.off[rkJenis(e)]; };
+        const rkPass = (e) => { if (!rkPjPass(e)) return false; const ym = rkYM(e); if (!ym) return true; if (rkSt.year && ym.y !== rkSt.year) return false; if (rkSt.month >= 0 && ym.m !== rkSt.month) return false; return !rkSt.off[rkJenis(e)]; };
         const rkMiniBar = (v) => { const [a, b] = rkFrac(v); if (!b) return dhEsc(v || '–'); const p = Math.round(a / b * 100); return `<div class="rk-mini"><span>${dhEsc(v)}</span><div class="tr"><i style="width:${p}%;background:${p >= 100 ? '#0ca30c' : '#eda100'}"></i></div></div>`; };
         // Nilai praktek ke evaluator: dicentang PIC di APK sebelum menekan Selesai (dh_hasil/{kid}/{uid}.nk + nkT; tanda paling baru menang). null = data PIC belum termuat.
         const dhNk = (id) => { if (!dhHasilAll) return null; let best = null; Object.values(dhHasilAll[id] || {}).forEach(x => { if (x && typeof x === 'object' && x.nkT && (!best || +x.nkT > best.t)) best = { v: !!x.nk, t: +x.nkT }; }); return best ? best.v : false; };
@@ -10164,7 +10187,7 @@
         function rkRender() {
             const sec = document.getElementById('rk-sec'); if (!sec) return;
             const $ = (id) => document.getElementById(id);
-            const ev = dhEvents.filter(e => rkYM(e));
+            const evPj = dhEvents.filter(e => rkYM(e)), ev = evPj.filter(rkPjPass);
             const thisY = new Date().getFullYear(), thisM = new Date().getMonth();
             const years = [...new Set(ev.map(e => rkYM(e).y))].sort((a, b) => b - a); if (!years.length) years.push(thisY);
             if (!years.includes(rkSt.year)) rkSt.year = years.includes(thisY) ? thisY : years[0];
@@ -10184,30 +10207,40 @@
             // --- chip jenis (tiga jenis utama selalu tampil; "Lainnya" hanya bila ada)
             const jk = RK_KEYS.filter(k => !['lain', 'pubt', 'kesehatan', 'ketinggian', 'listrik', 'konstruksi'].includes(k) || yd.some(e => rkJenis(e) === k)); // bidang baru & Lainnya tampil hanya bila ada kegiatannya
             $('rk-jenis').innerHTML = jk.map(k => `<button type="button" class="rk-chip${on(k) ? '' : ' off'}" data-jenis="${k}" aria-pressed="${on(k)}"><span class="rk-dot" style="${rkDotS(RK_J[k].c)}"></span><span>${RK_J[k].n}</span><b>${yd.filter(e => rkJenis(e) === k).length}</b></button>`).join('');
+            // --- pilihan PJK3 (hanya Admin Utama & LPMI01)
+            const pjBox = $('rk-pj');
+            if (pjBox) {
+                if (!rkPjAktif()) pjBox.innerHTML = '';
+                else { const ydAll = evPj.filter(e => rkYM(e).y === year), nP = (k) => ydAll.filter(e => !k || rkPjOf(e) === k).length;
+                    pjBox.innerHTML = `<div class="rk-pjw"><span class="rk-pjl">PENYELENGGARA (PJK3)</span><div class="rk-seg2" role="group" aria-label="Penyelenggara PJK3">${[['', 'Semua'], ['lpmi', RK_PJ.lpmi.n], ['jabar', RK_PJ.jabar.n]].map(([k, n]) => `<button type="button" data-pj="${k}" class="${rkSt.pj === k ? 'on' : ''}" aria-pressed="${rkSt.pj === k}">${k ? `<i class="rk-pjd" style="background:${RK_PJ[k].c}"></i>` : ''}${n} · ${nP(k)}</button>`).join('')}</div></div>`; }
+            }
             // --- kartu ringkasan
             const sumP = act.reduce((a, e) => a + nOf(e), 0), nNk = act.filter(e => dhNk(e.id)).length, nSel = act.filter(e => dhSelesai(e.id)).length, nRun = act.length - nSel;
             const set = (id, t) => { const el = $(id); if (el) el.textContent = t; };
             set('dh-stat-total', act.length); set('rk-s-total', selM >= 0 ? 'pada ' + RK_MONL[selM] + ' ' + year : 'sepanjang tahun ' + year);
             set('dh-stat-peserta', sumP); set('rk-s-pes', act.length ? 'rata-rata ' + Math.round(sumP / act.length) + ' peserta per kelas' : 'belum ada peserta');
             set('dh-stat-run', dhHasilAll ? nRun : '–'); set('rk-s-run', dhHasilAll ? nSel + ' kegiatan sudah selesai' : 'status selesai sedang dimuat');
+            { const sp = rkPjSplit(), rinci = (id, f) => { const el = $(id); if (!el) return; el.hidden = !sp; el.innerHTML = sp ? ['lpmi', 'jabar'].map(k => `<span><i class="rk-pjd" style="background:${RK_PJ[k].c}"></i>${RK_PJ[k].s} ${f(act.filter(e => rkPjOf(e) === k))}</span>`).join('') : ''; };
+              rinci('rk-p-total', l => l.length); rinci('rk-p-pes', l => l.reduce((a, e) => a + nOf(e), 0)); rinci('rk-p-run', l => dhHasilAll ? l.filter(e => !dhSelesai(e.id)).length : '–'); }
             // --- hitungan per bulan
-            const cnt = months.map(m => { const per = {}; RK_KEYS.forEach(k => per[k] = 0); let pes = 0; actY.filter(e => rkYM(e).m === m).forEach(e => { per[rkJenis(e)]++; pes += nOf(e); }); return { m, per, total: RK_KEYS.reduce((a, k) => a + per[k], 0), pes }; });
+            const cnt = months.map(m => { const per = {}, pj = { lpmi: 0, jabar: 0 }; RK_KEYS.forEach(k => per[k] = 0); let pes = 0; actY.filter(e => rkYM(e).m === m).forEach(e => { per[rkJenis(e)]++; pj[rkPjOf(e)]++; pes += nOf(e); }); return { m, per, pj, total: RK_KEYS.reduce((a, k) => a + per[k], 0), pes }; });
+            const pjBar = rkPjSplit(); // Semua PJK3: batang bertumpuk per PJK3, selain itu per jenis kegiatan
             // --- grafik batang bertumpuk: jumlah kelas
             const mx = Math.max(0, ...cnt.map(c => c.total)); let step, ymax;
             if (mx <= 8) { ymax = mx <= 4 ? 4 : (mx <= 6 ? 6 : 8); step = 2; } else { step = mx <= 16 ? 4 : (mx <= 40 ? 10 : 20); ymax = Math.ceil(mx / step) * step; }
             const PH = 240, unit = PH / ymax, tick = []; for (let v = 0; v <= ymax; v += step) tick.push(v);
             const nC = cnt.length;
             const cols = cnt.map((c, i) => {
-                const segs = RK_KEYS.filter(k => c.per[k] > 0).map(k => `<i style="height:${c.per[k] * unit - 2}px;background:${RK_J[k].c}"></i>`).join('');
+                const segs = pjBar ? ['lpmi', 'jabar'].filter(k => c.pj[k] > 0).map(k => `<i style="height:${c.pj[k] * unit - 2}px;background:${RK_PJ[k].c}"></i>`).join('') : RK_KEYS.filter(k => c.per[k] > 0).map(k => `<i style="height:${c.per[k] * unit - 2}px;background:${RK_J[k].c}"></i>`).join('');
                 const totH = c.total ? c.total * unit - 2 : 0;
                 const tall = totH + 16 + 200 > PH; // batang tinggi: tooltip di samping batang (di dalam area grafik), bukan di atasnya -- area grafik memotong isi yang keluar (overflow-x)
                 const pos = tall ? (i >= nC / 2 ? 'top:0;right:calc(50% + 20px)' : 'top:0;left:calc(50% + 20px)') : `bottom:${totH + 16}px;` + (i <= 1 ? 'left:0' : (i >= nC - 2 ? 'right:0' : 'left:50%;transform:translateX(-50%)'));
-                const rows = RK_KEYS.filter(k => on(k) && c.per[k] > 0).map(k => `<div class="r"><i style="background:${RK_J[k].c}"></i><span>${RK_J[k].n}</span><b>${c.per[k]}</b></div>`).join('');
+                const rows = (pjBar ? ['lpmi', 'jabar'].filter(k => c.pj[k] > 0).map(k => `<div class="r"><i style="background:${RK_PJ[k].c}"></i><span>${RK_PJ[k].n}</span><b>${c.pj[k]}</b></div>`).join('') : '') + RK_KEYS.filter(k => on(k) && c.per[k] > 0).map(k => `<div class="r"><i style="background:${RK_J[k].c}"></i><span>${RK_J[k].n}</span><b>${c.per[k]}</b></div>`).join('');
                 const fut = year > thisY || (year === thisY && c.m > thisM);
                 return `<button type="button" class="rk-col${c.m === selM ? ' sel' : ''}${fut ? ' fut' : ''}" data-m="${c.m}" aria-label="${RK_MONL[c.m]} ${year}: ${c.total} kelas, ${c.pes} peserta"><div class="rk-plot"><div class="rk-band"></div><div class="rk-stack">${segs}</div>${c.total ? `<span class="rk-tot" style="bottom:${totH + 6}px">${c.total}</span>` : ''}<div class="rk-tip" style="${pos}"><div class="m">${RK_MONL[c.m]} ${year}</div><div class="t">${c.total} kelas</div>${rows}<div class="p">${c.pes} peserta</div></div></div><div class="rk-ml">${RK_MON[c.m]}</div></button>`;
             }).join('');
             const grid = tick.map(v => `<i class="${v === 0 ? 'z' : ''}" style="bottom:${v * unit}px"></i>`).join(''), yax = tick.map(v => `<span style="bottom:${v * unit - 8}px">${v}</span>`).join('');
-            const legend = RK_KEYS.filter(k => on(k) && jk.includes(k)).map(k => `<span><i class="rk-dot" style="${rkDotS(RK_J[k].c)}"></i>${RK_J[k].n}</span>`).join('');
+            const legend = pjBar ? ['lpmi', 'jabar'].map(k => `<span><i class="rk-dot" style="${rkDotS(RK_PJ[k].c)}"></i>${RK_PJ[k].n}</span>`).join('') : RK_KEYS.filter(k => on(k) && jk.includes(k)).map(k => `<span><i class="rk-dot" style="${rkDotS(RK_J[k].c)}"></i>${RK_J[k].n}</span>`).join('');
             $('rk-bar').innerHTML = `<div class="rk-barwrap"><div class="rk-yax" aria-hidden="true">${yax}</div><div class="rk-bsc"><div class="rk-bin"><div class="rk-grid" aria-hidden="true">${grid}</div><div class="rk-cols">${cols}</div></div></div></div><div class="rk-legend">${legend}</div>`;
             set('rk-range', RK_MON[months[0]] + ' – Des ' + year);
             // --- panel samping: semua bulan / bulan terpilih
@@ -10238,8 +10271,9 @@
         }
         window.rkRender = rkRender;
         document.addEventListener('click', (ev) => {
-            const t = ev.target.closest && ev.target.closest('#dh-view-rekap [data-m], #dh-view-rekap [data-jenis]'); if (!t) return;
-            if (t.dataset.jenis) rkSt.off[t.dataset.jenis] = !rkSt.off[t.dataset.jenis];
+            const t = ev.target.closest && ev.target.closest('#dh-view-rekap [data-m], #dh-view-rekap [data-jenis], #dh-view-rekap [data-pj]'); if (!t) return;
+            if (t.dataset.pj !== undefined) { rkSt.pj = t.dataset.pj; try { localStorage.setItem('rk3_rk_pj', rkSt.pj); } catch (e) { } }
+            else if (t.dataset.jenis) rkSt.off[t.dataset.jenis] = !rkSt.off[t.dataset.jenis];
             else { const m = +t.dataset.m; rkSt.month = rkSt.month === m ? -1 : m; }
             window.dhRender();
         });
@@ -10277,11 +10311,16 @@
                 (!q || `${e.kegiatan} ${e.tempat}`.toLowerCase().includes(q)));
             if (!rows.length) { tb.innerHTML = kosong(dhSel === 'selesai' && !dhEvents.some(e => dhSelesai(e.id)) && !(q || st) ? 'Belum ada kegiatan yang ditandai Selesai di APK PIC. Kegiatan muncul di sini setelah PIC menekan tombol "Selesai" pada kegiatan itu.' : 'Tidak ada kegiatan yang cocok dengan filter.'); return; }
             const sfx = dhSufiks(dhEvents);
-            tb.innerHTML = rows.map((e) => {
+            // Semua PJK3 (Admin Utama & LPMI01): tabel dibagi dua bagian, PJK3 LPMI lalu PJK3 LPMI Jawa Barat
+            const pjGrup = rkPjSplit(), urut = pjGrup ? ['lpmi', 'jabar'].flatMap(k => rows.filter(e => rkPjOf(e) === k)) : rows;
+            const kepalaPj = (k) => { const l = rows.filter(e => rkPjOf(e) === k); return `<tr class="rk-pjh ${k}"><td colspan="9">${k === 'jabar' ? 'PJK3 LPMI JAWA BARAT' : 'PJK3 LPMI'}<small>${l.length} kegiatan · ${l.reduce((a, e) => a + (Number(e.n) || 0), 0)} peserta</small></td></tr>`; };
+            let pjSeb = '';
+            tb.innerHTML = urut.map((e) => {
+                const pjK = rkPjOf(e), kp = pjGrup && pjK !== pjSeb ? (pjSeb = pjK, kepalaPj(pjK)) : '';
                 const tgl = e.tanggal ? (e.tanggal2 && e.tanggal2 !== e.tanggal ? dhTgl(e.tanggal) + ' – ' + dhTgl(e.tanggal2) : dhTgl(e.tanggal)) : '–';
                 const drive = dhLinkDrive(e.folderUrl);
                 const id = dhEsc(e.id), buka = !!dhOpen[e.id], hapus = dhHapusProses.has(e.id);
-                return `
+                return `${kp}
                 <tr class="hover:bg-slate-50" data-row="${id}" title="Klik untuk melihat progres laporan">
                     <td class="px-3 py-2 text-xs text-slate-500">${dhEsc(dhWaktu(e.updated))}</td>
                     <td class="px-3 py-2 font-semibold text-slate-800 whitespace-normal min-w-[200px]">${dhEsc(e.kegiatan || '(tanpa nama)')}${sfx[e.id] ? ' <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-blue-100 text-blue-700" title="Ada kegiatan lain dengan nama & tanggal yang sama. Huruf ini hanya penanda di Rekap, tidak masuk laporan.">' + sfx[e.id] + '</span>' : ''}${dhLengkap(e) ? ' <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-50 text-emerald-600">Lengkap</span>' : ''}</td>
