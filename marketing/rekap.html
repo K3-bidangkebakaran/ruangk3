@@ -73,6 +73,7 @@ table.t{width:100%;border-collapse:collapse;font-size:13px;min-width:760px}
 .pjh.lpmi{background:#E8F1FF;color:#0F4C9C}.pjh.jabar{background:#E9F7EE;color:#14632F}
 .ntf{display:inline-block;margin:4px 0 0 8px;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.4;vertical-align:middle;white-space:nowrap}
 .ntf.tk{background:#FFF1E0;color:#9A4A00;border:1px solid #F5B66B}
+.btn.hps{color:#B42318;border-color:#F1A9A0}
 .ntf.up{background:#E6F0FF;color:#0F4C9C;border:1px solid #8DB5EC}
 .t td button.lk{border:0;background:none;padding:0;font:inherit;font-weight:700;color:#152033;text-align:left;cursor:pointer}
 .kv{display:grid;grid-template-columns:200px minmax(0,1fr) auto;gap:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
@@ -182,11 +183,32 @@ function notifKeg(j, ls) {
   const siap = ls.some(l => M.pesertaList(l).some(p => M.lengkap(p, l.jadwal || j))); // minimal 1 peserta (dari client mana pun) sudah lengkap
   return siap ? '<span class="ntf tk">Ajukan permohonan TemanK3</span>' : '';
 }
+/* Hapus kegiatan (2026-12-26): hanya admin web di panel admin. Aplikasi marketing menampilkan pesan agar menghubungi admin.
+   Dihapus: mk_jadwal/{jid}, semua link client kegiatan itu (mk_link, termasuk data peserta), mk_ringkas/{jid}, mk_timeline/{jid}, mk_runreq/{jid}.
+   Berkas di Google Drive (folder Data Marketing) dan kegiatan Daftar Hadir hasil Running TIDAK ikut terhapus. */
+const bolehHapus = () => ADMIN_WEB && !!(S.me && S.me.admin);
+const tombolHapus = (jid, besar) => bolehHapus() ? `<button class="btn ${besar ? '' : 'sm '}hps" data-a="hapusK" data-jid="${jid}"${S.hapusSibuk === jid ? ' disabled' : ''}>${S.hapusSibuk === jid ? 'Menghapus…' : 'Hapus'}</button>` : '';
+async function hapusKeg(jid) {
+  const j = S.jadwal[jid]; if (!j || !bolehHapus()) return;
+  const ls = Object.entries(S.links).filter(([, l]) => l && l.jid === jid), np = ls.reduce((x, [, l]) => x + M.pesertaList(l).length, 0);
+  let tanya = `Hapus kegiatan "${j.nama}" (${M.rentang(j.mulai, j.selesai, true)}) dari aplikasi marketing?`;
+  if (ls.length) tanya += `\n\n${ls.length} link client${np ? ` berisi ${np} peserta (data & NIK)` : ''} ikut dihapus dan tidak bisa dibuka lagi.`;
+  if (np) tanya += '\nBerkas yang sudah diunggah tetap ada di Google Drive (folder Data Marketing).';
+  if (j.run && j.run.id) tanya += '\nKegiatan di Input Kegiatan Daftar Hadir (hasil Running) tidak ikut terhapus.';
+  if (!confirm(tanya)) return;
+  if (np && (prompt(`Kegiatan ini berisi ${np} peserta. Ketik HAPUS untuk memastikan.`) || '').trim().toUpperCase() !== 'HAPUS') { toastMsg('Penghapusan dibatalkan.'); return; }
+  const up = { [`mk_jadwal/${jid}`]: null, [`mk_ringkas/${jid}`]: null, [`mk_timeline/${jid}`]: null, [`mk_runreq/${jid}`]: null };
+  ls.forEach(([k]) => { up[`mk_link/${k}`] = null; });
+  S.hapusSibuk = jid; S.err = ''; render();
+  try { await M.withTimeout(update(P(''), up)); if (S.jid === jid) { S.v = 'keg'; S.jid = ''; } toastMsg('Kegiatan dihapus.'); }
+  catch (er) { S.err = 'Gagal menghapus kegiatan: ' + M.ramahErr(er); }
+  S.hapusSibuk = ''; render();
+}
 function vKeg() {
   const q = S.q.trim().toLowerCase(), js = jadwalList().filter(j => !q || `${j.nama} ${j.tempat || ''}`.toLowerCase().includes(q));
   const baris = j => { const ls = linksJ(j.id), ps = ls.flatMap(l => M.pesertaList(l).map(p => ({ p, l }))), ok = ps.filter(x => M.lengkap(x.p, x.l.jadwal || j)).length;
-    return `<tr class="klik" data-a="buka" data-jid="${j.id}"><td><button class="lk" data-a="buka" data-jid="${j.id}">${esc(j.nama)}</button>${notifKeg(j, ls)}</td><td>${esc(M.rentang(j.mulai, j.selesai, true))}</td><td>${esc(j.tempat || '–')}</td><td class="num">${ls.length}</td><td class="num">${ps.length}</td><td>${ps.length ? `<span class="pill ${ok === ps.length ? 'ok' : 'warn'}">${ok} dari ${ps.length} lengkap</span>` : '<span class="pill">Belum ada</span>'}</td>${diPanel ? `<td>${tombolRun(j)}</td>` : ''}</tr>`; };
-  const tabel = list => `<div class="tw"><table class="t"><thead><tr><th>Nama kegiatan</th><th>Tanggal</th><th>Tempat</th><th class="num">Client</th><th class="num">Peserta</th><th>Kelengkapan</th>${diPanel ? '<th></th>' : ''}</tr></thead><tbody>${list.map(baris).join('')}</tbody></table></div>`;
+    return `<tr class="klik" data-a="buka" data-jid="${j.id}"><td><button class="lk" data-a="buka" data-jid="${j.id}">${esc(j.nama)}</button>${notifKeg(j, ls)}</td><td>${esc(M.rentang(j.mulai, j.selesai, true))}</td><td>${esc(j.tempat || '–')}</td><td class="num">${ls.length}</td><td class="num">${ps.length}</td><td>${ps.length ? `<span class="pill ${ok === ps.length ? 'ok' : 'warn'}">${ok} dari ${ps.length} lengkap</span>` : '<span class="pill">Belum ada</span>'}</td>${diPanel || bolehHapus() ? `<td><div class="row">${tombolRun(j)}${tombolHapus(j.id)}</div></td>` : ''}</tr>`; };
+  const tabel = list => `<div class="tw"><table class="t"><thead><tr><th>Nama kegiatan</th><th>Tanggal</th><th>Tempat</th><th class="num">Client</th><th class="num">Peserta</th><th>Kelengkapan</th>${diPanel || bolehHapus() ? '<th></th>' : ''}</tr></thead><tbody>${list.map(baris).join('')}</tbody></table></div>`;
   const bag = pjBoleh(), isi = bag.map(pj => { const l = js.filter(j => pjkJ(j) === pj); return bag.length > 1 ? `<section class="pjsec"><div class="row between"><h4 class="pjh ${pj}">${PJN[pj]}</h4><small>${l.length} kegiatan</small></div>${l.length ? tabel(l) : '<div class="empty">Belum ada kegiatan.</div>'}</section>` : (l.length ? tabel(l) : ''); }).join('');
   return `<div class="stack">${kepala('<span>Rekap Kegiatan Marketing</span>')}${atas()}
     <div class="card stack"><div class="row between"><h3>Kegiatan dari koordinator marketing</h3><small>${js.length} kegiatan</small></div>
@@ -202,7 +224,7 @@ function vPes() {
   const rows = ps.map((x, i) => { const ok = M.lengkap(x, x.l.jadwal || j), kur = M.kurangData(x, x.l.jadwal || j).concat(M.kurangBerkas(x, x.l.jadwal || j).map(k => M.labelBerkas(k, x)));
     return `<tr class="klik" data-a="detail" data-k="${x.l.key}" data-pid="${x.id}"><td class="num">${i + 1}</td><td><button class="lk" data-a="detail" data-k="${x.l.key}" data-pid="${x.id}">${esc(x.nama || '(tanpa nama)')}</button></td><td>${esc(x.nik || '–')}</td>${adaKls ? `<td>${esc(M.kelasPeserta(x, x.l.jadwal || j) || '–')}</td>` : ''}<td>${esc(x.l.pt)}</td><td>${esc(x.l.mkNama)}</td><td>${ok ? '<span class="pill ok">Lengkap</span>' : `<span class="pill warn" title="${esc(kur.join(', '))}">Kurang ${kur.length}</span>`}</td></tr>`; }).join('');
   return `<div class="stack">${kepala(`<button data-a="keKeg">Rekap Kegiatan Marketing</button><span>›</span><span>${esc(j.nama)}</span>`)}${atas()}
-    <div class="card stack"><div class="row between"><div><h3>${esc(j.nama)}</h3><small>${esc(M.rentang(j.mulai, j.selesai))}${j.tempat ? ' · ' + esc(j.tempat) : ''}</small></div><div class="row">${tombolRun({ ...j, id: S.jid }, true)}<button class="btn" data-a="unduhX">Unduh Excel peserta</button></div></div>
+    <div class="card stack"><div class="row between"><div><h3>${esc(j.nama)}</h3><small>${esc(M.rentang(j.mulai, j.selesai))}${j.tempat ? ' · ' + esc(j.tempat) : ''}</small></div><div class="row">${tombolRun({ ...j, id: S.jid }, true)}<button class="btn" data-a="unduhX">Unduh Excel peserta</button>${tombolHapus(S.jid, true)}</div></div>
       <div class="stats"><div><small>Peserta</small><b>${semua.length}</b></div><div><small>Lengkap</small><b>${semua.filter(x => M.lengkap(x, x.l.jadwal || j)).length}</b></div><div><small>Perusahaan</small><b>${linksJ(S.jid).length}</b></div><div><small>Marketing</small><b>${mks.length}</b></div></div>
       <div class="row"><div class="field" style="min-width:220px"><label for="q">Cari peserta</label><input id="q" data-a2="q" value="${esc(S.q)}" placeholder="Nama, NIK, atau perusahaan"></div>
         <div class="field" style="min-width:200px"><label for="fMk">Marketing</label><select id="fMk" data-a2="fMk"><option value="">Semua marketing</option>${mks.map(m => `<option${S.fMk === m ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select></div></div>
@@ -271,6 +293,7 @@ document.addEventListener('click', async e => {
       S.sibuk = ''; render();
     }
     else if (a === 'run') kirimRun(b.dataset.jid);
+    else if (a === 'hapusK') await hapusKeg(b.dataset.jid);
     else if (a === 'bukaRun') { const j = S.jadwal[b.dataset.jid]; if (j && j.run) window.parent.postMessage({ rk3: 'mk-buka', id: j.run.id }, location.origin); }
     else if (a === 'unduhX') { const j = S.jadwal[S.jid]; M.unduh(M.xlsx('Peserta', M.barisPeserta(linksJ(S.jid), true)), `Peserta ${j.nama} ${j.mulai}.xlsx`.replace(/[\\/:*?"<>|]+/g, ' ')); }
   } catch (er) { S.err = M.ramahErr(er); render(); }
