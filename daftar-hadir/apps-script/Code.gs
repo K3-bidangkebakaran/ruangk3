@@ -20,7 +20,7 @@
  */
 
 const ROOT_NAME = 'Daftar Hadir & Dokumentasi - LPMI';
-const API_VER = 16; // dibaca aplikasi lewat aksi 'ping' untuk memastikan Code.gs sudah versi terbaru
+const API_VER = 17; // dibaca aplikasi lewat aksi 'ping' untuk memastikan Code.gs sudah versi terbaru
 const PARENT_NAME = 'Ruangk3.com'; // folder induk di Google Drive (dicari lewat nama, ID tidak disimpan di repo)
 const SHEET_NAME = 'Database Induk - Daftar Hadir LPMI';
 const MAX_DAYS = 7;
@@ -172,8 +172,8 @@ function doPost(e) {
       case 'tenants': return out_(tenants_());
       case 'agendaSimpan': return out_(agendaSimpan_(req));
       case 'saveDatabase': return out_(saveDatabase_(req));
-      case 'asetDaftar': return out_({ ok: true, aset: asetMeta_() });
-      case 'asetAmbil': return out_({ ok: true, dataUrl: asetData_(String(req.key || '')) });
+      case 'asetDaftar': return out_({ ok: true, aset: asetPindai_() });
+      case 'asetAmbil': return out_({ ok: true, dataUrl: req.src ? asetSumber_(String(req.key || '')) : asetData_(String(req.key || '')) });
       case 'asetSimpan': return out_(asetSimpan_(req));
       default: return out_({ ok: false, error: 'Aksi tidak dikenal: ' + req.action });
     }
@@ -325,15 +325,56 @@ function asetSimpan_(req) {
     const x = /^data:(image\/(png|jpeg|jpg|webp));base64,(.*)$/.exec(String(req.dataUrl)); if (!x) throw new Error('Format gambar tidak valid (PNG/JPEG)');
     const bytes = Utilities.base64Decode(x[3]); if (bytes.length > 8 * 1024 * 1024) throw new Error('Gambar terlalu besar (maks. 8 MB)');
     const dir = asetFolder_(), ext = x[2] === 'png' ? 'png' : 'jpg';
-    if (m.id) { try { DriveApp.getFileById(m.id).setTrashed(true); } catch (e) { } }
+    if (m.id) { try { const lama = DriveApp.getFileById(m.id); if (/^lpmi-aset=/.test(lama.getDescription() || '')) lama.setTrashed(true); } catch (e) { } } // berkas asli Adrian di folder SKP tidak pernah dibuang
     const f = dir.createFile(Utilities.newBlob(bytes, x[1], key + '.' + ext)); f.setDescription('lpmi-aset=' + key);
     m.id = f.getId(); m.u = Date.now(); m.sz = bytes.length;
   }
+  if (req.dataUrl) { if (req.srcOk) m.srcOk = String(req.srcOk).slice(0, 120); else m.man = Date.now(); } // srcOk = hasil olahan PDF dari folder; tanpa itu = unggahan manual
   if (req.info && typeof req.info === 'object') m.info = { no: String(req.info.no || '').slice(0, 120), s: String(req.info.s || '').slice(0, 60) };
   if (!m.id && !m.info) throw new Error('Tidak ada yang disimpan');
   if (!m.u) m.u = Date.now();
   all[key] = m; props.setProperty('ASET', JSON.stringify(all));
   return { ok: true, aset: all };
+}
+
+/* SKP OTOMATIS DARI FOLDER (API_VER 17, permintaan Adrian 2026-12-26): berkas SKP cukup ditaruh di folder Google Drive
+   "Aset Laporan/SKP" (atau langsung di "Aset Laporan" dengan nama memuat "SKP"); bidangnya dikenali dari NAMA berkas
+   (mis. "SKP Penanggulangan Kebakaran.pdf", "SKP Pesawat Angkat.pdf"). Gambar (JPG/PNG) langsung dipakai; PDF diubah ke gambar
+   oleh aplikasi web (pdf.js) lalu disimpan lewat asetSimpan {srcOk}. Berkas yang lebih baru dari unggahan manual menang.
+   "TTD Direktur.png" di folder Aset Laporan dikenali sebagai ttd-direktur. */
+const ASET_KW = [['ttd-direktur', /direktur/], ['skp-pubt', /pesawat\s*uap|bejana|tangki|pubt/], ['skp-ptp', /pesawat\s*tenaga|produksi|\bptp\b/],
+  ['skp-angkat', /angkat|angkut|papa/], ['skp-damkar', /kebakaran|damkar/], ['skp-b3', /\bb3\b|bahan\s*berbahaya|lingkungan/],
+  ['skp-kesehatan', /kesehatan/], ['skp-ketinggian', /ketinggian/], ['skp-listrik', /listrik/], ['skp-konstruksi', /konstruksi|bangunan/], ['skp-umum', /umum/]];
+function asetKunciNama_(nm, diSkp) {
+  const t = String(nm || '').toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[_\-.]+/g, ' ');
+  for (const [k, rx] of ASET_KW) { if (k === 'ttd-direktur') { if (!/skp/.test(t) && !diSkp && rx.test(t)) return k; continue; } if ((diSkp || /skp/.test(t)) && rx.test(t)) return k; }
+  return '';
+}
+function asetPindai_() {
+  const all = asetMeta_(); let ubah = false;
+  try {
+    const dir = asetFolder_(), it0 = dir.getFoldersByName('SKP'), sub = it0.hasNext() ? it0.next() : dir.createFolder('SKP'), temu = {};
+    const lihat = (folder, diSkp) => { const it = folder.getFiles(); while (it.hasNext()) { const f = it.next();
+      if (f.isTrashed() || /^lpmi-aset=/.test(f.getDescription() || '')) continue;
+      const mime = f.getMimeType(); if (!/^(application\/pdf|image\/(png|jpeg|jpg))$/.test(mime)) continue;
+      const k = asetKunciNama_(f.getName(), diSkp); if (!k) continue;
+      const t = f.getLastUpdated().getTime(); if (!temu[k] || temu[k].t < t) temu[k] = { id: f.getId(), t: t, mime: mime, nm: f.getName() }; } };
+    lihat(dir, false); lihat(sub, true);
+    Object.keys(temu).forEach(k => {
+      const s = temu[k], m = all[k] || {}, tag = s.id + ':' + s.t;
+      if (m.man && m.man > s.t) { if (m.src) { delete m.src; all[k] = m; ubah = true; } return; } // unggahan manual lebih baru: tetap dipakai
+      if (!m.src || m.src.id !== s.id || m.src.t !== s.t) { m.src = s; ubah = true; }
+      if (m.srcOk !== tag && /^image\//.test(s.mime)) { m.id = s.id; m.u = s.t; m.srcOk = tag; ubah = true; } // gambar: langsung dipakai
+      all[k] = m;
+    });
+    Object.keys(all).forEach(k => { if (all[k].src && !temu[k]) { delete all[k].src; ubah = true; } }); // berkas di folder dihapus: aset terakhir tetap dipakai
+    if (ubah) PropertiesService.getScriptProperties().setProperty('ASET', JSON.stringify(all));
+  } catch (e) { }
+  return all;
+}
+function asetSumber_(key) { // berkas asli (PDF) dari folder untuk diubah ke gambar oleh web
+  const m = asetMeta_()[key]; if (!m || !m.src) return '';
+  try { const b = DriveApp.getFileById(m.src.id).getBlob(); if (b.getBytes().length > 20 * 1024 * 1024) return ''; return 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()); } catch (e) { return ''; }
 }
 
 /* =========================== DRIVE =========================== */

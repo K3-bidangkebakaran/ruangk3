@@ -1073,7 +1073,7 @@ body.kp-on .quick{display:none}
   <div class="sheet">
     <div class="sheet-head"><b>Aset laporan (tetap untuk semua kegiatan)</b><button class="x-btn" id="asetClose" aria-label="Tutup">✕</button></div>
     <div class="sheet-body">
-      <p class="hint" style="margin-bottom:10px">Disimpan di Google Drive (folder "Aset Laporan"), hanya bisa diambil dengan Kode Akses. Dipakai pada kegiatan yang dibuat dengan format laporan baru: Laporan Penyelenggaraan, Lampiran SKP, dan Berita Acara.</p>
+      <p class="hint" style="margin-bottom:10px">Disimpan di Google Drive (folder "Aset Laporan"), hanya bisa diambil dengan Kode Akses. Dipakai pada kegiatan yang dibuat dengan format laporan baru: Laporan Penyelenggaraan, Lampiran SKP, dan Berita Acara.<br><b>SKP otomatis:</b> cukup taruh berkas PDF/foto SKP di subfolder <b>"Aset Laporan / SKP"</b> di Google Drive dengan nama berkas memuat nama bidangnya (mis. "SKP Penanggulangan Kebakaran.pdf", "SKP Pesawat Angkat.pdf", "SKP Listrik.pdf"); aplikasi memilihnya sendiri sesuai bidang kegiatan. Ganti berkas di folder = SKP ikut berganti.</p>
       <div id="asetList"></div>
       <input type="file" id="asetFile" accept="image/*,application/pdf" hidden>
     </div>
@@ -4319,7 +4319,7 @@ setTimeout(() => { try { tenantAuto(); } catch (e) { } setInterval(() => { try {
 }
 
 /* ---------- sinkron Google Drive (lewat Google Apps Script) ---------- */
-const CFG_LS = "rk3_dh_cfg", CFG_HAD = "rk3_dh_had", CFG_BAK = "rk3_dh_bak", DRIVE_URL_OK = /^https:\/\/script\.google(usercontent)?\.com\//, API_VER = 16; // API_VER: versi Code.gs yang dibutuhkan aplikasi ini
+const CFG_LS = "rk3_dh_cfg", CFG_HAD = "rk3_dh_had", CFG_BAK = "rk3_dh_bak", DRIVE_URL_OK = /^https:\/\/script\.google(usercontent)?\.com\//, API_VER = 17; // API_VER: versi Code.gs yang dibutuhkan aplikasi ini
 const REMOTE_KEY = "cloud-remote-list"; // salinan terakhir daftar kegiatan di Drive (supaya langsung tampil)
 const CLOUD_KEY = "cloud-config", CLOUD_BAK = "cloud-config-bak", DEL_KEY = "cloud-del"; // DEL_KEY: antrean kegiatan yang harus dihapus juga di Google Drive
 function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + ":" + str.length; }
@@ -4816,8 +4816,36 @@ const Aset = {
     if (!Cloud.ready() || !navigator.onLine) return (this.meta = this.meta || {});
     if (this.busy) return this.busy;
     this.tryAt = Date.now();
-    this.busy = (async () => { try { const r = await Cloud.api("asetDaftar"); this.meta = r.aset || {}; this.okAt = Date.now(); idbPut("aset-meta", this.meta).catch(() => { }); } catch (e) { this.meta = this.meta || {}; this.err = String((e && e.message) || e); } finally { this.busy = null; } return this.meta; })();
+    this.busy = (async () => { try { const r = await Cloud.api("asetDaftar"); this.meta = r.aset || {}; this.okAt = Date.now(); idbPut("aset-meta", this.meta).catch(() => { }); await this.impor(); } catch (e) { this.meta = this.meta || {}; this.err = String((e && e.message) || e); } finally { this.busy = null; } return this.meta; })();
     return this.busy;
+  },
+  /* SKP otomatis dari folder Google Drive "Aset Laporan/SKP" (Code.gs API_VER 17 asetPindai_): berkas PDF yang baru ditaruh di folder diubah
+     ke gambar di sini (halaman 1, pdf.js) lalu disimpan sebagai aset bidangnya (srcOk), sehingga Word buatan server ikut memakainya.
+     Nomor SKP & masa berlaku dibaca dari teks PDF bila belum pernah diisi. Gambar (JPG/PNG) dipakai langsung oleh Code.gs. */
+  async impor() {
+    const M = this.meta || {};
+    for (const key of Object.keys(M)) {
+      const m = M[key], s = m && m.src; if (!s || !/pdf/i.test(s.mime || "") || m.srcOk === s.id + ":" + s.t) continue;
+      if ((this.imporGagal || {})[key] === s.id + ":" + s.t) continue;
+      try {
+        const r = await Cloud.api("asetAmbil", { key, src: 1 }); if (!r.dataUrl) throw new Error("berkas kosong");
+        const b = Uint8Array.from(atob(r.dataUrl.split(",")[1] || ""), c => c.charCodeAt(0));
+        const lib = await loadPDFJS(), doc = await lib.getDocument({ data: b }).promise, pg = await doc.getPage(1), vp = pg.getViewport({ scale: 2 });
+        const c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height);
+        await pg.render({ canvasContext: x, viewport: vp }).promise;
+        let info = null;
+        if (key.startsWith("skp-") && !((m.info || {}).no)) {
+          try {
+            const tx = (await pg.getTextContent()).items.map(i => i.str).join(" ").replace(/\s+/g, " ");
+            const no = (tx.match(/\d+\s*\/\s*\d{4,}\s*\/\s*AS[.\d\s]+\/\s*[IVX]+\s*\/\s*\d{4}/i) || [""])[0].replace(/\s+/g, "");
+            const sd = (tx.match(/(?:berlaku|sampai|s\.?\s*d\.?)[^0-9]{0,40}(\d{1,2}\s+[A-Za-z]+\s+\d{4})/i) || [])[1] || "";
+            if (no || sd) { const d = SKP_BID.find(z => "skp-" + z.k === key) || {}; info = { no: no || d.no || "", s: sd || d.s || "" }; }
+          } catch (e) { }
+        }
+        await this.simpan(key, c.toDataURL("image/jpeg", 0.85), info, s.id + ":" + s.t);
+        if (typeof S !== "undefined" && FMT2(S)) renderPages();
+      } catch (e) { (this.imporGagal = this.imporGagal || {})[key] = s.id + ":" + s.t; }
+    }
   },
   async ambil(key) {
     const m = (this.meta || {})[key]; if (!m) return "";
@@ -4834,7 +4862,7 @@ const Aset = {
   ket(key) { // alasan lembar aset kosong (ditampilkan di pratinjau)
     if (!Cloud.ready()) return "Google Drive belum terhubung di perangkat ini (tombol ☁️ Drive).";
     if (!this.okAt) return /tidak dikenal/i.test(this.err || "") ? "Apps Script belum diperbarui: tempel Code.gs terbaru lalu Deploy versi baru." : "Sedang memuat dari Google Drive… (bila tetap kosong, periksa koneksi lalu tekan Muat ulang).";
-    if (!(this.meta || {})[key]) return "Belum diunggah. Unggah sekali lewat Tindakan → Aset laporan (berlaku untuk semua kegiatan bidang ini).";
+    if (!((this.meta || {})[key] || {}).id) return "Belum ada berkas SKP bidang ini. Taruh PDF/foto SKP di folder Google Drive \"Daftar Hadir & Dokumentasi - LPMI / Aset Laporan / SKP\" dengan nama berkas memuat nama bidangnya (mis. \"SKP Penanggulangan Kebakaran.pdf\"); otomatis terpakai untuk semua kegiatan bidang ini." + (Cloud.outdated ? " (Apps Script perlu diperbarui ke Code.gs versi 17 agar folder terbaca.)" : "");
     return "Gagal mengambil gambar dari Google Drive. Coba Muat ulang.";
   },
   url(key) { return (this.img[key] || {}).d || ""; },
@@ -4845,7 +4873,7 @@ const Aset = {
     await this.muat(true); this.render();
   },
   render() {
-    const M = this.meta || {}, st = k => M[k] ? `<span class="as-ok">✔ Tersimpan</span>` : `<span class="as-no">Belum diunggah</span>`;
+    const M = this.meta || {}, st = k => M[k] && M[k].src ? `<span class="as-ok" title="${esc(M[k].src.nm || "")}">✔ Dari folder Drive${M[k].src.mime && /pdf/i.test(M[k].src.mime) && M[k].srcOk !== M[k].src.id + ":" + M[k].src.t ? " (diproses…)" : ""}</span>` : M[k] && M[k].id ? `<span class="as-ok">✔ Tersimpan</span>` : `<span class="as-no">Belum ada</span>`;
     const row = (k, judul, ket, inp) => `<div class="as-row"><div><b>${esc(judul)}</b><small>${ket}</small></div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${st(k)}<button class="btn sm" type="button" data-asup="${k}">⬆ ${M[k] ? "Ganti" : "Unggah"}</button></div>${inp || ""}</div>`;
     $("#asetList").innerHTML = row("ttd-direktur", "Tanda tangan & cap Direktur", "Christien Chandra · kolom Penyelenggara di Berita Acara (PNG transparan / gambar)")
       + SKP_BID.map(x => { const i = ((M["skp-" + x.k] || {}).info) || {}; return row("skp-" + x.k, "SKP · " + x.n, "Lampiran SKP (PDF / gambar) untuk semua kegiatan bidang ini", `<div class="as-in"><input data-asno="${x.k}" value="${esc(i.no || x.no)}" placeholder="Nomor SKP"><input data-ass="${x.k}" value="${esc(i.s || x.s)}" placeholder="Masa berlaku (cth. 5 Maret 2027)"></div>`); }).join("");
@@ -4862,8 +4890,8 @@ const Aset = {
     const c = document.createElement("canvas"); c.width = Math.round(im.width * sc); c.height = Math.round(im.height * sc); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
     return /png/i.test(file.type) ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.85);
   },
-  async simpan(key, dataUrl, info) {
-    const r = await Cloud.api("asetSimpan", { key, dataUrl, info });
+  async simpan(key, dataUrl, info, srcOk) {
+    const r = await Cloud.api("asetSimpan", { key, dataUrl, info, srcOk });
     this.meta = r.aset || this.meta || {}; idbPut("aset-meta", this.meta).catch(() => { });
     if (dataUrl) { const o = { u: (this.meta[key] || {}).u, d: dataUrl }; this.img[key] = o; idbPut("aset:" + key, o).catch(() => { }); }
   }
