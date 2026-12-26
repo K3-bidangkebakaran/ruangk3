@@ -90,7 +90,8 @@ function render() {
       <div><h2>Surat Keterangan Lulus &amp; Sertifikat Sementara</h2>
       <small>Terbit otomatis untuk peserta yang dinyatakan <b>LULUS</b> setelah hari terakhir kegiatan (kegiatan yang selesai mulai 10 Desember 2026). Nomor berurutan untuk semua bidang: 0001/S-KL/LPMI/…/tahun dan 0001/STF/LPMI/…/tahun.${PJ_WEB === 'jabar' ? ' Akun ini hanya melihat kegiatan PJK3 LPMI Jawa Barat.' : ''}</small></div>
       <div class="row">${seg}<select id="th" aria-label="Tahun"><option value="">Semua tahun</option>${tahun.map(t => `<option ${S.th === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
-      <input type="search" id="q" placeholder="Cari nama, instansi, kegiatan, nomor surat" value="${esc(S.q)}"></div>
+      <input type="search" id="q" placeholder="Cari nama, instansi, kegiatan, nomor surat" value="${esc(S.q)}"><button type="button" class="btn sm" id="cekNow" ${S.cek ? 'disabled' : ''}>${S.cek ? 'Memeriksa kegiatan…' : '↻ Periksa &amp; terbitkan sekarang'}</button></div>
+      ${S.lap ? `<div class="note">${S.lap}</div>` : ''}
     </div>
     <div class="kpi"><div><small>Kegiatan</small><b>${L.length}</b></div><div><small>Peserta lulus (surat terbit)</small><b>${n}</b></div></div>
     ${L.length ? L.map(K => `<div class="keg"><div class="kh ${K.pj}"><div><h3>${esc(K.meta.k || K.ps[0].k)}<span class="pj">${PJN[K.pj]}</span></h3><small>${esc(SR.rentang(K.meta.m0, K.meta.m1))} · ${K.ps.length} peserta lulus</small></div>
@@ -106,6 +107,7 @@ const toast = m => { S.msg = m; render(); clearTimeout(S.tt); S.tt = setTimeout(
 document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; S.fokus = true; render(); S.fokus = false; } });
 document.addEventListener('change', e => { if (e.target.id === 'th') { S.th = e.target.value; render(); } });
 document.addEventListener('click', async e => {
+  if (e.target.closest('#cekNow')) { cekSekarang(); return; }
   const pj = e.target.closest('[data-pj]'); if (pj) { S.pj = pj.dataset.pj; try { localStorage.setItem('rk3_srt_pj', S.pj); } catch (_) { } render(); return; }
   const b = e.target.closest('[data-j],[data-all]'); if (!b || b.disabled) return;
   const j = b.dataset.j || b.dataset.all, K = (S.data || {})[b.dataset.kid] || {};
@@ -116,6 +118,20 @@ document.addEventListener('click', async e => {
   catch (er) { toast(M.ramahErr(er)); }
   finally { b.disabled = false; b.textContent = t; }
 });
+/* Penerbitan dijalankan aplikasi Daftar Hadir di latar (dh-frame induk, window.dhSurat). Tombol ini menjalankannya sekarang & memeriksa ulang semua kegiatan. */
+async function cekSekarang() {
+  S.cek = 1; S.lap = ''; render();
+  try {
+    let api = null;
+    for (let i = 0; i < 90 && !api; i++) { try { const f = window.parent.document.getElementById('dh-frame'); api = f && f.contentWindow && f.contentWindow.dhSurat; } catch (_) { } if (!api) await new Promise(r => setTimeout(r, 1000)); }
+    if (!api) throw new Error('Aplikasi Daftar Hadir belum termuat. Buka menu Daftar Hadir & Dokumentasi sekali, lalu coba lagi.');
+    const r = await api.jalan(true), k = (r.rep && r.rep.keg) || [];
+    if (r.err) throw new Error(r.err);
+    const tanpa = k.filter(x => !x.lulus);
+    S.lap = `Selesai diperiksa: ${k.length} kegiatan memenuhi syarat (selesai mulai 10 Desember 2026), ${r.baru} surat baru terbit.` + (tanpa.length ? `<br>Belum ada peserta berketerangan <b>LULUS</b> pada ${tanpa.length} kegiatan: ${tanpa.slice(0, 6).map(x => esc(x.k) + ' (selesai ' + esc(SR.rentang(x.m1, x.m1)) + ')').join('; ')}${tanpa.length > 6 ? ` dan ${tanpa.length - 6} lainnya` : ''}. Isi keterangan Lulus di Input Kegiatan &gt; Nilai &amp; laporan.` : '') + (r.drive ? '' : '<br>Google Drive belum terhubung di perangkat ini: hanya kegiatan yang tersimpan di perangkat yang diperiksa.');
+  } catch (er) { S.lap = esc(M.ramahErr(er)); }
+  S.cek = 0; render();
+}
 if (ADMIN) onAuthStateChanged(auth, u => {
   if (!u) { signInAnonymously(auth).catch(e => { S.err = M.ramahErr(e); render(); }); return; }
   if (S.lis) return; S.lis = 1;

@@ -6641,19 +6641,30 @@ const Surat = {
       for (const id of ((await idbGet("srt-lepas").catch(() => null)) || [])) { try { await this.lepas(id); await idbPut("srt-lepas", ((await idbGet("srt-lepas")) || []).filter(x => x !== id)); } catch (_) { } }
       await this.bebaskan().catch(() => { }); // nomor kegiatan terhapus yang belum sempat dikembalikan
       const sig = (await idbGet("srt-sig2")) || {}, kini = isoOf(new Date()), batas = isoOf(new Date(Date.now() - 400 * 864e5)), list = [];
-      for (const e of EV) {
+      /* 2026-12-26: diperiksa juga kegiatan yang hanya ada di Google Drive (kegiatan Selesai tidak diunduh ulang ke perangkat admin):
+         data.json diambil tanpa foto (cache dbev:<id> sama dengan Database Peserta). Tanda "sudah diperiksa" berlaku per HARI (d), supaya
+         kegiatan yang diperiksa saat belum selesai dicek lagi setelah hari terakhirnya lewat. */
+      const lokal = new Set(EV.map(e => e && e.id)), cand = EV.map(e => ({ e, lok: 1 })).concat(Cloud.ready() ? Cloud.remoteList().filter(r => !lokal.has(r.id)).map(e => ({ e, lok: 0 })) : []);
+      this.rep = { cek: 0, keg: [] };
+      for (const { e, lok } of cand) {
         if (!e || !e.id || TOMBS.has(e.id) || Cloud.gone.has(e.id)) continue;
-        const hr = (e.hari || []).filter(Boolean), m1 = hr[hr.length - 1] || e.tanggal2 || e.tanggal || ""; if (!m1 || hr[0] > kini || m1 < batas) continue; // selesai sebelum MULAI: tetap diperiksa (data() melewatinya) supaya surat yang terlanjur terbit dibuang bila tanggal dimundurkan
-        if (sig[e.id] && sig[e.id].u === e.updated) continue; // tidak berubah sejak diperiksa
-        let ev = e.id === S.id ? S : await idbGet("event:" + e.id); if (!ev || !ev.acara) continue;
+        const hr = (e.hari || []).filter(Boolean), m0 = hr[0] || e.tanggal || "", m1 = hr[hr.length - 1] || e.tanggal2 || e.tanggal || ""; if (!m1 || m0 > kini || m1 < batas) continue; // selesai sebelum MULAI: tetap diperiksa (data() melewatinya) supaya surat yang terlanjur terbit dibuang bila tanggal dimundurkan
+        if (!lok && m1 < this.MULAI && !(sig[e.id] && sig[e.id].s && sig[e.id].s !== "[{},null]")) continue; // kegiatan Drive lama tanpa surat: tidak perlu diunduh
+        if (sig[e.id] && sig[e.id].u === e.updated && sig[e.id].d === kini) continue; // tidak berubah sejak diperiksa hari ini
+        let ev = null;
+        if (lok) ev = e.id === S.id ? S : await idbGet("event:" + e.id);
+        else { const c = await idbGet("dbev:" + e.id).catch(() => null); if (c && c.u === e.updated && c.ev) ev = c.ev; else { try { ev = await Cloud.fetchEvent(e.id, null, true); if (e.updated) idbPut("dbev:" + e.id, { u: e.updated, ev }).catch(() => { }); } catch (_) { ev = null; } } }
+        if (!ev || !ev.acara) continue;
+        this.rep.cek++;
         const W = this.data(ev) || { ps: {}, akhir: m1, meta: null }; // belum ada kelompok yang memenuhi (belum selesai / selesai sebelum MULAI): surat lama (bila ada) dibuang
+        if (W.meta) this.rep.keg.push({ k: W.meta.k, m1: W.akhir, lulus: Object.values(W.ps).filter(w => w.ok).length });
         list.push({ id: e.id, u: e.updated, W }); ev = null;
       }
       list.sort((a, b) => a.W.akhir.localeCompare(b.W.akhir) || String((a.W.meta || {}).m0 || "").localeCompare(String((b.W.meta || {}).m0 || ""))); // urut tanggal selesai: nomor berurutan antar kegiatan
       for (const x of list) {
         const s = JSON.stringify([x.W.ps, x.W.meta]);
-        if (sig[x.id] && sig[x.id].s === s) { sig[x.id].u = x.u; continue; }
-        if (await this.satu(x.id, x.W)) sig[x.id] = { u: x.u, s };
+        if (sig[x.id] && sig[x.id].s === s) { sig[x.id].u = x.u; sig[x.id].d = kini; continue; }
+        if (await this.satu(x.id, x.W)) sig[x.id] = { u: x.u, s, d: kini };
         await idbPut("srt-sig2", sig).catch(() => { });
       }
       await idbPut("srt-sig2", sig).catch(() => { }); this.err = "";
@@ -6718,6 +6729,7 @@ const Surat = {
         if (!kl.committed) continue; const kv = kl.snapshot.val() || {}; if (kv.skl || kv.lock !== this.dev) continue;
         let v = null; const th = w.tt.slice(0, 4), nr = await Pic.batas(d.runTransaction(Pic.r(`dh_surat_no/${th}`), x => { const o = this.ambilNo(x); v = o.v; return o.x; }), 20000);
         if (!nr.committed || !v) { gagal = true; continue; }
+        this.nBaru = (this.nBaru || 0) + 1;
         await Pic.batas(d.set(Pic.r(`dh_surat/${kid}/${pid}`), { ...isi(w), skl: { no: this.nomor("skl", v.skl, w.tt), n: v.skl }, stf: { no: this.nomor("stf", v.stf, w.tt), n: v.stf }, t: Date.now(), u: Date.now() }), 20000);
       } catch (e) { gagal = true; }
     }
@@ -6754,6 +6766,14 @@ const Surat = {
   Cloud.verify();
   Pic.start();
   Surat.start();
+  window.dhSurat = { // tombol "Periksa & terbitkan sekarang" di menu SKL & Sertifikat Sementara (surat/index.html)
+    async jalan(paksa) {
+      for (let i = 0; Surat.busy && i < 240; i++) await sleepMs(500);
+      if (paksa) await idbPut("srt-sig2", {}).catch(() => { });
+      Surat.nBaru = 0; await Surat.jalan();
+      return { err: Surat.err, baru: Surat.nBaru || 0, rep: Surat.rep || null, drive: Cloud.ready() };
+    }
+  };
   if (navigator.webdriver) window.__dhUji = { get S() { return S; }, set S(v) { S = v; }, doSave, applyState, Surat, Aset, renderPages, idbGet, idbPut }; // hanya untuk uji otomatis (Playwright)
   Ev.quick();
   $("#saveSt").textContent = EV.length ? "Pilih kegiatan" : "Tersimpan otomatis";
