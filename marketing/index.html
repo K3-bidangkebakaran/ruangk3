@@ -576,14 +576,8 @@ document.addEventListener('click', async e => {
     else if (a === 'ubahJ') { const j = S.jadwal[b.dataset.id]; S.ed = { id: b.dataset.id, ...JSON.parse(JSON.stringify(j)), jenis: j.jenis || 'lain', prog: [...(j.prog || [])], kelasDamkar: j.kelasDamkar || '', syarat: M.syaratOn(j), tpl: { ...(j.tpl || {}) }, zona: j.zona || 'WITA', tempat: j.tempat || '' }; go('jadwal'); }
     else if (a === 'simpanJ') { b.disabled = true; b.textContent = 'Menyimpan…'; await simpanJadwal(); toast('Jadwal tersimpan. Tampil di semua akun marketing.'); S.ed = null; back(); }
     else if (a === 'hapusJ') {
-      /* Data peserta tidak boleh hilang: kegiatan yang sudah berisi peserta tidak bisa dihapus. Client yang masih kosong (belum ada peserta) ikut dihapus. */
-      const jid = b.dataset.id || (S.ed && S.ed.id), j = S.jadwal[jid]; if (!j) return;
-      const ls = Object.entries(S.links).filter(([, l]) => l && l.jid === jid), np = ls.reduce((x, [, l]) => x + M.pesertaList(l).length, 0);
-      if (np) { S.err = `Kegiatan ini sudah berisi ${np} peserta dari ${ls.length} client, jadi tidak bisa dihapus agar data peserta tidak hilang. Hapus peserta/client-nya dulu bila memang ingin menghapus kegiatan.`; render(); window.scrollTo(0, 0); return; }
-      if (!confirm(`Hapus kegiatan "${j.nama}" (${M.rentang(j.mulai, j.selesai, true)}) dari matriks?${ls.length ? `\n${ls.length} link client yang belum berisi peserta ikut dihapus.` : ''}`)) return;
-      const up = { [`mk_jadwal/${jid}`]: null }; ls.forEach(([k, l]) => { up[`mk_link/${k}`] = null; if (l.rid) up[`mk_ringkas/${jid}/${l.rid}`] = null; });
-      try { await M.withTimeout(update(P(''), up)); } catch (er) { S.err = 'Gagal menghapus kegiatan: ' + (er.message || er); render(); return; }
-      S.sel = ''; const diEdit = S.ed && S.ed.id === jid; S.ed = null; S.err = ''; toast('Kegiatan dihapus.'); if (diEdit) back(); else render();
+      /* 2026-12-26 (permintaan Adrian): kegiatan tidak dihapus dari aplikasi marketing; penghapusan hanya oleh admin web di Rekap Kegiatan Marketing (panel admin). */
+      alert('Untuk menghapus kegiatan silahkan menghubungi Admin Yustina atau Suryana.');
     }
     else if (a === 'simpanUrl') { const u = $('#sUrl').value.trim(); if (u && !/^https:\/\/script\.google(usercontent)?\.com\//.test(u)) { S.err = 'URL harus dari script.google.com (Deploy → Web app).'; render(); return; }
       S.err = ''; if (u) { try { await M.api(u, { action: 'ping' }, 30000); } catch (er) { S.err = 'Apps Script belum menjawab: ' + er.message; render(); return; } }
