@@ -1409,7 +1409,7 @@
 
         <!-- Modal Info Penting / Pengumuman Beranda (pop up peringatan, sumber data dari
              menu admin "Kelola Info Pop Up Beranda" -- dulunya tampil sebagai running text
-             berjalan). Muncul otomatis setiap peserta membuka/kembali ke halaman Beranda.
+             berjalan). Muncul otomatis SEKALI SEHARI per perangkat (rk3_info_hari, lihat tampilkanInfoPenting).
              Gaya visual kartu (ikon lingkaran merah, judul merah tebal, keterangan italic)
              mengikuti referensi tampilan yang diminta Adrian. -->
         <div id="modal-info-penting" class="bg-white rounded-3xl shadow-2xl w-full max-w-lg hidden relative flex-col max-h-[85vh] overflow-hidden z-[1050]">
@@ -7865,8 +7865,16 @@
            sama dengan fitur lama "Running Text"). Dipanggil otomatis: (1) sekali saat data
            pertama kali dimuat di halaman (= membuka halaman Beranda), dan (2) setiap kali
            peserta kembali ke tab Dashboard/Beranda lewat window.switchLmsTab('dashboard'). */
-        window.tampilkanInfoPenting = function() {
+        window.tampilkanInfoPenting = function(paksa) {
             if(!dataRunningTextAll || dataRunningTextAll.length === 0) return;
+            // 2026-12-26 (permintaan Adrian): cukup SEKALI SEHARI per perangkat, tidak setiap refresh / kembali ke Beranda.
+            // Ada pengumuman baru/diubah (tanda isi+waktu berbeda) = tampil lagi hari itu. Disimpan di localStorage rk3_info_hari {d, s}.
+            try {
+                const n = new Date(), hari = n.getFullYear() + '-' + (n.getMonth() + 1) + '-' + n.getDate(), tanda = dataRunningTextAll.map(t => (t.timestamp || '') + ':' + String(t.isi || '').length).join('|');
+                const lalu = JSON.parse(localStorage.getItem('rk3_info_hari') || 'null');
+                if (!paksa && lalu && lalu.d === hari && lalu.s === tanda) return;
+                localStorage.setItem('rk3_info_hari', JSON.stringify({ d: hari, s: tanda }));
+            } catch (e) { /* penyimpanan browser tidak tersedia: tetap ditampilkan */ }
             const list = document.getElementById('modal-info-penting-list');
             if(list) {
                 list.innerHTML = dataRunningTextAll.map((t, idx) => `

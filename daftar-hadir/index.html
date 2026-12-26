@@ -6005,6 +6005,7 @@ const Pic = {
     try {
       for (const id of [...this.drops]) { // kegiatan yang dihapus: hilang dari aplikasi PIC SEKARANG, tetapi hasil & gambar PIC disimpan 30 hari di "Sampah" (bisa dipulihkan)
         await this.d.remove(this.r(`dh_kegiatan/${id}`)); // APK membuang kegiatan yang tidak ada di dh_kegiatan; Apps Script juga melewatinya
+        try { await Surat.lepas(id); } catch (_) { const L0 = (await idbGet("srt-lepas").catch(() => null)) || []; if (!L0.includes(id)) { L0.push(id); idbPut("srt-lepas", L0).catch(() => { }); } } // nomor SKL & Sertifikat Sementara kegiatan ini dipakai lagi oleh kegiatan berikutnya
         const t = Date.now(); try { await this.d.set(this.r(`dh_sampah/${id}`), { t, by: Cloud.dev() }); } catch (_) { } // penanda (aturan Firebase menolak = tetap aman, ada catatan lokal)
         const L = (await idbGet("pic-sampah")) || {}; L[id] = L[id] || t; await idbPut("pic-sampah", L).catch(() => { });
         if (this.wmine) { delete this.wmine[id]; await idbPut("pic-wmine", this.wmine).catch(() => { }); } delete this.hash["wm:" + id]; delete this.hash["wms:" + id];
@@ -6635,6 +6636,8 @@ const Surat = {
     if (this.busy || !navigator.onLine || loadBusy) return; this.busy = true;
     try {
       if (!(await Pic.load())) return;
+      for (const id of ((await idbGet("srt-lepas").catch(() => null)) || [])) { try { await this.lepas(id); await idbPut("srt-lepas", ((await idbGet("srt-lepas")) || []).filter(x => x !== id)); } catch (_) { } }
+      await this.bebaskan().catch(() => { }); // nomor kegiatan terhapus yang belum sempat dikembalikan
       const sig = (await idbGet("srt-sig")) || {}, kini = isoOf(new Date()), batas = isoOf(new Date(Date.now() - 400 * 864e5)), list = [];
       for (const e of EV) {
         if (!e || !e.id || TOMBS.has(e.id) || Cloud.gone.has(e.id)) continue;
@@ -6655,6 +6658,32 @@ const Surat = {
       await idbPut("srt-sig", sig).catch(() => { }); this.err = "";
     } catch (e) { this.err = String((e && e.message) || e); }
     finally { this.busy = false; }
+  },
+  /* Nomor bebas (2026-12-26, permintaan Adrian): nomor kegiatan yang DIHAPUS dikembalikan ke dh_surat_no/{tahun}/bebas/{skl|stf}/n<angka>
+     dan dipakai lagi lebih dulu (terkecil) oleh penerbitan berikutnya, jadi nomor tidak terlompati. Kunci berawalan "n" agar Firebase tidak mengubahnya jadi array. */
+  ambilNo(x) {
+    const o = { ...(x || {}) }, b = { skl: { ...((o.bebas && o.bebas.skl) || {}) }, stf: { ...((o.bebas && o.bebas.stf) || {}) } }, v = {};
+    ["skl", "stf"].forEach(j => {
+      const ks = Object.keys(b[j]).map(k => +k.slice(1)).filter(n => n > 0 && n <= (+o[j] || 0)).sort((p, q) => p - q);
+      if (ks.length) { v[j] = ks[0]; delete b[j]["n" + ks[0]]; } else { o[j] = (+o[j] || 0) + 1; v[j] = o[j]; }
+    });
+    o.bebas = (Object.keys(b.skl).length || Object.keys(b.stf).length) ? b : null; o.t = Date.now();
+    return { x: o, v };
+  },
+  async lepas(kid) { // kegiatan dihapus: surat dibuang, nomornya dikembalikan (antrean srt-bebas tahan gagal/offline)
+    const d = Pic.d, cur = (await Pic.batas(d.get(Pic.r(`dh_surat/${kid}`)), 20000)).val() || {}, Q = (await idbGet("srt-bebas")) || [];
+    Object.keys(cur).forEach(pid => { const c = cur[pid]; if (pid === "_" || !c) return; ["skl", "stf"].forEach(j => { const no = c[j] && c[j].no, n = +(c[j] && c[j].n); const th = /\/(\d{4})$/.exec(String(no || "")); if (n && th) Q.push({ th: th[1], j, n }); }); });
+    await idbPut("srt-bebas", Q);
+    if (Object.keys(cur).length) await Pic.batas(d.remove(Pic.r(`dh_surat/${kid}`)), 20000);
+    await this.bebaskan();
+  },
+  async bebaskan() {
+    const Q = (await idbGet("srt-bebas").catch(() => null)) || []; if (!Q.length) return;
+    const per = {}; Q.forEach(q => { (per[q.th] = per[q.th] || []).push(q); });
+    for (const [th, l] of Object.entries(per)) {
+      const r = await Pic.batas(Pic.d.runTransaction(Pic.r(`dh_surat_no/${th}`), x => { const o = { ...(x || {}) }, b = { skl: { ...((o.bebas && o.bebas.skl) || {}) }, stf: { ...((o.bebas && o.bebas.stf) || {}) } }; l.forEach(q => { if (q.n <= (+o[q.j] || 0)) b[q.j]["n" + q.n] = true; }); o.bebas = b; o.t = Date.now(); return o; }), 20000);
+      if (r.committed) { const sisa = ((await idbGet("srt-bebas")) || []).filter(q => !l.some(z => z.th === q.th && z.j === q.j && z.n === q.n)); await idbPut("srt-bebas", sisa); }
+    }
   },
   async satu(kid, W) {
     const d = Pic.d, cur = (await Pic.batas(d.get(Pic.r(`dh_surat/${kid}`)), 20000)).val() || {}, up = {};
@@ -6677,9 +6706,8 @@ const Surat = {
       try {
         const kl = await Pic.batas(d.runTransaction(Pic.r(`dh_surat/${kid}/${pid}`), x => (x && (x.skl || (x.lock && x.lock !== this.dev && Date.now() - (x.lockT || 0) < 120000))) ? undefined : { ...(x || {}), lock: this.dev, lockT: Date.now() }), 20000);
         if (!kl.committed) continue; const kv = kl.snapshot.val() || {}; if (kv.skl || kv.lock !== this.dev) continue;
-        const th = w.tt.slice(0, 4), nr = await Pic.batas(d.runTransaction(Pic.r(`dh_surat_no/${th}`), x => ({ skl: ((x && x.skl) || 0) + 1, stf: ((x && x.stf) || 0) + 1, t: Date.now() })), 20000);
-        if (!nr.committed) { gagal = true; continue; }
-        const v = nr.snapshot.val();
+        let v = null; const th = w.tt.slice(0, 4), nr = await Pic.batas(d.runTransaction(Pic.r(`dh_surat_no/${th}`), x => { const o = this.ambilNo(x); v = o.v; return o.x; }), 20000);
+        if (!nr.committed || !v) { gagal = true; continue; }
         await Pic.batas(d.set(Pic.r(`dh_surat/${kid}/${pid}`), { ...isi(w), skl: { no: this.nomor("skl", v.skl, w.tt), n: v.skl }, stf: { no: this.nomor("stf", v.stf, w.tt), n: v.stf }, t: Date.now(), u: Date.now() }), 20000);
       } catch (e) { gagal = true; }
     }
@@ -6716,7 +6744,7 @@ const Surat = {
   Cloud.verify();
   Pic.start();
   Surat.start();
-  if (navigator.webdriver) window.__dhUji = { get S() { return S; }, set S(v) { S = v; }, doSave, applyState, Surat, Aset, renderPages }; // hanya untuk uji otomatis (Playwright)
+  if (navigator.webdriver) window.__dhUji = { get S() { return S; }, set S(v) { S = v; }, doSave, applyState, Surat, Aset, renderPages, idbGet, idbPut }; // hanya untuk uji otomatis (Playwright)
   Ev.quick();
   $("#saveSt").textContent = EV.length ? "Pilih kegiatan" : "Tersimpan otomatis";
 })();
