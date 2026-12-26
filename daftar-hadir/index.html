@@ -6606,7 +6606,7 @@ const Pic = {
    0001/S-KL/LPMI/<bulan romawi>/<tahun> dan 0001/STF/LPMI/..., bulan & tahun = hari terakhir kegiatan. Penghitung dh_surat_no/{tahun}
    {skl, stf} (transaksi), data per peserta dh_surat/{kid}/{pid} (kecil, tanpa NIK; dipakai menu web surat/ dan aplikasi marketing,
    PDF disusun di perangkat oleh surat/surat.js). Nomor yang sudah terbit TIDAK berubah: nama/instansi/kegiatan yang dikoreksi ikut
-   diperbarui, peserta yang batal lulus ditandai `cabut` (nomor tetap dicadangkan, aktif lagi bila lulus lagi). Berjalan di perangkat admin
+   diperbarui, peserta yang batal lulus / dihapus: surat dibuang & nomornya dipakai ulang (nomor bebas). Berjalan di perangkat admin
    (panel Daftar Hadir terbuka); klaim per peserta lewat transaksi agar dua perangkat tidak menerbitkan dobel. */
 const Surat = {
   ROM: ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"], dev: uid(), busy: false, t: null, err: "",
@@ -6691,15 +6691,24 @@ const Surat = {
     const ada = Object.keys(cur).some(k => k !== "_") || Object.values(W.ps).some(w => w.ok);
     if (!ada) return true; // belum ada peserta lulus: tidak ada yang ditulis
     if (!sama(cur._, W.meta)) up[`dh_surat/${kid}/_`] = W.meta;
-    Object.keys(cur).forEach(pid => { if (pid !== "_" && !W.ps[pid] && cur[pid] && cur[pid].skl && !cur[pid].cabut) up[`dh_surat/${kid}/${pid}/cabut`] = true; }); // peserta dihapus dari kegiatan
+    /* 2026-12-26 (permintaan Adrian): peserta yang dihapus dari kegiatan / tidak lulus lagi (termasuk tanda `cabut` lama) -> suratnya dibuang
+       dan nomornya dikembalikan ke nomor bebas SEBELUM penerbitan baru, jadi nomor tidak terlompati. Lulus lagi = mendapat nomor baru. */
+    const lepas = Object.keys(cur).filter(pid => pid !== "_" && cur[pid] && (cur[pid].skl || cur[pid].stf) && (!W.ps[pid] || !W.ps[pid].ok || cur[pid].cabut));
+    if (lepas.length) {
+      const Q = (await idbGet("srt-bebas").catch(() => null)) || [], rm = {};
+      lepas.forEach(pid => { const c = cur[pid]; rm[`dh_surat/${kid}/${pid}`] = null; ["skl", "stf"].forEach(j => { const n = +(c[j] && c[j].n), th = /\/(\d{4})$/.exec(String((c[j] && c[j].no) || "")); if (n && th) Q.push({ th: th[1], j, n }); }); });
+      await Pic.batas(d.update(d.ref(Pic.db, Pic.ROOT), rm), 20000); // gagal = dilempar, diulang di putaran berikutnya (nomor belum dibebaskan)
+      await idbPut("srt-bebas", Q); lepas.forEach(pid => { delete cur[pid]; });
+      await this.bebaskan().catch(() => { });
+    }
     let gagal = false;
     const urut = Object.entries(W.ps).sort((a, b) => a[1].k.localeCompare(b[1].k) || a[1].n.localeCompare(b[1].n));
     for (const [pid, w] of urut) {
       const c = cur[pid];
       if (c && c.skl && c.stf) { // sudah terbit: nomor tetap, data ikut koreksi
-        const nv = { ...c, ...isi(w), cabut: w.ok ? null : true }; delete nv.lock; delete nv.lockT;
-        const a1 = { ...c }, b1 = { ...nv }; delete a1.u; delete b1.u; if (b1.cabut == null) delete b1.cabut;
-        if (!sama(Object.entries(a1).sort(), Object.entries(b1).sort())) { nv.u = Date.now(); if (nv.cabut == null) delete nv.cabut; up[`dh_surat/${kid}/${pid}`] = nv; }
+        const nv = { ...c, ...isi(w) }; delete nv.lock; delete nv.lockT; delete nv.cabut;
+        const a1 = { ...c }, b1 = { ...nv }; delete a1.u; delete b1.u;
+        if (!sama(Object.entries(a1).sort(), Object.entries(b1).sort())) { nv.u = Date.now(); up[`dh_surat/${kid}/${pid}`] = nv; }
         continue;
       }
       if (!w.ok) continue;
