@@ -5977,7 +5977,7 @@ document.addEventListener("focusin", e => { if (e.target && e.target.id === "f-p
 const Pic = {
   CFG: { apiKey: "AIzaSyA2ow2lR4Z3lX7zBcZC5Xg3eWlDm7KNAAg", authDomain: "portal-k3-bidang-kebakaran.firebaseapp.com", databaseURL: "https://portal-k3-bidang-kebakaran-default-rtdb.asia-southeast1.firebasedatabase.app", projectId: "portal-k3-bidang-kebakaran", storageBucket: "portal-k3-bidang-kebakaran.firebasestorage.app", messagingSenderId: "497833559757", appId: "1:497833559757:web:01c2de15cd5f56dbb18b84" },
   ROOT: "artifacts/k3-kebakaran-app-v5/public/data",
-  healed: new Set(), mTry: {}, mMiss: 0, mOrphan: 0, ready: false, initP: null, d: null, db: null, dirty: new Set(), hash: {}, drops: [], err: "", pulling: false, t: null, pt: null, q: Promise.resolve(), nPull: 0,
+  healed: new Set(), mTry: {}, mMiss: 0, mOrphan: 0, mOrphanP: new Set(), ready: false, initP: null, d: null, db: null, dirty: new Set(), hash: {}, drops: [], err: "", pulling: false, t: null, pt: null, q: Promise.resolve(), nPull: 0,
   r(p) { return this.d.ref(this.db, `${this.ROOT}/${p}`); },
   async load() {
     if (this.initP) return this.initP;
@@ -6250,7 +6250,7 @@ const Pic = {
         const media = await this.mediaFor(kid, all[kid], force);
         await this.lock(kid, async () => {
         const ev = kid === S.id ? S : normalize(await idbGet("event:" + kid));
-        this.mMiss = 0; this.mOrphan = 0; const n = this.merge(ev, all[kid], media, upd); rep.orphan = (rep.orphan || 0) + this.mOrphan;
+        this.mMiss = 0; this.mOrphan = 0; this.mOrphanP = new Set(); const n = this.merge(ev, all[kid], media, upd); rep.orphan = (rep.orphan || 0) + this.mOrphan; if (this.mOrphanP.size) (rep.orphanK = rep.orphanK || []).push(`${(ev.acara && ev.acara.kegiatan) || kid}${ev.acara && ev.acara.tanggal ? " (" + ev.acara.tanggal + ")" : ""}: ${this.mOrphanP.size} peserta`);
         ev.pic = { ...(ev.pic || {}), msig: this.mMiss && ((this.mTry[kid] = (this.mTry[kid] || 0) + 1) <= 4) ? "x" : sig }; // ada gambar tercatat PIC yang belum terbaca dari server: dicoba lagi (maks. 4x) pada penarikan berikutnya
         total += n; rep.periksa++; if (n) { rep.ubah++; const jk = jenisOf(ev.acara) || "lain"; rep.jenis[jk] = (rep.jenis[jk] || 0) + 1; }
         if (kid === S.id) { if (n) changed(); else save(); renderTtdTab(); renderFoto(); renderTtd(); if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest("#lapBox")) fillLap(); }
@@ -6641,8 +6641,8 @@ const Pic = {
         Object.entries(x.nr || {}).forEach(([d, rr]) => nrSet(LP.nr, d, rr));
         Object.entries(x.nrk || {}).forEach(([kk0, D]) => { const kk = B3_KK[kk0] || kk0, kl = kelasList(a).find(l => kelasKey(l) === kk); if (kl) Object.entries(D || {}).forEach(([d, rr]) => nrSet(nrD(LP, kl), d, rr)); }); // narasumber per alat
       }
-      Object.entries(h.hadir || {}).forEach(([pid, days]) => { const p = by.get(pid); if (!p) { this.mOrphan++; return; } Object.keys(days || {}).forEach(d => { const u = media[`s_${pid}_${d}`]; if (!u && hari.includes(d) && !(p.ttd && p.ttd[d])) this.mMiss++; if (u && hari.includes(d) && (!p.ttd || p.ttd[d] !== u)) { p.ttd = p.ttd || {}; p.ttd[d] = u; n++; } }); });
-      Object.keys(h.foto || {}).forEach(pid => { const p = by.get(pid), u = media["f_" + pid]; if (!p) this.mOrphan++; if (p && !u && !p.foto) this.mMiss++; if (p && u && p.foto !== u) { p.foto = u; n++; } });
+      Object.entries(h.hadir || {}).forEach(([pid, days]) => { const p = by.get(pid); if (!p) { this.mOrphan++; this.mOrphanP.add(pid); return; } Object.keys(days || {}).forEach(d => { const u = media[`s_${pid}_${d}`]; if (!u && hari.includes(d) && !(p.ttd && p.ttd[d])) this.mMiss++; if (u && hari.includes(d) && (!p.ttd || p.ttd[d] !== u)) { p.ttd = p.ttd || {}; p.ttd[d] = u; n++; } }); });
+      Object.keys(h.foto || {}).forEach(pid => { const p = by.get(pid), u = media["f_" + pid]; if (!p) { this.mOrphan++; this.mOrphanP.add(pid); } if (p && !u && !p.foto) this.mMiss++; if (p && u && p.foto !== u) { p.foto = u; n++; } });
       FOTO_KEYS.slice(1).forEach(fk => Object.keys(h[fk] || {}).forEach(pid => { const p = by.get(pid), u = media["f" + fk.slice(4) + "_" + pid]; if (p && !u && !p[fk]) this.mMiss++; if (p && u && p[fk] !== u) { p[fk] = u; n++; } }));
       if (h.ttdPic) last = h;
     }
@@ -6734,7 +6734,7 @@ const Pic = {
     toast("Menarik semua hasil & dokumentasi dari PIC…"); await this.flush(); const bn = await this.bersihkan(true);
     if (Cloud.ready()) { try { await Cloud.reconcile(true); await new Promise(r => setTimeout(r, 300)); for (let i = 0; i < 240 && Cloud.alBusy; i++) await new Promise(r => setTimeout(r, 500)); } catch (_) { } } // semua kegiatan di Drive ikut diunduh dulu supaya hasil PIC bisa digabung ke semuanya
     const n = await this.pullAll(true, true), r = this.rep || {};
-    if (r.periksa != null && !this.err) { const NM = { damkar: "Penanggulangan Kebakaran", angkat: "PAPA", b3: "Lingkungan Kerja B3", ptp: "PTP", pubt: "PUBT", kesehatan: "Kesehatan Kerja", ketinggian: "Ketinggian", listrik: "Listrik", konstruksi: "Konstruksi", lain: "Lainnya" }; toast(`Selesai menarik hasil PIC: ${r.periksa} kegiatan diperiksa, ${r.ubah} mendapat data baru` + (r.ubah ? " (" + Object.keys(r.jenis).map(k => `${NM[k] || k} ${r.jenis[k]}`).join(", ") + ")" : "") + (r.tanpaPerangkat ? `. ${r.tanpaPerangkat} kegiatan punya hasil PIC tetapi belum ada di perangkat ini (dibuat di admin lain, mis. LPMI01). Hubungkan Google Drive yang sama lalu tekan “Samakan sekarang”, supaya kegiatannya terunduh dan hasil PIC bisa digabung.` : ".")); if (r.orphan) toast(`Perhatian: ${r.orphan} foto/TTD dari PIC tidak cocok dengan daftar peserta di perangkat ini (daftar peserta berbeda dengan yang dilihat PIC, mis. diimpor ulang di admin lain). Samakan Drive lalu kirim ulang kegiatan ke PIC.`); }
+    if (r.periksa != null && !this.err) { const NM = { damkar: "Penanggulangan Kebakaran", angkat: "PAPA", b3: "Lingkungan Kerja B3", ptp: "PTP", pubt: "PUBT", kesehatan: "Kesehatan Kerja", ketinggian: "Ketinggian", listrik: "Listrik", konstruksi: "Konstruksi", lain: "Lainnya" }; toast(`Selesai menarik hasil PIC: ${r.periksa} kegiatan diperiksa, ${r.ubah} mendapat data baru` + (r.ubah ? " (" + Object.keys(r.jenis).map(k => `${NM[k] || k} ${r.jenis[k]}`).join(", ") + ")" : "") + (r.tanpaPerangkat ? `. ${r.tanpaPerangkat} kegiatan punya hasil PIC tetapi belum ada di perangkat ini (dibuat di admin lain, mis. LPMI01). Hubungkan Google Drive yang sama lalu tekan “Samakan sekarang”, supaya kegiatannya terunduh dan hasil PIC bisa digabung.` : ".")); if (r.orphan) { const L = r.orphanK || []; toast(`Perhatian: ${r.orphan} foto/TTD dari PIC milik peserta yang TIDAK ADA lagi di daftar peserta kegiatan ini (peserta dihapus / daftar diimpor ulang setelah PIC mengisi). Data PIC tetap aman di server, hanya tidak digabung. ` + (L.length ? "Kegiatan: " + L.slice(0, 4).join("; ") + (L.length > 4 ? ` dan ${L.length - 4} lainnya` : "") + "." : "")); try { console.info("[PIC] peserta tidak cocok:", L); } catch (_) { } } }
     if (bn) toast(bn === 1 ? "Satu kegiatan lama/ganda dibuang dari aplikasi PIC." : `${bn} kegiatan lama/ganda dibuang dari aplikasi PIC.`);
     if (!n && !this.err) toast(S.acara.kegiatan ? "Kegiatan terkirim ke aplikasi PIC. Belum ada hasil baru dari PIC." : "Belum ada hasil baru dari PIC.");
   }
