@@ -898,7 +898,7 @@ const Word = (() => {
       + pj(r("Jumlah peserta yang terdaftar dalam kegiatan pembinaan sebanyak ") + b(`${P.nPes} (${terbilang(P.nPes)}) orang`) + r(", dan seluruh peserta hadir sebanyak ") + b(`${P.nHadir} (${terbilang(P.nHadir)}) orang`) + r(" sesuai dengan daftar hadir yang telah ditetapkan."))
       + pj(r("Demikian Berita Acara Pelaksanaan Kegiatan ini dibuat sebagai bukti telah dilaksanakannya Kompetensi Bimbingan Sertifikasi serta untuk memenuhi persyaratan administrasi yang berlaku. Berita acara ini ditandatangani secara bersama-sama oleh para pihak yang terkait, yaitu ") + b("PJK3 PT. Lintas Pengembangan Manajemen Indonesia") + r(" dan ") + b("Dinas Tenaga Kerja dan Transmigrasi") + r(" sesuai dengan kewenangan masing-masing."))
       + D.table(W.map(tw), D.row(C(0, D.par(r("No."))) + C(1, D.par(r("Unsur Pelaksana :"))) + C(2, D.par(r("Nama"))) + C(3, D.par(r("Tanda tangan/Stamp"))))
-        + row("1.", D.par(r("Evaluator :")), nm(up2(P.evT.n), evI), D.par(""))
+        + row("1.", D.par(r("Evaluator :")), nm(up2(P.evT.n), evI), D.par(b("Online"), { jc: "center" }))
         + row("2.", D.par(r("Penyelenggara :")), nm("CHRISTIEN CHANDRA", "Direktur"), im(ctx.ttdDir))
         + row("3", D.par(r("PIC Kegiatan yang Bertugas")), nm(up2(P.pic), "PJK3 PT.LPMI"), im(P.picTtd))
         + row("4.", D.par(r("Mengetahui :")) + D.par(r("Dinas Tenaga Kerja dan Transmigrasi" + prov)), D.par(b(up2(P.s1n)), { jc: "center" }) + (P.s1nip ? D.par(b("NIP. " + P.s1nip), { jc: "center" }) : "") + D.par(b("Pengawasan Ketenagakerjaan"), { jc: "center" }), im(P.s1ttd))

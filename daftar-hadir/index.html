@@ -2107,7 +2107,7 @@ function renderSet(S) { // S = kegiatan (atau kegiatan turunan satu kelas); menu
       <p>Jumlah peserta yang terdaftar dalam kegiatan pembinaan sebanyak <b>${P.nPes} (${terbilang(P.nPes)}) orang</b>, dan seluruh peserta hadir sebanyak <b>${P.nHadir} (${terbilang(P.nHadir)}) orang</b> sesuai dengan daftar hadir yang telah ditetapkan.</p>
       <p>Demikian Berita Acara Pelaksanaan Kegiatan ini dibuat sebagai bukti telah dilaksanakannya Kompetensi Bimbingan Sertifikasi serta untuk memenuhi persyaratan administrasi yang berlaku. Berita acara ini ditandatangani secara bersama-sama oleh para pihak yang terkait, yaitu <b>PJK3 PT. Lintas Pengembangan Manajemen Indonesia</b> dan <b>Dinas Tenaga Kerja dan Transmigrasi</b> sesuai dengan kewenangan masing-masing.</p>
       <table class="ba">${colg([10, 42, 82, 48])}<tr><td>No.</td><td>Unsur Pelaksana :</td><td>Nama</td><td>Tanda tangan/Stamp</td></tr>
-      <tr class="b"><td>1.</td><td>Evaluator :</td><td class="n">${x(up(P.evT.n))}<br>${x(up(P.evT.i))}${/kemnaker/i.test(P.evT.i) && !/ri$/i.test(P.evT.i) ? " RI" : ""}</td><td></td></tr>
+      <tr class="b"><td>1.</td><td>Evaluator :</td><td class="n">${x(up(P.evT.n))}<br>${x(up(P.evT.i))}${/kemnaker/i.test(P.evT.i) && !/ri$/i.test(P.evT.i) ? " RI" : ""}</td><td class="sg"><b>Online</b></td></tr>
       <tr class="b"><td>2.</td><td>Penyelenggara :</td><td class="n">CHRISTIEN CHANDRA<br>Direktur</td><td class="sg">${img(ttdDir, "TTD Direktur")}</td></tr>
       <tr class="b"><td>3</td><td>PIC Kegiatan yang Bertugas</td><td class="n">${x(up(P.pic))}<br>PJK3 PT.LPMI</td><td class="sg">${img(P.picTtd, "TTD PIC")}</td></tr>
       <tr class="b"><td>4.</td><td>Mengetahui :<br>Dinas Tenaga Kerja dan Transmigrasi${P.prov ? " Provinsi " + esc(P.prov) : ""}</td><td class="n">${x(up(P.s1n))}${P.s1nip ? "<br>NIP. " + esc(P.s1nip) : ""}<br>Pengawasan Ketenagakerjaan</td><td class="sg">${img(P.s1ttd, "TTD Pengawas")}</td></tr>
@@ -4740,7 +4740,7 @@ const Word = (() => {
       + pj(r("Jumlah peserta yang terdaftar dalam kegiatan pembinaan sebanyak ") + b(`${P.nPes} (${terbilang(P.nPes)}) orang`) + r(", dan seluruh peserta hadir sebanyak ") + b(`${P.nHadir} (${terbilang(P.nHadir)}) orang`) + r(" sesuai dengan daftar hadir yang telah ditetapkan."))
       + pj(r("Demikian Berita Acara Pelaksanaan Kegiatan ini dibuat sebagai bukti telah dilaksanakannya Kompetensi Bimbingan Sertifikasi serta untuk memenuhi persyaratan administrasi yang berlaku. Berita acara ini ditandatangani secara bersama-sama oleh para pihak yang terkait, yaitu ") + b("PJK3 PT. Lintas Pengembangan Manajemen Indonesia") + r(" dan ") + b("Dinas Tenaga Kerja dan Transmigrasi") + r(" sesuai dengan kewenangan masing-masing."))
       + D.table(W.map(tw), D.row(C(0, D.par(r("No."))) + C(1, D.par(r("Unsur Pelaksana :"))) + C(2, D.par(r("Nama"))) + C(3, D.par(r("Tanda tangan/Stamp"))))
-        + row("1.", D.par(r("Evaluator :")), nm(up2(P.evT.n), evI), D.par(""))
+        + row("1.", D.par(r("Evaluator :")), nm(up2(P.evT.n), evI), D.par(b("Online"), { jc: "center" }))
         + row("2.", D.par(r("Penyelenggara :")), nm("CHRISTIEN CHANDRA", "Direktur"), im(ctx.ttdDir))
         + row("3", D.par(r("PIC Kegiatan yang Bertugas")), nm(up2(P.pic), "PJK3 PT.LPMI"), im(P.picTtd))
         + row("4.", D.par(r("Mengetahui :")) + D.par(r("Dinas Tenaga Kerja dan Transmigrasi" + prov)), D.par(b(up2(P.s1n)), { jc: "center" }) + (P.s1nip ? D.par(b("NIP. " + P.s1nip), { jc: "center" }) : "") + D.par(b("Pengawasan Ketenagakerjaan"), { jc: "center" }), im(P.s1ttd))
