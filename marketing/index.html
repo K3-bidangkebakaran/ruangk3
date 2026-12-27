@@ -268,7 +268,7 @@ function vMatriks() {
       <div class="tabs">${[0, 1, 2, 3].map(q => `<button type="button" data-a="q" data-q="${q}" aria-pressed="${S.q === q}">${M.BLN[q * 3]}\u2013${M.BLN[q * 3 + 2]}</button>`).join('')}</div>
       ${nama.length ? `<table class="mx"><thead><tr><th scope="col">Kegiatan</th>${m3.map(m => `<th scope="col">${M.BLN[m]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>` : '<p class="muted">Belum ada jadwal. Tekan <b>Buat jadwal</b>.</p>'}
       ${j ? `<section class="detail" aria-live="polite"><div style="display:flex;flex-direction:column;gap:4px"><h2>${esc(j.nama)}</h2><span class="muted">${esc(M.rentang(j.mulai, j.selesai))}${j.tempat ? ' · ' + esc(j.tempat) : ''}. ${lj.length} client, ${np} peserta. Tampil di semua akun marketing.</span></div>
-        <div class="row"><button class="btn out sm" type="button" data-a="ubahJ" data-id="${j.id}">${ic.edit} Edit</button><button class="btn out sm bad" type="button" data-a="hapusJ" data-id="${j.id}">${ic.del} Hapus</button><button class="btn sm" type="button" data-a="go" data-s="peserta" data-jid="${j.id}">Lihat peserta</button></div>${runBox(j, lj, np)}</section>` : ''}
+        <div class="row"><button class="btn out sm" type="button" data-a="ubahJ" data-id="${j.id}">${ic.edit} Edit</button><button class="btn out sm bad" type="button" data-a="hapusJ" data-id="${j.id}">${ic.del} Hapus</button><button class="btn out sm" type="button" data-a="go" data-s="client" data-jid="${j.id}">Client &amp; link</button><button class="btn sm" type="button" data-a="go" data-s="peserta" data-jid="${j.id}">Lihat peserta</button></div>${runBox(j, lj, np)}</section>` : ''}
     </main><div class="foot"><button class="btn" type="button" data-a="baruJ">Buat jadwal</button></div>`;
 }
 /* Tombol Running (koordinator): kirim kegiatan ke Input Kegiatan Daftar Hadir PJK3 LPMI atau PJK3 LPMI JAWA BARAT (lewat mk_runreq, diproses panel admin web) */
@@ -385,12 +385,12 @@ function vClient(c) {
   const j = S.jadwal[c.jid]; if (!j) return `${hd('Client')}<main class="main"><p class="muted">Jadwal tidak ditemukan.</p></main>`;
   const ada = linksJ(c.jid), dr = S.draft[c.jid] || [], tut = M.tertutup({ tutup: M.tutupDari(j.mulai, j.zona) });
   return `${hd('Client untuk jadwal ini', '', 'Kembali ke pilihan jadwal')}${stripJ(j, `<button type="button" data-a="go" data-s="peserta" data-jid="${c.jid}">Peserta</button>`)}
-    <main class="main" style="gap:24px">${errBox()}${tut ? '<div class="warn-note">H-1: link client untuk jadwal ini sudah ditutup. Peserta baru diisi oleh Anda lewat menu Peserta.</div>' : ''}
+    <main class="main" style="gap:24px">${errBox()}${tut ? '<div class="warn-note">H-1: link client untuk jadwal ini sudah ditutup. Peserta baru diisi oleh Anda lewat menu Peserta.</div>' : ''}${koor() ? '<p class="muted" style="margin:0">Sebagai koordinator Anda bisa membuat client &amp; link sendiri (tercatat atas nama Anda) dan menambah peserta di client mana pun lewat Semua peserta → Tambah peserta.</p>' : ''}
       <div class="fl"><label class="lb" for="cTempel" style="font-size:16px">Tempel daftar perusahaan</label><span class="hint">Salin dari Excel atau WhatsApp, satu perusahaan per baris.</span>
         <textarea class="in up" id="cTempel" rows="3" placeholder="PT PERTAMA&#10;PT KEDUA&#10;PT KETIGA">${esc(S.teks || '')}</textarea>
         <button class="btn out" type="button" data-a="masukkan" style="height:48px;font-size:16px">Masukkan ke daftar</button><span class="okc" aria-live="polite" style="font-size:14px">${esc(S.msg)}</span></div>
       <section style="display:flex;flex-direction:column;gap:10px"><h2 style="font-size:16px">${ada.length + dr.length} perusahaan</h2>
-        ${ada.length + dr.length ? `<div class="card">${ada.map(l => { const n = M.pesertaList(l).length; return `<div class="ptl top-on"><div class="ptl-a"><span>${esc(l.pt)}<small>${n ? n + ' peserta' : 'Link sudah dibuat'}</small>${subTag(l)}</span>${n ? '' : `<button type="button" class="x" data-a="hapusL" data-k="${l.key}" aria-label="Hapus ${esc(l.pt)}">${ic.x}</button>`}</div>${topEdit(l)}</div>`; }).join('')}
+        ${ada.length + dr.length ? `<div class="card">${ada.map(l => { const n = M.pesertaList(l).length; return `<div class="ptl top-on"><div class="ptl-a"><span>${esc(l.pt)}<small>${n ? n + ' peserta' : 'Link sudah dibuat'}${koor() && l.mkNama ? ' · Marketing: ' + esc(l.mkNama) : ''}</small>${subTag(l)}</span>${n ? '' : `<button type="button" class="x" data-a="hapusL" data-k="${l.key}" aria-label="Hapus ${esc(l.pt)}">${ic.x}</button>`}</div>${topEdit(l)}</div>`; }).join('')}
           ${dr.map((n, i) => `<div class="ptl"><span>${esc(n)}<small>Belum ada link</small></span><button type="button" class="x" data-a="hapusD" data-i="${i}" aria-label="Hapus ${esc(n)}">${ic.x}</button></div>`).join('')}</div>` : ''}</section>
     </main>
     <div class="foot"><span class="muted c">${ada.length + dr.length ? 'Jumlah peserta mengikuti data yang diisi client' : 'Tempel minimal satu nama perusahaan'}</span><button class="btn" type="button" data-a="buatLink"${ada.length + dr.length && !S.sibuk ? '' : ' disabled'}>${dr.length ? `Buat link client (${dr.length} baru)` : 'Lihat link client'}</button></div>`;
@@ -467,7 +467,7 @@ function vPeserta(c) {
       ${tut && !K ? '<div class="warn-note"><b>H-1: link client sudah ditutup.</b> Peserta baru dan data yang kurang sekarang diisi oleh Anda.</div>' : ''}
       <div class="kunci">${ic.lock}<span>${K ? 'Hanya koordinator yang melihat NIK semua peserta.' : 'NIK peserta marketing lain disembunyikan.'}</span></div>
       ${grup.length ? grup.map(isiG).join('') : '<p class="muted">Belum ada client di jadwal ini.</p>'}</main>
-    <div class="foot">${!K && linksJ(c.jid).length && tut ? `<button class="btn out" type="button" data-a="tambahP" data-jid="${c.jid}">Tambah peserta</button>` : ''}${K ? '' : `<button class="btn out" type="button" data-a="go" data-s="client" data-jid="${c.jid}" style="${tut ? 'display:none' : ''}">Kelola client &amp; link</button>`}<button class="btn" type="button" data-a="unduhX" data-jid="${c.jid}">${K ? 'Unduh data semua peserta' : 'Unduh data peserta saya'}</button></div>`;
+    <div class="foot">${linksJ(c.jid).length && (tut || K) ? `<button class="btn out" type="button" data-a="tambahP" data-jid="${c.jid}">Tambah peserta</button>` : ''}<button class="btn out" type="button" data-a="go" data-s="client" data-jid="${c.jid}" style="${tut && !K ? 'display:none' : ''}">Kelola client &amp; link</button><button class="btn" type="button" data-a="unduhX" data-jid="${c.jid}">${K ? 'Unduh data semua peserta' : 'Unduh data peserta saya'}</button></div>`;
 }
 function vPDetail(c) {
   const l = S.links[c.k], p = l && (l.peserta || {})[c.pid]; if (!p) return `${hd('Peserta')}<main class="main"><p class="muted">Peserta tidak ditemukan.</p></main>`;
@@ -665,7 +665,7 @@ document.addEventListener('click', async e => {
     else if (a === 'srt') unduhSurat(b);
     else if (a === 'tutupV') { const v = b.closest('.viewer'); if (v._u) URL.revokeObjectURL(v._u); v.remove(); }
     else if (a === 'tambahP') { // pilih perusahaan lalu formulir (H-1: diisi marketing)
-      const ls = linksJ(b.dataset.jid).filter(l => l.mk === S.me.uid); if (!ls.length) return;
+      const ls = linksJ(b.dataset.jid).filter(l => koor() || l.mk === S.me.uid); if (!ls.length) return; // koordinator: semua client jadwal ini (2026-12-27)
       let l = ls[0]; if (ls.length > 1) { const pil = prompt('Peserta untuk perusahaan mana?\n' + ls.map((x, i) => `${i + 1}. ${x.pt}`).join('\n'), '1'); if (!pil) return; l = ls[(+pil || 1) - 1] || ls[0]; }
       go('pform', { k: l.key, pid: push(child(P('mk_link'), l.key)).key });
     }
