@@ -27,7 +27,7 @@ const st = html.indexOf('/* ---------- A4 pages (output) ---------- */'), en = h
 let css = html.slice(st, en);
 css = css.replace(/^#pages\{[^}]*\}\n/m, '').replace(/@media screen\{[\s\S]*?\n\}\n/, '').replace(/^#pages\.hide-[^\n]*\n/m, '');
 css = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\n{2,}/g, '\n').trim();
-const EXPORT = ['renderSet', 'kelasGroups', 'rdOn', 'kelasKey', 'hariList', 'fotoDua', 'isB3', 'jenisOf', 'hariTanggal', 'waktu', 'lapTexts', 'nrKeys', 'nrOff', 'nrEf', 'naraNew', 'NR_KEY', 'Word', 'hariPendek', 'fmtTglPendek', 'LAP_QR', 'safeName', 'judulDasar'].filter(n => got.has(n));
+const EXPORT = ['renderSet', 'kelasGroups', 'rdOn', 'kelasKey', 'hariList', 'fotoDua', 'isB3', 'jenisOf', 'hariTanggal', 'waktu', 'lapTexts', 'nrKeys', 'nrOff', 'nrEf', 'naraNew', 'NR_KEY', 'Word', 'hariPendek', 'fmtTglPendek', 'LAP_QR', 'safeName', 'judulDasar', 'ahliNilai'].filter(n => got.has(n));
 const out = `/* DIBUAT OTOMATIS oleh pic/tools/build-wrd.js dari daftar-hadir/index.html — JANGAN diedit manual (ubah kode di website lalu jalankan ulang).
    Isi: kode pembuat halaman laporan (Daftar Hadir, Selfie, Nilai, Narasumber, Dokumentasi, Lulus, Rundown) yang sama dengan pratinjau website. */
 (function () {

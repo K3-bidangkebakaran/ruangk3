@@ -323,7 +323,7 @@ const nrOf = (h, k, d, raw) => { const o = { kid: '', nama: '', nip: '', inst: '
 const kelasArr = k => Array.isArray(k && k.kelas) ? k.kelas : Object.values((k && k.kelas) || {});
 const urutKelas = (k, list) => { if (!k || !k.papa) return list; const ks = kelasArr(k), ki = p => { const i = ks.indexOf(p.kelas); return i < 0 ? 999 : i; }; return list.slice().sort((a, b) => ki(a) - ki(b)); };
 const instKel = p => esc(p.instansi || '') + (p.kelas ? (p.instansi ? ' · ' : '') + '<b class="kls">' + esc(p.kelas) + '</b>' : '');
-const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v116';
+const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v117';
 /* PJK3 akun PIC (dh_pic/{uid}.pjk3, 2026-12-25): 'jabar' = PJK3 LPMI Jawa Barat (hanya kegiatan LPMI02), selain itu PJK3 LPMI (kegiatan LPMI01).
    Kegiatan PJK3 lain hanya DISEMBUNYIKAN dari daftar (tidak dihapus dari HP, isian yang belum terkirim tetap dikirim). */
 const pjkMilik = k => !k ? false : ((ME && ME.pjk3 === 'jabar') ? k.pjk3 === 'jabar' : k.pjk3 !== 'jabar');
@@ -1053,6 +1053,10 @@ const bar = (lbl, a, b) => `<div class="bar${b && a >= b ? ' full' : ''}"><span 
 
 /* ---------- pratinjau laporan: cek kelengkapan semua bagian ---------- */
 function withKl(kl, fn) { const o = P.kl; P.kl = kl; try { return fn(); } finally { P.kl = o; } }
+function ahliAuto(kid, k) { // penandatangan Ahli K3 Daftar Nilai dari Absensi Narasumber (sama dengan website, wrd.js ahliNilai); null = tidak ada, pakai isian manual
+  try { const W = window.Wrd; if (!W || !W.ahliNilai) return null; const e = wrdEv(kid, k), g = W.kelasGroups(e).find(x => x.ev.peserta.length), r = W.ahliNilai(g ? g.ev : e);
+    return r && r.auto ? r : null; } catch (e) { return null; }
+}
 function lapCek(kid) {
   const k = KEGS[kid], h = hOf(kid), ln = LAPK(k), papa = papaOf(k), days = k.tgl || [];
   const grp = papa ? klGroups(k) : [{ kl: undefined, n: (k.peserta || []).length }], secs = [];
@@ -1129,7 +1133,8 @@ function lapCek(kid) {
   // 6. Penandatangan Daftar Nilai
   if (ln.nilai) {
     const s = base('ttn', 'Penandatangan Daftar Nilai', 'ttn', null), jab = x => String(ln[x] || '').replace(/\n/g, ' ') || (x === 's1jab' ? 'Pengawas' : 'Ahli K3');
-    [['Kota (baris tanggal)', kotaOf(h, k).trim()], ['Nama ' + jab('s1jab'), lapNama(h, k, 's1', 'nama').trim()], ['TTD ' + jab('s1jab'), nTtd(h, 1, k)], ['Nama ' + jab('s2jab'), lapNama(h, k, 's2', 'nama').trim()], ['TTD ' + jab('s2jab'), nTtd(h, 2, k)]]
+    const ah = ahliAuto(kid, k); // Pengawas tidak dicetak lagi; Ahli K3 otomatis dari Absensi Narasumber (2026-12-27)
+    [['Kota (baris tanggal)', kotaOf(h, k).trim()], ['Nama Ahli K3', (ah && ah.nama) || lapNama(h, k, 's2', 'nama').trim()], ['TTD Ahli K3', ah ? !!ah.ttd : nTtd(h, 2, k)]]
       .forEach(([t, v]) => { s.total++; if (v) s.ok++; s.rows.push({ t, st: v ? 'ok' : 'bad', s: typeof v === 'string' ? v : '' }); });
     if (s.total > s.ok) s.kurang = `${s.total - s.ok} isian belum`;
     add(s);
@@ -1483,8 +1488,8 @@ function render() {
       ${lapNama(hh, k, w, 'nama').trim() ? `<div class="row"><button type="button" class="btn" data-act="ttnshare" data-n="${n}">📤 Bagikan link TTD</button><button type="button" class="btn" data-act="ttncopy" data-n="${n}">Salin link</button></div><div class="hint">${hh.tnShared[n] ? 'Link sudah dibuat. ' : ''}Penandatangan membuka link, menandatangani di HP-nya sendiri, lalu tanda tangan masuk otomatis ke sini dan ke Daftar Nilai.</div>` : '<div class="hint">Isi nama dulu agar link tanda tangan bisa dibagikan.</div>'}</div>`;
     h = appbar('Penandatangan Daftar Nilai', k.nama, true) + `<div class="screen">
       <div class="field"><label for="in_kota">Kota (untuk baris tanggal)</label><input id="in_kota" data-lap="kota" value="${esc(kotaOf(hh, k))}" autocomplete="off" placeholder="Contoh: Morowali"></div>
-      ${sg('s1', 1, (ln.s1jab || '').replace(/\n/g, ' '), true)}${sg('s2', 2, (ln.s2jab || '').replace(/\n/g, ' '), false)}
-      <p class="hint">Nama dan tanda tangan ini tercetak di bagian bawah Daftar Nilai. Tanda tangan bisa langsung di HP ini, lewat link yang dibagikan ke penandatangan, atau lewat aplikasi web Daftar Hadir.</p></div>`;
+      ${(() => { const ah = ahliAuto(kid, k); return ah ? `<div class="card2"><b>Ahli K3 (otomatis)</b><div class="hint">Diambil dari Absensi Narasumber: <b>${esc(ah.nama)}</b> · ${ah.ttd ? 'tanda tangan narasumber dipakai' : 'tanda tangan narasumber belum ada'}. Isian di bawah hanya dipakai bila tidak ada narasumber Ahli K3 / Evaluasi Praktek.</div></div>` : ''; })()}${sg('s2', 2, (ln.s2jab || '').replace(/\n/g, ' '), false)}
+      <p class="hint">Pengawas Ketenagakerjaan tidak lagi dicetak di Daftar Nilai. Nama dan tanda tangan Ahli K3 tercetak di bagian bawah Daftar Nilai. Tanda tangan bisa langsung di HP ini, lewat link yang dibagikan ke penandatangan, atau lewat aplikasi web Daftar Hadir.</p></div>`;
   } else if (P.screen === 'nar') {
     const hh = hOf(kid), days = k.b3 ? absDays(k) : (k.tgl || []);
     const brt = !k.b3 && days.length > 4 && kelasArr(k).filter(Boolean).length > 0 && k.hk && Object.keys(k.hk).length, hk0 = (() => { const v = k.hk && Object.values(k.hk)[0]; return v ? (Array.isArray(v) ? v : Object.values(v)) : []; })();
