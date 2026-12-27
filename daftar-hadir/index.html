@@ -3915,7 +3915,8 @@ async function dariMarketing(d) {
   await flush();
   if (d.jid) { const ada = EV.find(e => e && e.mkJid === d.jid); if (ada) return ada.id; } // permintaan Running yang sama tidak membuat kegiatan dobel
   const b = capPjk3(blank(), d.pjk3 === "jabar" ? "jabar" : (d.pjk3 === "lpmi" ? "lpmi" : "")), A = b.acara; A.fmt = 2; A.mkJid = d.jid || "";
-  const hari = []; for (let t = new Date(d.mulai + "T00:00:00"), e = new Date((d.selesai || d.mulai) + "T00:00:00"); t <= e && hari.length < MAX_DAYS; t.setDate(t.getDate() + 1)) hari.push(isoOf(t));
+  const hari = Array.isArray(d.hari) && d.hari.length ? [...new Set(d.hari.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)))].sort().slice(0, MAX_DAYS) : []; // tanggal dipilih satu per satu di jadwal marketing (2026-12-27); lama = mulai..selesai
+  if (!hari.length) for (let t = new Date(d.mulai + "T00:00:00"), e = new Date((d.selesai || d.mulai) + "T00:00:00"); t <= e && hari.length < MAX_DAYS; t.setDate(t.getDate() + 1)) hari.push(isoOf(t));
   A.hari = hari; A.tanggal = hari[0] || today; A.tanggal2 = hari.length > 1 ? hari[hari.length - 1] : ""; A.tglTtd = hari[hari.length - 1] || today;
   if (d.tempat) { A.tempat = String(d.tempat); A.kota = String(d.tempat); }
   if (d.zona) A.zona = d.zona;

@@ -167,7 +167,7 @@ function kirimRun(jid) {
   const j = S.jadwal[jid]; if (!j) return;
   const ps = pesertaJ(jid).map(x => { const jj = x.l.jadwal || j; return { nama: x.nama || '', pt: x.pt || x.l.pt || '', kelas: M.kelasPeserta(x, jj), alat: x.alat || '', kls: x.kls || '', hp: x.hp || '', mk: x.l.mkNama || '', top: M.topTxt(x.l) }; });
   S.runSibuk = jid; render();
-  window.parent.postMessage({ rk3: 'mk-running', d: { jid, jenis: j.jenis || 'lain', kelasDamkar: j.kelasDamkar || '', prog: j.prog || [], nama: j.nama || '', mulai: j.mulai, selesai: j.selesai || j.mulai, tempat: j.tempat || '', zona: j.zona || 'WITA', peserta: ps, pjk3: pjkJ(j) } }, location.origin);
+  window.parent.postMessage({ rk3: 'mk-running', d: { jid, jenis: j.jenis || 'lain', kelasDamkar: j.kelasDamkar || '', prog: j.prog || [], nama: j.nama || '', mulai: j.mulai, selesai: j.selesai || j.mulai, hari: M.hariJadwal(j), tempat: j.tempat || '', zona: j.zona || 'WITA', peserta: ps, pjk3: pjkJ(j) } }, location.origin);
   setTimeout(() => { if (S.runSibuk === jid) { S.runSibuk = ''; S.err = 'Aplikasi Daftar Hadir belum menanggapi. Pastikan Google Drive Daftar Hadir terhubung, lalu coba lagi.'; render(); } }, 60000);
 }
 window.addEventListener('message', async e => {

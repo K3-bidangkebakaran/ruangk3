@@ -10487,13 +10487,13 @@
         const tlBidang = (n) => { const t = String(n || '').toUpperCase(); return /^K3 PESAWAT UAP|BEJANA TEKANAN/.test(t) ? 'K3 PUBT' : /^K3 KESEHATAN KERJA/.test(t) ? 'K3 Kesehatan Kerja' : /^K3 BEKERJA PADA KETINGGIAN/.test(t) ? 'K3 Ketinggian' : /^K3 LISTRIK/.test(t) ? 'K3 Listrik' : /^K3 KONSTRUKSI DAN BANGUNAN/.test(t) ? 'K3 Konstruksi' : /KEBAKARAN|DAMKAR/.test(t) ? 'K3 Kebakaran' : /PESAWAT ANGKAT|ANGKUT|CRANE|RIGGER|FORKLIFT/.test(t) ? 'K3 PAPA' : /PESAWAT TENAGA|PRODUKSI/.test(t) ? 'K3 PTP' : /KIMIA|B3|LINGKUNGAN|GAS|RUANG TERBATAS/.test(t) ? 'K3 LKBB' : 'Lainnya'; };
         const tlAdd = (s, n) => { const d = kpiTglD(s); d.setDate(d.getDate() + n); return kpiIso(d); };
         const tlTgl = (s) => { const d = kpiTglD(s); return d.getDate() + ' ' + TL_BLN[d.getMonth()].slice(0, 3) + ' ' + d.getFullYear(); };
-        const tlLama = (k) => Math.round((kpiTglD(k.a) - kpiTglD(k.m)) / 864e5) + 1;
+        const tlLama = (k) => k.hr ? k.hr.length : Math.round((kpiTglD(k.a) - kpiTglD(k.m)) / 864e5) + 1;
         const tlPanelBuka = () => { const p = document.getElementById('admin-panel-timeline'); return !!p && !p.classList.contains('hidden'); };
         function tlData() {
             const hari = kpiIso(Date.now()), K = {}; kpiData(dhEventsAll).forEach(k => { K[k.id] = k; });
             const mk = Object.entries(tlMk || {}).filter(([, j]) => j && j.mulai && !(j.run && dhEventsAll.some(e => e.id === j.run))).map(([jid, j]) => { // jadwal koordinator marketing yang belum Running (sudah Running = tampil sebagai kegiatan Daftar Hadir)
                 const m = String(j.mulai).slice(0, 10), a0 = String(j.selesai || j.mulai).slice(0, 10);
-                return { id: 'mk:' + jid, jid, mk: 1, n: j.nama || '(tanpa nama)', t: j.tempat || '', z: j.zona || 'WITA', m, a: a0 < m ? m : a0, pic: '', ins: [], s: 4, b: tlBidang(j.nama), cl: +j.client || 0, ps: +j.peserta || 0, ok: +j.lengkap || 0, run: j.run || '', pj: j.pjk3 === 'jabar' ? 'jabar' : 'lpmi' };
+                return { id: 'mk:' + jid, jid, mk: 1, n: j.nama || '(tanpa nama)', t: j.tempat || '', z: j.zona || 'WITA', m, a: a0 < m ? m : a0, pic: '', ins: [], s: 4, b: tlBidang(j.nama), cl: +j.client || 0, ps: +j.peserta || 0, ok: +j.lengkap || 0, run: j.run || '', pj: j.pjk3 === 'jabar' ? 'jabar' : 'lpmi', hr: j.hari ? String(j.hari).split(',').filter(Boolean) : null }; // hr = tanggal dipilih satu per satu (boleh tidak berurutan)
             }); // semua jadwal marketing tampil untuk Admin Utama, LPMI01 & LPMI02 (ubah jadwal tetap dibatasi tlBolehMk)
             return mk.concat(dhEventsAll.filter(e => e && e.tanggal).map(e => {
                 const m = String(e.tanggal).slice(0, 10), a0 = String(e.tanggal2 || e.tanggal).slice(0, 10), a = a0 < m ? m : a0, k = K[e.id] || {}, pic = k.pic && k.pic !== 'Belum ada PIC' ? k.pic : '';
@@ -10536,7 +10536,7 @@
                 const y = +bk.slice(0, 4), mo = +bk.slice(5) - 1, f1 = new Date(y, mo, 1), s0 = new Date(y, mo, 1 - ((f1.getDay() + 6) % 7)), TL_MAX = 4;
                 const V = L.slice().sort((x, y2) => x.m.localeCompare(y2.m) || x.pj.localeCompare(y2.pj) || x.n.localeCompare(y2.n)); let c = '';
                 for (let i = 0; i < 42; i++) { const d = new Date(s0); d.setDate(s0.getDate() + i); if (i >= 35 && d.getMonth() !== mo) break; const s = kpiIso(d);
-                    const H = V.filter(k => k.m <= s && k.a >= s), tampil = H.slice(0, TL_MAX), sisa = H.length - tampil.length;
+                    const H = V.filter(k => k.m <= s && k.a >= s && (!k.hr || k.hr.includes(s))), tampil = H.slice(0, TL_MAX), sisa = H.length - tampil.length;
                     c += `<div class="c${d.getMonth() !== mo ? ' out' : ''}${s === hari ? ' now' : ''}"><button type="button" class="tlk-dn" data-tlhari="${s}" aria-label="Kegiatan ${tlTgl(s)}"><span class="n">${d.getDate()}</span></button>${tampil.map(k => {
                         const ih = ((tlNaraH[k.id] || {})[s]) || k.ins, it = ih.length ? ih.join(', ') : 'belum diisi', hk = Math.round((kpiTglD(s) - kpiTglD(k.m)) / 864e5) + 1;
                         const l2 = k.mk ? 'Jadwal marketing · ' + k.cl + ' client' : 'Instruktur: ' + it;
@@ -10581,8 +10581,8 @@
                 const base = dhBase(), d = mulai.split('-').map(Number), tutup = Date.UTC(d[0], d[1] - 1, d[2] - 1, 0, 0) - ({ WIB: 7, WITA: 8, WIT: 9 }[zona] ?? 8) * 36e5;
                 const ls = (await window.withTimeout(get(query(ref(db, base + '/mk_link'), orderByChild('jid'), equalTo(k.jid))), 30000)).val() || {};
                 const up = {}, j = `mk_jadwal/${k.jid}/`, t = `mk_timeline/${k.jid}/`;
-                Object.assign(up, { [j + 'mulai']: mulai, [j + 'selesai']: selesai, [j + 'tempat']: tempat, [j + 'zona']: zona, [t + 'mulai']: mulai, [t + 'selesai']: selesai, [t + 'tempat']: tempat, [t + 'zona']: zona, [t + 't']: Date.now() });
-                Object.entries(ls).forEach(([kd, l]) => { if (!l || l.jid !== k.jid) return; const p = `mk_link/${kd}/`; if (l.jadwal) Object.assign(up, { [p + 'jadwal/mulai']: mulai, [p + 'jadwal/selesai']: selesai, [p + 'jadwal/tempat']: tempat, [p + 'jadwal/zona']: zona }); up[p + 'tutup'] = tutup; });
+                Object.assign(up, { [j + 'mulai']: mulai, [j + 'selesai']: selesai, [j + 'tempat']: tempat, [j + 'zona']: zona, [t + 'mulai']: mulai, [t + 'selesai']: selesai, [j + 'hari']: null, [t + 'hari']: null, [t + 'tempat']: tempat, [t + 'zona']: zona, [t + 't']: Date.now() });
+                Object.entries(ls).forEach(([kd, l]) => { if (!l || l.jid !== k.jid) return; const p = `mk_link/${kd}/`; if (l.jadwal) Object.assign(up, { [p + 'jadwal/mulai']: mulai, [p + 'jadwal/selesai']: selesai, [p + 'jadwal/hari']: null, [p + 'jadwal/tempat']: tempat, [p + 'jadwal/zona']: zona }); up[p + 'tutup'] = tutup; });
                 await window.withTimeout(update(ref(db, base), up), 30000);
                 tlEdit = ''; tlEdMsg = ''; tlRender(true);
             } catch (e) { tlEdMsg = 'Gagal menyimpan: ' + ((e && e.message) || e) + '. Periksa koneksi lalu coba lagi.'; tlRender(true); }

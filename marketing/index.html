@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="mk.css?v=6">
+<link rel="stylesheet" href="mk.css?v=7">
 <style>
 /* Aplikasi Marketing LPMI: akun Marketing & Koordinator marketing (akun dibuat di panel admin ruangk3.com → Akun Marketing). */
 /* ===== Mode desktop (layar >= 1024 px, kelas .dk dari render): menu samping kiri + area kerja lebar. Tampilan HP tidak berubah. ===== */
@@ -281,9 +281,30 @@ function runBox(j, lj, np) {
   return `<div class="runb"><span class="lb">Running ke Input Kegiatan</span>${siap ? '' : `<span class="hint">${np ? `${np - ok} dari ${np} peserta belum lengkap. Running bisa setelah semua peserta lengkap.` : 'Belum ada peserta.'}</span>`}
     <div class="row">${pjkJ(j) === 'jabar' ? `<button class="btn sm" type="button" data-a="run" data-pj="jabar" data-id="${j.id}"${siap ? '' : ' disabled'}>Running PJK3 LPMI JAWA BARAT</button>` : `<button class="btn sm" type="button" data-a="run" data-pj="lpmi" data-id="${j.id}"${siap ? '' : ' disabled'}>Running PJK3 LPMI</button>`}</div></div>`;
 }
-const kurangJ = e => { const t = e.jenis || ''; return !t ? 'Pilih nama kegiatan dulu' : t === 'damkar' && !e.kelasDamkar ? 'Pilih kelas Damkar dulu' : M.PROG_BID[t] && t !== 'ptp' && !(e.prog || []).length ? 'Centang minimal satu program' : t === 'lain' && !String(e.nama || '').trim() ? 'Ketik nama kegiatan dulu' : !e.mulai || !e.selesai ? 'Isi tanggal mulai dan selesai' : e.selesai < e.mulai ? 'Tanggal selesai sebelum tanggal mulai' : ''; };
+const kurangJ = e => { const t = e.jenis || ''; return !t ? 'Pilih nama kegiatan dulu' : t === 'damkar' && !e.kelasDamkar ? 'Pilih kelas Damkar dulu' : M.PROG_BID[t] && t !== 'ptp' && !(e.prog || []).length ? 'Centang minimal satu program' : t === 'lain' && !String(e.nama || '').trim() ? 'Ketik nama kegiatan dulu' : !(e.hari || []).length ? 'Pilih tanggal kegiatan dulu' : ''; };
+/* Tanggal kegiatan dipilih satu per satu lewat kalender (sama dengan Input Kegiatan Daftar Hadir); S.dp = {buka, y, m} */
+const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'], HR_P = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+const isoD = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const tglChip = iso => { const [y, m, d] = iso.split('-').map(Number), w = new Date(y, m - 1, d).getDay(); return `${['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'][w]}, ${d} ${BLN[m - 1].slice(0, 3)} ${y}`; };
+function vTanggal(e) {
+  const hr = e.hari || [], sel = new Set(hr), dp = S.dp || {}, now = isoD(new Date());
+  let kal = '';
+  if (dp.buka) {
+    const first = new Date(dp.y, dp.m, 1), st = new Date(first); st.setDate(1 - ((first.getDay() + 6) % 7));
+    const ys = new Set([...Array(7)].map((_, i) => new Date().getFullYear() - 2 + i)); hr.forEach(d => ys.add(+d.slice(0, 4))); ys.add(dp.y);
+    let g = HR_P.map(h => `<div class="dp-wd">${h}</div>`).join('');
+    for (let i = 0; i < 42; i++) { const d = new Date(st); d.setDate(st.getDate() + i); const iso = isoD(d), on = sel.has(iso);
+      g += `<button type="button" class="dp-day${d.getMonth() !== dp.m ? ' other' : ''}${iso === now ? ' today' : ''}${on ? ' sel' : ''}" data-a="dpTgl" data-iso="${iso}" aria-pressed="${on}" aria-label="${esc(tglChip(iso))}${on ? ' (dipilih)' : ''}">${d.getDate()}</button>`; }
+    kal = `<div class="dp-pop" role="dialog" aria-label="Pilih tanggal kegiatan"><div class="dp-head"><button type="button" class="dp-nav" data-a="dpNav" data-n="-1" aria-label="Bulan sebelumnya">‹</button>
+      <select data-dp="m" aria-label="Bulan">${BLN.map((b, i) => `<option value="${i}"${i === dp.m ? ' selected' : ''}>${b}</option>`).join('')}</select><select data-dp="y" aria-label="Tahun">${[...ys].sort().map(y => `<option${y === dp.y ? ' selected' : ''}>${y}</option>`).join('')}</select>
+      <span style="flex:1"></span><button type="button" class="dp-nav" data-a="dpNav" data-n="1" aria-label="Bulan berikutnya">›</button></div>
+      <div class="dp-grid">${g}</div><div class="dp-foot"><span class="muted" style="flex:1;font-size:13px">${hr.length}/${M.MAKS_HARI} tanggal dipilih</span><button type="button" class="dp-b" data-a="dpBersih">Bersihkan</button><button type="button" class="dp-b p" data-a="dpTutup">Selesai</button></div></div>`;
+  }
+  return `<div class="fl"><span class="lb" id="jTglL">Tanggal kegiatan</span><div class="dp-wrap"><button type="button" class="in dp-field" data-a="dpBuka" aria-labelledby="jTglL" aria-expanded="${!!dp.buka}"><span class="${hr.length ? '' : 'ph'}">${hr.length ? esc(hr.map(tglChip).join(', ')) : 'Ketuk untuk memilih tanggal…'}</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>${kal}</div>
+    ${hr.length ? `<div class="dchips">${hr.map((d, i) => `<span class="dchip"><b>Hari ${i + 1}</b> ${esc(tglChip(d))}<button type="button" data-a="dpTgl" data-iso="${d}" aria-label="Hapus ${esc(tglChip(d))}">×</button></span>`).join('')}</div>` : '<p class="muted" style="margin:0">Pilih tanggal satu per satu, boleh tidak berurutan (maks. ' + M.MAKS_HARI + ' tanggal).</p>'}</div>`;
+}
 function vJadwal() {
-  const e = S.ed, on = M.syaratOn(e), ah = M.butuhAhli(null, e), opsi = k => on[k] ?? ah, banyak = M.SYARAT.length + M.SYARAT_OPSI.filter(([k]) => opsi(k)).length, tglSalah = e.mulai && e.selesai && e.selesai < e.mulai, siap = !kurangJ(e);
+  const e = S.ed, on = M.syaratOn(e), ah = M.butuhAhli(null, e), opsi = k => on[k] ?? ah, banyak = M.SYARAT.length + M.SYARAT_OPSI.filter(([k]) => opsi(k)).length, siap = !kurangJ(e);
   const tut = e.mulai ? M.batasTxt(M.tutupDari(e.mulai, e.zona), e.zona) : '', nama = [...new Set(jadwalList().map(j => j.nama))];
   const tf = (k, ket) => `<div class="tpl"><span class="muted" style="color:#2A3950">${ket}</span><label class="f">${'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1565C0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6v18h12V7zM14 3v4h4"/></svg>'}<span>${S.sibuk === 'tpl-' + k ? 'Mengunggah…' : esc((e.tpl && e.tpl[k] && e.tpl[k].name) || 'Belum ada, pilih berkas')}</span><b>${e.tpl && e.tpl[k] ? 'Ganti' : 'Pilih'}</b><input type="file" accept=".pdf,.doc,.docx,image/*" data-tpl="${k}" aria-label="Format ${k === 'pakta' ? 'pakta integritas' : 'surat pernyataan'}"></label></div>`;
   return `${hd(e.id ? 'Ubah jadwal' : 'Buat jadwal', 'Koordinator', 'Kembali ke matriks jadwal')}
@@ -294,8 +315,7 @@ function vJadwal() {
         ${e.jenis === 'angkat' || e.jenis === 'ptp' ? `<p class="ok-note">${e.jenis === 'angkat' ? 'Jenis alat dan kelas' : 'Program (Ahli K3, Teknisi, Operator alat)'} dipilih per peserta saat client / marketing mengisi data peserta.</p>` : ''}
         ${M.PROG_BID[e.jenis] && e.jenis !== 'ptp' ? `<fieldset style="margin:6px 0 0;padding:0;border:0;min-width:0"><legend class="lb" style="padding:0">Program / kelas</legend><p class="muted" style="margin:2px 0 8px">Sama dengan pilihan di Input Kegiatan Daftar Hadir. Lebih dari satu program: peserta memilih programnya.</p><div class="card">${M.PROG_BID[e.jenis].prog.map(p => `<label class="syl"><input type="checkbox" data-pg="${esc(p)}"${(e.prog || []).includes(p) ? ' checked' : ''}><span>${esc(p)}</span></label>`).join('')}</div></fieldset>` : ''}
         ${e.jenis ? `<p class="muted">Judul: <b>${esc(M.judulJadwal(e) || '–')}</b></p>` : ''}</div>
-      <div><div class="g2"><div class="fl"><label class="lb" for="jA">Mulai</label><input class="in" id="jA" type="date" data-j="mulai" value="${esc(e.mulai)}"></div><div class="fl"><label class="lb" for="jB">Selesai</label><input class="in" id="jB" type="date" data-j="selesai" value="${esc(e.selesai)}"></div></div>
-        ${tglSalah ? '<p class="err" role="alert" style="margin-top:8px">Tanggal selesai harus sama atau setelah tanggal mulai.</p>' : ''}${tut ? `<p class="muted" style="margin-top:8px">Link client tertutup otomatis di H-1. Batas pengisian: ${esc(tut)}.</p>` : ''}</div>
+      <div>${vTanggal(e)}${tut ? `<p class="muted" style="margin-top:8px">Link client tertutup otomatis di H-1. Batas pengisian: ${esc(tut)}.</p>` : ''}</div>
       <div class="g2"><div class="fl"><label class="lb" for="jT">Tempat</label><input class="in up" id="jT" data-j="tempat" autocomplete="off" placeholder="KOTA / LOKASI" value="${esc(e.tempat)}"></div><div class="fl"><label class="lb" for="jZ">Zona waktu</label><select class="in" id="jZ" data-j="zona">${Object.keys(M.ZONA).map(z => `<option${e.zona === z ? ' selected' : ''}>${z}</option>`).join('')}</select></div></div>
       <fieldset style="margin:0;padding:0;border:0;min-width:0"><legend class="lb" style="padding:0;font-size:16px">Persyaratan peserta</legend><p class="muted" style="margin:4px 0 12px">Lima persyaratan wajib untuk semua kegiatan. CV dan surat keterangan sehat dicentang bila kegiatan ini membutuhkannya.</p>
         <div class="card">${M.SYARAT.map(([k, l]) => `<div class="syl wajib"><span class="ck" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3.2 3L13 4.5"/></svg></span><span>${esc(l)}</span><small>Wajib</small></div>`).join('')}
@@ -489,7 +509,7 @@ let tlT = 0; function timelineSemua() {
   tlT = setTimeout(async () => {
     const mau = {};
     Object.entries(S.jadwal).forEach(([jid, j]) => { if (!j || !j.mulai) return; const ls = linksJ(jid), ps = ls.flatMap(l => M.pesertaList(l).map(p => ({ p, l })));
-      mau[jid] = { nama: j.nama || '', jenis: j.jenis || 'lain', mulai: j.mulai, selesai: j.selesai || j.mulai, tempat: j.tempat || '', zona: j.zona || 'WITA', client: ls.length, peserta: ps.length, lengkap: ps.filter(x => M.lengkap(x.p, x.l.jadwal || j)).length, run: (j.run && j.run.id) || '', pjk3: pjkJ(j) === 'jabar' ? 'jabar' : '' }; Object.keys(mau[jid]).forEach(k => { if (mau[jid][k] === '') delete mau[jid][k]; }); });
+      mau[jid] = { nama: j.nama || '', jenis: j.jenis || 'lain', mulai: j.mulai, selesai: j.selesai || j.mulai, hari: Array.isArray(j.hari) && j.hari.length ? j.hari.join(',') : '', tempat: j.tempat || '', zona: j.zona || 'WITA', client: ls.length, peserta: ps.length, lengkap: ps.filter(x => M.lengkap(x.p, x.l.jadwal || j)).length, run: (j.run && j.run.id) || '', pjk3: pjkJ(j) === 'jabar' ? 'jabar' : '' }; Object.keys(mau[jid]).forEach(k => { if (mau[jid][k] === '') delete mau[jid][k]; }); });
     const up = {}, baku = o => JSON.stringify(Object.keys(o).sort().map(k => [k, o[k]])), tanpaT = o => { const { t, ...x } = o || {}; return baku(x); }; // Firebase mengurutkan kunci: bandingkan dalam bentuk baku agar tidak menulis berulang
     Object.entries(mau).forEach(([jid, o]) => { if (tanpaT(S.tlSrv[jid]) !== baku(o)) up['mk_timeline/' + jid] = { ...o, t: Date.now() }; });
     Object.keys(S.tlSrv || {}).forEach(jid => { const ja = (S.jadwalAll || {})[jid]; if (!mau[jid] && !(ja && pjkJ(ja) !== pjkSaya()) && pjkJ(S.tlSrv[jid]) === pjkSaya()) up['mk_timeline/' + jid] = null; }); // hanya ringkasan PJK3 sendiri yang dibersihkan
@@ -497,19 +517,19 @@ let tlT = 0; function timelineSemua() {
   }, 800);
 }
 let rkT = 0; function ringkasSemua() { clearTimeout(rkT); rkT = setTimeout(async () => { for (const [k, l] of Object.entries(S.links)) { if (!l || !l.rid || !l.jid || (!koor() && l.mk !== S.me.uid)) continue; const r = M.ringkas({ ...l, key: k }), h = rkSig(r); if (RK_H[k] === h) continue; try { await M.withTimeout(set(P(`mk_ringkas/${l.jid}/${l.rid}`), r)); RK_H[k] = h; } catch (e) { } } }, 1500); }
-function edBaru(o = {}) { const sm = o.nama ? jadwalList().find(j => j.nama === o.nama) : null; S.ed = { id: '', jenis: sm ? (sm.jenis || 'lain') : '', kelasDamkar: sm ? sm.kelasDamkar || '' : '', prog: sm ? [...(sm.prog || [])] : [], nama: o.nama || '', mulai: o.mulai || '', selesai: o.selesai || '', tempat: '', zona: 'WITA', syarat: { ...M.SYARAT_AWAL, sehat: false, cv: false }, tpl: {} }; go('jadwal'); }
+function edBaru(o = {}) { const sm = o.nama ? jadwalList().find(j => j.nama === o.nama) : null; S.dp = null; S.ed = { id: '', jenis: sm ? (sm.jenis || 'lain') : '', kelasDamkar: sm ? sm.kelasDamkar || '' : '', prog: sm ? [...(sm.prog || [])] : [], nama: o.nama || '', mulai: o.mulai || '', selesai: o.selesai || '', hari: M.hariJadwal({ mulai: o.mulai, selesai: o.selesai }), tempat: '', zona: 'WITA', syarat: { ...M.SYARAT_AWAL, sehat: false, cv: false }, tpl: {} }; go('jadwal'); }
 async function simpanJadwal() {
   const e = S.ed, jid = e.id || push(P('mk_jadwal')).key, now = Date.now();
   const jenis = e.jenis || 'lain', prog = M.PROG_BID[jenis] && jenis !== 'ptp' ? M.PROG_BID[jenis].prog.filter(p => (e.prog || []).includes(p)) : [];
-  const obj = { jenis, kelasDamkar: jenis === 'damkar' ? e.kelasDamkar || '' : '', prog, nama: M.judulJadwal({ ...e, jenis, prog }), mulai: e.mulai, selesai: e.selesai, tempat: (e.tempat || '').trim().toUpperCase(), zona: e.zona || 'WITA', syarat: (() => { const o = M.syaratOn(e), ah = M.butuhAhli(null, { ...e, jenis, prog }); return { ...o, sehat: !!(o.sehat ?? ah), cv: !!(o.cv ?? ah) }; })(), tpl: e.tpl || {}, t: now, by: S.me.uid, dibuat: (S.jadwal[jid] || {}).dibuat || now, pjk3: (S.jadwal[jid] && S.jadwal[jid].pjk3) || pjkSaya(), ...((S.jadwal[jid] || {}).run ? { run: S.jadwal[jid].run } : {}) }; // penanda Running (kegiatan sudah masuk Daftar Hadir) tidak hilang saat jadwal diubah
-  const up = { [`mk_jadwal/${jid}`]: obj }, snap = { nama: obj.nama, jenis: obj.jenis, kelasDamkar: obj.kelasDamkar, prog: obj.prog, mulai: obj.mulai, selesai: obj.selesai, tempat: obj.tempat, zona: obj.zona, syarat: obj.syarat, tpl: obj.tpl, pjk3: obj.pjk3 }, tutup = M.tutupDari(obj.mulai, obj.zona);
+  const obj = { jenis, kelasDamkar: jenis === 'damkar' ? e.kelasDamkar || '' : '', prog, nama: M.judulJadwal({ ...e, jenis, prog }), mulai: e.hari[0], selesai: e.hari[e.hari.length - 1], hari: [...e.hari], tempat: (e.tempat || '').trim().toUpperCase(), zona: e.zona || 'WITA', syarat: (() => { const o = M.syaratOn(e), ah = M.butuhAhli(null, { ...e, jenis, prog }); return { ...o, sehat: !!(o.sehat ?? ah), cv: !!(o.cv ?? ah) }; })(), tpl: e.tpl || {}, t: now, by: S.me.uid, dibuat: (S.jadwal[jid] || {}).dibuat || now, pjk3: (S.jadwal[jid] && S.jadwal[jid].pjk3) || pjkSaya(), ...((S.jadwal[jid] || {}).run ? { run: S.jadwal[jid].run } : {}) }; // penanda Running (kegiatan sudah masuk Daftar Hadir) tidak hilang saat jadwal diubah
+  const up = { [`mk_jadwal/${jid}`]: obj }, snap = { nama: obj.nama, jenis: obj.jenis, kelasDamkar: obj.kelasDamkar, prog: obj.prog, mulai: obj.mulai, selesai: obj.selesai, hari: obj.hari, tempat: obj.tempat, zona: obj.zona, syarat: obj.syarat, tpl: obj.tpl, pjk3: obj.pjk3 }, tutup = M.tutupDari(obj.mulai, obj.zona);
   linksJ(jid).forEach(l => { up[`mk_link/${l.key}/jadwal`] = snap; up[`mk_link/${l.key}/tutup`] = tutup; }); // link client ikut jadwal terbaru
   await M.withTimeout(update(P(''), up));
   S.sel = jid; S.yr = +obj.mulai.slice(0, 4); S.q = Math.floor((+obj.mulai.slice(5, 7) - 1) / 3);
 }
 async function buatLinks(jid) {
   const j = S.jadwal[jid], dr = S.draft[jid] || []; if (!dr.length) return;
-  const snap = { nama: j.nama, jenis: j.jenis || 'lain', kelasDamkar: j.kelasDamkar || '', prog: j.prog || [], mulai: j.mulai, selesai: j.selesai, tempat: j.tempat || '', zona: j.zona || 'WITA', syarat: M.syaratOn(j), tpl: j.tpl || {}, pjk3: pjkJ(j) }, up = {}, now = Date.now();
+  const snap = { nama: j.nama, jenis: j.jenis || 'lain', kelasDamkar: j.kelasDamkar || '', prog: j.prog || [], mulai: j.mulai, selesai: j.selesai, hari: M.hariJadwal(j), tempat: j.tempat || '', zona: j.zona || 'WITA', syarat: M.syaratOn(j), tpl: j.tpl || {}, pjk3: pjkJ(j) }, up = {}, now = Date.now();
   dr.forEach(pt => { const k = M.kode(10), rid = M.kode(12); const l = { jid, pt, alamat: '', mk: S.me.uid, mkNama: S.me.nama, mkHp: S.me.hp || '', jadwal: snap, tutup: M.tutupDari(j.mulai, j.zona), dibuat: now, rid }; up[`mk_link/${k}`] = l; up[`mk_ringkas/${jid}/${rid}`] = M.ringkas(l); });
   await M.withTimeout(update(P(''), up)); S.draft[jid] = [];
 }
@@ -550,6 +570,7 @@ function footJ() { // perbarui tombol Simpan & ringkasan formulir jadwal tanpa r
 document.addEventListener('change', async e => {
   const t = e.target, c = cur();
   if (t.dataset.top && t.dataset.k) { topSimpan(t.dataset.k, t.dataset.top, t.value); return; }
+  if (t.dataset.dp && S.dp) { S.dp[t.dataset.dp] = +t.value; render(); return; }
   if (t.dataset.j && S.ed) { if (t.type === 'date' || t.tagName === 'SELECT') { S.ed[t.dataset.j] = t.value; if (t.dataset.j === 'jenis') { S.ed.prog = []; S.ed.kelasDamkar = ''; if (t.value !== 'lain') S.ed.nama = ''; } render(); } return; } // kolom teks: sudah lewat 'input' (render ulang di sini mengganti kolom yang baru diketuk)
   if (t.dataset.pg && S.ed) { const pg = t.dataset.pg, cur = S.ed.prog || []; S.ed.prog = t.checked ? cur.concat(pg) : cur.filter(x => x !== pg); render(); return; }
   if (t.dataset.sy && S.ed) { S.ed.syarat = { ...M.syaratOn(S.ed), [t.dataset.sy]: t.checked }; render(); return; }
@@ -583,6 +604,13 @@ document.addEventListener('change', async e => {
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a, c = cur();
+  if (S.ed && /^dp/.test(a)) { const e2 = S.ed; e2.hari = e2.hari || [];
+    if (a === 'dpBuka') { if (S.dp && S.dp.buka) S.dp = null; else { const d = e2.hari.length ? new Date(e2.hari[e2.hari.length - 1] + 'T00:00:00') : new Date(); S.dp = { buka: 1, y: d.getFullYear(), m: d.getMonth() }; } }
+    else if (a === 'dpNav') { const d = new Date(S.dp.y, S.dp.m + +b.dataset.n, 1); S.dp.y = d.getFullYear(); S.dp.m = d.getMonth(); }
+    else if (a === 'dpTutup') S.dp = null;
+    else if (a === 'dpBersih') e2.hari = [];
+    else if (a === 'dpTgl') { const iso = b.dataset.iso; if (e2.hari.includes(iso)) e2.hari = e2.hari.filter(x => x !== iso); else if (e2.hari.length >= M.MAKS_HARI) { toast(`Maksimal ${M.MAKS_HARI} tanggal per kegiatan.`); return; } else e2.hari = [...e2.hari, iso].sort(); }
+    e2.mulai = e2.hari[0] || ''; e2.selesai = e2.hari[e2.hari.length - 1] || ''; render(); return; }
   try {
     if (a === 'back') back();
     else if (a === 'home') home();
@@ -612,7 +640,7 @@ document.addEventListener('click', async e => {
     else if (a === 'yr') { S.yr += +b.dataset.d; S.sel = ''; render(); }
     else if (a === 'pilihJ') { S.sel = S.sel === b.dataset.id ? '' : b.dataset.id; render(); }
     else if (a === 'baruJ') { const m = b.dataset.m; edBaru(m !== undefined ? { nama: b.dataset.nama, mulai: `${S.yr}-${String(+m + 1).padStart(2, '0')}-01` } : {}); }
-    else if (a === 'ubahJ') { const j = S.jadwal[b.dataset.id]; S.ed = { id: b.dataset.id, ...JSON.parse(JSON.stringify(j)), jenis: j.jenis || 'lain', prog: [...(j.prog || [])], kelasDamkar: j.kelasDamkar || '', syarat: M.syaratOn(j), tpl: { ...(j.tpl || {}) }, zona: j.zona || 'WITA', tempat: j.tempat || '' }; go('jadwal'); }
+    else if (a === 'ubahJ') { const j = S.jadwal[b.dataset.id]; S.dp = null; S.ed = { id: b.dataset.id, ...JSON.parse(JSON.stringify(j)), hari: M.hariJadwal(j), jenis: j.jenis || 'lain', prog: [...(j.prog || [])], kelasDamkar: j.kelasDamkar || '', syarat: M.syaratOn(j), tpl: { ...(j.tpl || {}) }, zona: j.zona || 'WITA', tempat: j.tempat || '' }; go('jadwal'); }
     else if (a === 'simpanJ') { b.disabled = true; b.textContent = 'Menyimpan…'; await simpanJadwal(); toast('Jadwal tersimpan. Tampil di semua akun marketing.'); S.ed = null; back(); }
     else if (a === 'hapusJ') {
       /* 2026-12-26 (permintaan Adrian): kegiatan tidak dihapus dari aplikasi marketing; penghapusan hanya oleh admin web di Rekap Kegiatan Marketing (panel admin). */
