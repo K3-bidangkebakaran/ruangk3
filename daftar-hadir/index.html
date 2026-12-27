@@ -538,6 +538,7 @@ body.kp-on .quick{display:none}
 .kp-x{border:1px solid #d9dde3;background:#fff;border-radius:3px;width:28px;height:28px;line-height:1;font-size:16px}
 .kp-tab{display:flex}.kp-tab button{flex:1;height:30px;border:1px solid #d9dde3;background:#fff;font-size:12.5px;margin-left:-1px;color:#3b424c}
 .kp-tab button[aria-selected="true"]{background:#1f4e8c;border-color:#1f4e8c;color:#fff;font-weight:600}
+.kp-pj{margin-bottom:6px}.kp-pj button{font-size:11.5px;height:28px;padding:0 4px;line-height:1.1}.kp-pj button[aria-pressed="true"]{background:#24303f;border-color:#24303f;color:#fff;font-weight:600}.kp-pj button[data-kpj="jabar"][aria-pressed="true"]{background:#d97706;border-color:#d97706}
 .kp-hd input{height:30px;border:1px solid #d9dde3;border-radius:3px;padding:0 8px;font-size:12.5px;width:100%}
 .kp-body{flex:1;overflow-y:auto;min-height:0}
 .kp-list{list-style:none;margin:0;padding:0}
@@ -725,6 +726,7 @@ body.kp-on .quick{display:none}
 <aside class="kp" id="kp" hidden aria-labelledby="kpTtl">
   <div class="kp-hd">
     <div class="t"><b id="kpTtl">Daftar kegiatan</b><span style="display:flex;gap:6px"><button class="kp-new" type="button" id="kpNew" title="Mulai kegiatan baru (kegiatan lain tetap tersimpan)">＋ Baru</button><button class="kp-x" type="button" id="kpClose" aria-label="Tutup daftar kegiatan">×</button></span></div>
+    <div class="kp-tab kp-pj" id="kpPj" role="group" aria-label="Penyelenggara (PJK3)" hidden><button type="button" data-kpj="">Semua</button><button type="button" data-kpj="lpmi">PJK3 LPMI</button><button type="button" data-kpj="jabar">PJK3 LPMI Jawa Barat</button></div>
     <div class="kp-tab" role="tablist" aria-label="Status kegiatan"><button type="button" role="tab" id="kpJalan" aria-selected="true">Berjalan</button><button type="button" role="tab" id="kpSelesai" aria-selected="false">Selesai</button></div>
     <label><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Cari kegiatan</span><input id="kpQ" type="search" placeholder="Cari kegiatan, program, tempat"></label>
   </div>
@@ -1792,6 +1794,9 @@ function lapPenye(ev, meta) { // data lembar Laporan Penyelenggaraan & Berita Ac
   const instOf = (n, d) => { const t = String(n || "").trim().toLowerCase(), x = rows.find(y => String(y.nama).trim().toLowerCase() === t); return x && String(x.inst || "").trim() ? String(x.inst).trim() : d; };
   const evRow = rows.find(x => evRx.test(x.mtxt || "") && !kem.test(x.nama || ""));
   const s1 = L.s1 || {}, s2 = L.s2 || {};
+  const epRx = /evaluasi\s*prakti?e?k/i, epSeen = new Set(), evPr = [];
+  rows.forEach(x => { const m = x.mid ? MATERI_KAT.find(y => y.id === x.mid) : null, t = (x.mtxt || "") + " " + (m ? m.judul + " " + (m.isi || []).join(" ") : ""); const n = String(x.nama).trim();
+    if (!epRx.test(t) || epSeen.has(n.toLowerCase())) return; epSeen.add(n.toLowerCase()); evPr.push({ n, i: String(x.inst || "").trim() || "Praktisi" }); });
   const waktuP = days.length ? hariTanggal(a, days) : "";
   const d0 = toD(days[0]), d1 = toD(days[days.length - 1]);
   const tglBA = !d0 ? "" : days.length === 1 ? `${d0.getDate()} ${BULAN[d0.getMonth()]} ${d0.getFullYear()}` : d0.getMonth() === d1.getMonth() && d0.getFullYear() === d1.getFullYear() ? `${d0.getDate()} s.d. ${d1.getDate()} ${BULAN[d1.getMonth()]} ${d1.getFullYear()}` : `${d0.getDate()} ${BULAN[d0.getMonth()]}${d0.getFullYear() !== d1.getFullYear() ? " " + d0.getFullYear() : ""} s.d. ${d1.getDate()} ${BULAN[d1.getMonth()]} ${d1.getFullYear()}`;
@@ -1802,7 +1807,7 @@ function lapPenye(ev, meta) { // data lembar Laporan Penyelenggaraan & Berita Ac
     perm: String(a.noPermohonan || "").trim(), tKelas: String(a.tempatKelas || "").trim(), tPrak: String(a.tempatPraktek || "").trim(), metode: met,
     waktu: waktuP, alat, kelas, instr,
     evT: { n: String(a.evTeori || "").trim() || (evRow ? String(evRow.nama).trim() : ""), i: String(a.evTeoriInst || "").trim() || "Kemnaker" },
-    evP: [s1.nama ? { n: String(s1.nama).trim(), i: instOf(s1.nama, "Wasnaker") } : null, s2.nama ? { n: String(s2.nama).trim(), i: instOf(s2.nama, "Praktisi") } : null].filter(Boolean),
+    evP: evPr.length ? evPr : [s1.nama ? { n: String(s1.nama).trim(), i: instOf(s1.nama, "Wasnaker") } : null, s2.nama ? { n: String(s2.nama).trim(), i: instOf(s2.nama, "Praktisi") } : null].filter(Boolean), // evaluator praktek = narasumber Absensi Narasumber yang materinya Evaluasi Praktek (2026-12-27); cadangan penandatangan Daftar Nilai
     nPes: ps.length, nC, nT, nL, nHadir: ps.length - nC,
     tglBA, metBA: met ? met + " Training" : "Offline Training", kota: String(a.kota || "").trim(), prov: String(a.provinsi || "").trim(),
     pic: String(a.namaTtd || "").trim(), picTtd: a.ttd || "", s1n: String(s1.nama || "").trim(), s1nip: String(s1.nip || "").trim(), s1ttd: s1.ttd || ""
@@ -3274,6 +3279,13 @@ function kpRender() {
   const el = KPS.el; if (el.hidden) return;
   const info = kpPar("dhPanelInfo"), IE = (info && info.ev) || {}, sm = sufMap();
   const all = EV.filter(bolehPjk3); { const mati = new Set([...Cloud.gone]); (Cloud.remote || []).filter(e => e && e.id && !EV.some(x => x.id === e.id) && !mati.has(e.id) && bolehPjk3(e)).forEach(e => all.push({ ...e, remote: true })); }
+  { // pemisah PJK3 (Admin Utama & LPMI01): Semua / PJK3 LPMI / PJK3 LPMI Jawa Barat (2026-12-27); LPMI02 hanya Jawa Barat tanpa pilihan
+    const pjOn = pjk3Saya() !== "jabar", pjOf = e => (e.pjk3 === "jabar" || (e.acara && e.acara.pjk3 === "jabar")) ? "jabar" : "lpmi", box = $("#kpPj");
+    if (KPS.pj == null) { try { KPS.pj = localStorage.getItem("rk3_kp_pj") || ""; } catch (_) { KPS.pj = ""; } }
+    if (box) { box.hidden = !pjOn; const n = { "": all.length, lpmi: all.filter(e => pjOf(e) === "lpmi").length, jabar: all.filter(e => pjOf(e) === "jabar").length };
+      box.querySelectorAll("[data-kpj]").forEach(b => { const v = b.dataset.kpj; b.setAttribute("aria-pressed", String((KPS.pj || "") === v)); b.textContent = (v === "" ? "Semua" : v === "lpmi" ? "PJK3 LPMI" : "PJK3 LPMI Jawa Barat") + ` (${n[v]})`; }); }
+    if (pjOn && KPS.pj) { const keep = all.filter(e => pjOf(e) === KPS.pj); all.length = 0; keep.forEach(e => all.push(e)); }
+  }
   const akhir = e => { const h = (e.hari || []).filter(Boolean); return h.length ? h[h.length - 1] : (e.tanggal2 || e.tanggal || ""); };
   const sel = e => { const x = IE[e.id]; if (x && x.selesai != null) return !!x.selesai; return !!akhir(e) && akhir(e) < today; };
   const nJ = all.filter(e => !sel(e)).length, nS = all.length - nJ;
@@ -3369,6 +3381,7 @@ function kpSet(on, simpan) {
   window.addEventListener("scroll", kpTop, { passive: true }); window.addEventListener("resize", kpTop); setTimeout(kpTop, 50);
   try { new ResizeObserver(() => { try { setTb(); kpTop(); } catch (_) { } }).observe($(".topbar")); } catch (_) { } // tinggi bilah atas berubah (tombol membungkus): panel & tab ikut bergeser
   $("#kpJalan").onclick = () => { if (KPS) { KPS.tab = "jalan"; kpRender(); } };
+  $("#kpPj").addEventListener("click", e => { const b = e.target.closest("[data-kpj]"); if (!b || !KPS) return; KPS.pj = b.dataset.kpj; try { localStorage.setItem("rk3_kp_pj", KPS.pj); } catch (_) { } kpRender(); });
   $("#kpSelesai").onclick = () => { if (KPS) { KPS.tab = "selesai"; kpRender(); } };
   $("#kpQ").addEventListener("input", e => { if (KPS) { KPS.q = e.target.value; kpRender(); } });
   $("#kpList").addEventListener("click", e => {
@@ -6834,7 +6847,7 @@ const Surat = {
       return { err: Surat.err, baru: Surat.nBaru || 0, rep: Surat.rep || null, drive: Cloud.ready() };
     }
   };
-  if (navigator.webdriver) window.__dhUji = { get S() { return S; }, set S(v) { S = v; }, doSave, applyState, Surat, Aset, renderPages, idbGet, idbPut }; // hanya untuk uji otomatis (Playwright)
+  if (navigator.webdriver) window.__dhUji = { get S() { return S; }, set S(v) { S = v; }, doSave, applyState, Surat, Aset, renderPages, idbGet, idbPut, lapPenye, normalize }; // hanya untuk uji otomatis (Playwright)
   Ev.quick();
   $("#saveSt").textContent = EV.length ? "Pilih kegiatan" : "Tersimpan otomatis";
 })();

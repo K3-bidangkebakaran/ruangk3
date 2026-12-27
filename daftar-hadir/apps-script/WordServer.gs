@@ -430,6 +430,9 @@ function lapPenye(ev, meta) { // data lembar Laporan Penyelenggaraan & Berita Ac
   const instOf = (n, d) => { const t = String(n || "").trim().toLowerCase(), x = rows.find(y => String(y.nama).trim().toLowerCase() === t); return x && String(x.inst || "").trim() ? String(x.inst).trim() : d; };
   const evRow = rows.find(x => evRx.test(x.mtxt || "") && !kem.test(x.nama || ""));
   const s1 = L.s1 || {}, s2 = L.s2 || {};
+  const epRx = /evaluasi\s*prakti?e?k/i, epSeen = new Set(), evPr = [];
+  rows.forEach(x => { const m = x.mid ? MATERI_KAT.find(y => y.id === x.mid) : null, t = (x.mtxt || "") + " " + (m ? m.judul + " " + (m.isi || []).join(" ") : ""); const n = String(x.nama).trim();
+    if (!epRx.test(t) || epSeen.has(n.toLowerCase())) return; epSeen.add(n.toLowerCase()); evPr.push({ n, i: String(x.inst || "").trim() || "Praktisi" }); });
   const waktuP = days.length ? hariTanggal(a, days) : "";
   const d0 = toD(days[0]), d1 = toD(days[days.length - 1]);
   const tglBA = !d0 ? "" : days.length === 1 ? `${d0.getDate()} ${BULAN[d0.getMonth()]} ${d0.getFullYear()}` : d0.getMonth() === d1.getMonth() && d0.getFullYear() === d1.getFullYear() ? `${d0.getDate()} s.d. ${d1.getDate()} ${BULAN[d1.getMonth()]} ${d1.getFullYear()}` : `${d0.getDate()} ${BULAN[d0.getMonth()]}${d0.getFullYear() !== d1.getFullYear() ? " " + d0.getFullYear() : ""} s.d. ${d1.getDate()} ${BULAN[d1.getMonth()]} ${d1.getFullYear()}`;
@@ -440,7 +443,7 @@ function lapPenye(ev, meta) { // data lembar Laporan Penyelenggaraan & Berita Ac
     perm: String(a.noPermohonan || "").trim(), tKelas: String(a.tempatKelas || "").trim(), tPrak: String(a.tempatPraktek || "").trim(), metode: met,
     waktu: waktuP, alat, kelas, instr,
     evT: { n: String(a.evTeori || "").trim() || (evRow ? String(evRow.nama).trim() : ""), i: String(a.evTeoriInst || "").trim() || "Kemnaker" },
-    evP: [s1.nama ? { n: String(s1.nama).trim(), i: instOf(s1.nama, "Wasnaker") } : null, s2.nama ? { n: String(s2.nama).trim(), i: instOf(s2.nama, "Praktisi") } : null].filter(Boolean),
+    evP: evPr.length ? evPr : [s1.nama ? { n: String(s1.nama).trim(), i: instOf(s1.nama, "Wasnaker") } : null, s2.nama ? { n: String(s2.nama).trim(), i: instOf(s2.nama, "Praktisi") } : null].filter(Boolean), // evaluator praktek = narasumber Absensi Narasumber yang materinya Evaluasi Praktek (2026-12-27); cadangan penandatangan Daftar Nilai
     nPes: ps.length, nC, nT, nL, nHadir: ps.length - nC,
     tglBA, metBA: met ? met + " Training" : "Offline Training", kota: String(a.kota || "").trim(), prov: String(a.provinsi || "").trim(),
     pic: String(a.namaTtd || "").trim(), picTtd: a.ttd || "", s1n: String(s1.nama || "").trim(), s1nip: String(s1.nip || "").trim(), s1ttd: s1.ttd || ""
