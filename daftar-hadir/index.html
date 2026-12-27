@@ -1166,7 +1166,7 @@ const MATERI_KAT = [
   { id: "dmc6", judul: "Damkar Kelas C Hari 6 – Evaluasi", grp: "kemnaker", isi: ["Evaluasi Teman K3", "Remedial", "Pengumuman Hasil Evaluasi Kelas C"], sesi: [["Evaluasi Teman K3"], ["Evaluasi Teman K3"], ["Remedial"], ["Pengumuman Hasil Evaluasi Kelas C"]] },
   /* Pesawat Angkat & Angkut. isi = poin yang tampil di Absensi Narasumber; sesi = isi tiap sesi belajar di Rundown (urut: 08.00-10.00, 10.15-12.00, 13.00-15.00, 15.15-17.00); app = kolom Aplikasi (mis. ZOOM) */
   { id: "ang1", judul: "Regulasi Pesawat Angkat", grp: "wasnaker", isi: ["Kebijakan dan Dasar-dasar K3", "Undang-Undang No.1 Tahun 1970", "Permenaker No.8 Tahun 2020"], sesi: [["Kebijakan dan Dasar-dasar K3"], ["Undang-Undang No.1 Tahun 1970"], ["Permenaker No.8 Tahun 2020"], ["Permenaker No.8 Tahun 2020"]] },
-  { id: "prakw", judul: "Praktek", grp: "wasnaker", isi: ["Praktek"], sesi: [["Praktek"]] },
+  { id: "prakw", judul: "Praktek", grp: "wasnaker", sembunyi: 1, isi: ["Praktek"], sesi: [["Praktek"]] },
   { id: "crane2", judul: "Crane Teknis 1", grp: "praktisi", isi: ["Pengetahuan Dasar Crane", "Pengetahuan Dasar Kelistrikan", "Pengetahuan Job Safety Analysis", "Sebab-Sebab Kecelakaan", "Pengetahuan Tenaga Penggerak & Hidrolik Penggerak", "Perangkat Keselamatan Kerja (Safety Devices)"], sesi: [["Pengetahuan Dasar Crane", "Pengetahuan Dasar Kelistrikan"], ["Pengetahuan Job Safety Analysis", "Sebab-Sebab Kecelakaan"], ["Pengetahuan Tenaga Penggerak & Hidrolik Penggerak"], ["Perangkat Keselamatan Kerja (Safety Devices)"]] },
   { id: "crane3", judul: "Crane Teknis 2", grp: "praktisi", isi: ["Faktor-faktor yang mempengaruhi beban kerja aman", "Pengoperasian Aman", "Perawatan dan Pemeriksaan Harian", "Stabilitas"], sesi: [["Faktor-faktor yang mempengaruhi beban kerja aman"], ["Pengoperasian Aman"], ["Perawatan dan Pemeriksaan Harian"], ["Stabilitas"]] },
   { id: "crane4", judul: "Crane Teknis 3 (Kelas 1)", grp: "praktisi", isi: ["Tali Kawat Baja (08.00 – 10.30)", "Alat Bantu Angkat dan Pengikatan (10.30 – 13.45)", "Menghitung Berat Beban (13.45 – 16.15)"], sesi: [["Tali Kawat Baja"], ["Alat Bantu Angkat dan Pengikatan"], ["Menghitung Berat Beban"]] },
@@ -1247,7 +1247,7 @@ const naraKat = () => NARA_KAT.map(n => NARA_OV[n.id] != null ? { ...n, inst: NA
 const naraAll = () => naraKat().concat(NARA_USER);
 const naraOf = id => naraAll().find(n => n.id === id) || null;
 /* Pilihan materi: semua materi terbuka untuk narasumber mana pun, kecuali narasumber Wasnaker (hanya materi Wasnaker + materi umum) */
-const materiOpsi = (kid, inst) => { const n = naraOf(kid), w = inst ? /wasnaker/i.test(String(inst)) : !!(n && n.grp === "wasnaker"); return w ? MATERI_KAT.filter(m => m.grp === "wasnaker" || m.grp === "*") : MATERI_KAT; };
+const materiOpsi = (kid, inst, cur) => { const n = naraOf(kid), w = inst ? /wasnaker/i.test(String(inst)) : !!(n && n.grp === "wasnaker"); const L = w ? MATERI_KAT.filter(m => m.grp === "wasnaker" || m.grp === "*") : MATERI_KAT; return L.filter(m => !m.sembunyi || m.id === cur); };
 const naraOpsiHtml = r => { const o = x => `<option value="${x.id}"${r.kid === x.id ? " selected" : ""}>${esc(x.nama)}</option>`; return NARA_KAT.filter(n => !NARA_HIDE.includes(n.id) || n.id === r.kid).map(o).join("") + (NARA_USER.length ? `<optgroup label="Tersimpan (isi manual sebelumnya)">${NARA_USER.map(o).join("")}</optgroup>` : ""); };
 function naraSimpan(r) { // dipanggil setelah nama/NIP/instansi manual diubah: simpan untuk dipakai lagi
   if (!r || r.kid !== "_m") return false;
@@ -1311,7 +1311,7 @@ function naraPilih(r, kid) { // pilih narasumber: nama, NIP, instansi terisi oto
   if (!kid) { Object.assign(r, naraNew()); return; } // "— Pilih narasumber —": seluruh isian baris dikosongkan
   r.kid = kid; const n = naraOf(kid);
   if (n) { r.nama = n.nama; r.nip = n.nip; r.inst = n.inst; }
-  if (r.mid && r.mid !== "manual" && !materiOpsi(kid, r.inst).some(m => m.id === r.mid)) { r.mid = ""; r.mtxt = ""; }
+  if (r.mid && r.mid !== "manual" && !materiOpsi(kid, r.inst, r.mid).some(m => m.id === r.mid)) { r.mid = ""; r.mtxt = ""; }
 }
 function materiPilih(r, mid) { // pilih materi katalog: isi materi terisi otomatis; "manual" = diketik sendiri
   r.mid = mid; const m = MATERI_KAT.find(x => x.id === mid);
@@ -3641,7 +3641,7 @@ function renderLap() {
   const nrDays = isB3(S.acara) && NRK ? (hariKelas(S, NRK) || days) : days, OFFN = nrOffG(L, NRK);
   const NR = nrD(L, NRK);
   const nrCard = (d, i, key, n) => {
-    const r = NR[key] || naraNew(), man = r.kid === "_m", opsi = materiOpsi(r.kid, r.inst), mk = r.mid && r.mid !== "manual" ? MATERI_KAT.find(m => m.id === r.mid) : null, ttl = (n ? `Narasumber ke-${n + 1} · HARI ${i + 1}` : `HARI ${i + 1} · ${esc(fmtTgl(d))}`) + (aturan4(S.acara) && kelasList(S.acara).length && days.length > 4 ? ` <span class="dtag ${hariNon1(S.acara).includes(d) ? "all" : "k1"}">${hariNon1(S.acara).includes(d) ? "Semua alat/kelas" : "Libur Kelas 2/3 &amp; Rigger"}</span>` : "");
+    const r = NR[key] || naraNew(), man = r.kid === "_m", opsi = materiOpsi(r.kid, r.inst, r.mid), mk = r.mid && r.mid !== "manual" ? MATERI_KAT.find(m => m.id === r.mid) : null, ttl = (n ? `Narasumber ke-${n + 1} · HARI ${i + 1}` : `HARI ${i + 1} · ${esc(fmtTgl(d))}`) + (aturan4(S.acara) && kelasList(S.acara).length && days.length > 4 ? ` <span class="dtag ${hariNon1(S.acara).includes(d) ? "all" : "k1"}">${hariNon1(S.acara).includes(d) ? "Semua alat/kelas" : "Libur Kelas 2/3 &amp; Rigger"}</span>` : "");
     return `<div class="lp-day lp-nr" data-day="${key}"><div class="h">${ttl}</div>
       <select data-nf="kid" aria-label="Narasumber ${ttl}"><option value="">— Pilih narasumber —</option>${naraOpsiHtml(r)}<option value="_m"${man ? " selected" : ""}>✍️ Isi manual</option></select>
       ${man ? `<input type="text" data-nf="nama" placeholder="Nama narasumber (mis. Fido Rinekas, S.T)" value="${esc(r.nama)}" autocomplete="off"><input type="text" data-nf="nip" placeholder="NIP (opsional)" value="${esc(r.nip)}" autocomplete="off"><input type="text" data-nf="inst" placeholder="Instansi (mis. Kemnaker)" value="${esc(r.inst)}" autocomplete="off">`
