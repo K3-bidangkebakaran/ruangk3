@@ -12,7 +12,7 @@
 //   dh_media/{kid}/{key}      gambar (dataURL): s_<pid>_<tanggal> = TTD peserta, f_<pid> = foto, pic = TTD PIC
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-import { getDatabase, ref, get, set, remove, onValue, runTransaction } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
+import { getDatabase, ref, get, set, remove, onValue, runTransaction, query, orderByChild, startAt } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyA2ow2lR4Z3lX7zBcZC5Xg3eWlDm7KNAAg',
@@ -96,6 +96,18 @@ window.PicFB = {
     if (!auth.currentUser) throw fail('session', 'Sesi berakhir.');
     return onValue(ref(db, `${ROOT}/dh_kegiatan`), (snap) => cb(snap.val() || {}), (e) => { if (errCb) errCb(e); });
   },
+  /* kegiatan AKTIF saja (2026-12-27): hari terakhir >= akhirMin ATAU baru diubah (upd >= updMin). Dulu seluruh dh_kegiatan (semua kegiatan sejak awal).
+     Butuh ".indexOn": ["akhir", "upd"] di aturan dh_kegiatan agar server yang menyaring (tanpa indeks tetap jalan, tetapi diunduh semua). */
+  watchKegiatanAktif(akhirMin, updMin, cb, errCb) {
+    if (!auth.currentUser) throw fail('session', 'Sesi berakhir.');
+    const base = ref(db, `${ROOT}/dh_kegiatan`); let A = null, B = null;
+    const kirim = () => { if (A && B) cb({ ...A, ...B }); };
+    const o1 = onValue(query(base, orderByChild('akhir'), startAt(akhirMin)), (snap) => { A = snap.val() || {}; kirim(); }, (e) => { if (errCb) errCb(e); });
+    const o2 = onValue(query(base, orderByChild('upd'), startAt(updMin)), (snap) => { B = snap.val() || {}; kirim(); }, (e) => { if (errCb) errCb(e); });
+    return () => { try { o1(); } catch (e) { } try { o2(); } catch (e) { } };
+  },
+  // penanda kegiatan yang dihapus admin (kecil): dipakai untuk membuang kegiatan dari HP tanpa mengunduh seluruh dh_kegiatan
+  watchSampah(cb, errCb) { return onValue(ref(db, `${ROOT}/dh_sampah`), (snap) => cb(snap.val() || {}), (e) => { if (errCb) errCb(e); }); },
   // penanda dari admin web per kegiatan: dh_adm/{kid} = { fin: true|false, t: ms }. fin=true: kegiatan diselesaikan paksa (hilang dari daftar); fin=false: dikembalikan ke APK untuk dilengkapi.
   watchAdm(cb, errCb) {
     if (!auth.currentUser) throw fail('session', 'Sesi berakhir.');
@@ -152,6 +164,19 @@ window.PicFB = {
   async ttdpGet(kid, kl, key) { return (await withTimeout(get(ref(db, `${ROOT}/dh_ttdp_ttd/${kid}/${kl}/${key}`)), 40000)).val(); },
   watchTtdp(cb, errCb) { return onValue(ref(db, `${ROOT}/dh_ttdp_st`), (snap) => cb(snap.val() || {}), (e) => { if (errCb) errCb(e); }); },
   // hasil semua akun PIC (kecil: tanda saja, gambar ada di dh_media): supaya akun PIC lain tampak langsung tanpa menunggu admin membuka website
+  // hasil per kegiatan (2026-12-27): pendengar hanya untuk kegiatan aktif; atur(kids) memasang/melepas, hasil kegiatan yang dilepas tetap disimpan
+  hasilPer(cb, errCb) {
+    const subs = new Map(), acc = {}; let t = 0;
+    const kirim = () => { clearTimeout(t); t = setTimeout(() => cb({ ...acc }), 120); };
+    return {
+      atur(kids) { const mau = new Set(kids || []);
+        for (const [k, off] of [...subs]) if (!mau.has(k)) { try { off(); } catch (e) { } subs.delete(k); }
+        for (const k of mau) if (!subs.has(k)) subs.set(k, onValue(ref(db, `${ROOT}/dh_hasil/${k}`), (snap) => { const v = snap.val(); if (v) acc[k] = v; else delete acc[k]; kirim(); }, (e) => { subs.delete(k); if (errCb) errCb(e); })); },
+      awal(obj) { Object.entries(obj || {}).forEach(([k, v]) => { if (v && !subs.has(k)) acc[k] = v; }); }, // kegiatan yang tidak dipantau: pakai data simpanan / unduhan penuh terbaru
+      off() { for (const f of subs.values()) { try { f(); } catch (e) { } } subs.clear(); clearTimeout(t); }
+    };
+  },
+  async hasilSemua() { return (await withTimeout(get(ref(db, `${ROOT}/dh_hasil`)), 90000)).val() || {}; }, // sekali (awal / mingguan): hasil semua kegiatan untuk kegiatan lama yang tidak dipantau
   watchHasil(cb, errCb) { return onValue(ref(db, `${ROOT}/dh_hasil`), (snap) => cb(snap.val() || {}), (e) => { if (errCb) errCb(e); }); },
   // cadangan bila aturan Firebase tidak mengizinkan membaca hasil akun lain: pantau hanya hasil akun ini (HP lain dengan akun yang sama tetap sinkron)
   watchHasilOwn(kids, cb) {

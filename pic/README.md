@@ -40,6 +40,13 @@ Tidak ada input kegiatan terpisah untuk PIC. Kegiatan yang dihapus di Input Kegi
 Hasil dikirim **gambar dulu, ringkasan terakhir**, jadi admin tidak pernah melihat tanda tanpa gambarnya.
 Bila dua PIC mengisi peserta yang sama, gambar terakhir yang masuk dipakai; `batal` diambil dari ringkasan yang paling baru.
 
+## Sinkron kegiatan aktif (v118, 2026-12-27)
+
+APK dan aplikasi Daftar Hadir tidak lagi memantau seluruh `dh_kegiatan` / `dh_hasil` (semua kegiatan sejak awal), hanya kegiatan AKTIF:
+hari terakhir (`dh_kegiatan/{kid}/akhir`, diisi web) <= 45 hari lalu, atau diubah 14 hari terakhir (`upd`), atau <= 180 hari & belum Selesai, atau sedang dibuka.
+Kegiatan lama tetap ada di HP; diperiksa penuh seminggu sekali dan lewat tombol Sinkron / Muat ulang. Kegiatan yang dihapus admin dibuang lewat `dh_sampah`.
+**Tambahkan `".indexOn": ["akhir", "upd"]` di aturan `dh_kegiatan`** (lihat blok di bawah); tanpa indeks tetap berjalan, tetapi server mengirim semua kegiatan.
+
 ## WAJIB: pasang aturan Firebase
 
 Tanpa ini tombol "📲 PIC" di aplikasi Daftar Hadir menampilkan "aturan Firebase?" dan PIC tidak bisa masuk/mengirim.
@@ -56,7 +63,8 @@ Firebase Console → Realtime Database → **Rules**. Tambahkan blok berikut di 
 },
 "dh_kegiatan": {
   ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'anonymous' || (root.child('artifacts/k3-kebakaran-app-v5/public/data/dh_pic/' + auth.uid).exists() && root.child('artifacts/k3-kebakaran-app-v5/public/data/dh_pic/' + auth.uid + '/aktif').val() != false))",
-  ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous'"
+  ".write": "auth != null && auth.token.firebase.sign_in_provider == 'anonymous'",
+  ".indexOn": ["akhir", "upd"]
 },
 "dh_hasil": {
   ".read": "auth != null && (auth.token.firebase.sign_in_provider == 'anonymous' || (root.child('artifacts/k3-kebakaran-app-v5/public/data/dh_pic/' + auth.uid).exists() && root.child('artifacts/k3-kebakaran-app-v5/public/data/dh_pic/' + auth.uid + '/aktif').val() != false))",
