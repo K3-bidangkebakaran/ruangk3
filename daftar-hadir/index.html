@@ -3191,7 +3191,7 @@ const Ev = {
       applyState(); setTab("data"); $("#saveSt").textContent = "Tersimpan otomatis"; toast("Kegiatan dibuka.");
       setTimeout(() => Cloud.segarkanSatu(id).catch(() => { }), 800);
     } catch (e) { console.error(e); $("#saveSt").textContent = "Gagal membuka kegiatan"; toast("Gagal membuka kegiatan: " + String((e && e.message) || e).slice(0, 160)); }
-    finally { this.loading = false; loadBusy = Math.max(0, loadBusy - 1); }
+    finally { this.loading = false; loadBusy = Math.max(0, loadBusy - 1); try { Pic.hasilAtur(); } catch (_) { } } // kegiatan yang dibuka ikut dipantau realtime walau sudah lama
   },
   async create(from) {
     await flush();
@@ -5978,7 +5978,8 @@ const Pic = {
         d.onValue(this.r("dh_ttdp_st"), snap => this.pullTtdpSoon(250, snap.val() || {}), () => { });
         d.onValue(this.r("dh_foto_st"), snap => this.pullFotoSoon(600, snap.val() || {}), () => { }); // foto dari link dokumentasi (foto/): website ikut mengambil, tidak menunggu HP PIC yang membagikan link // peserta tanda tangan lewat link: masuk langsung ke daftar hadir
         d.onValue(this.r("dh_nara_st"), snap => this.pullNaraSoon(250, snap.val() || {}), () => { }); // narasumber tanda tangan lewat link: masuk langsung ke baris narasumber (tanpa menunggu PIC)
-        d.onValue(this.r("dh_hasil"), snap => { this.snapAll = snap.val() || {}; this.snapT = Date.now(); this.pullSoon(); }, e => { this.err = /permission/i.test(String(e && e.message)) ? "rules" : "net"; this.status(); });
+        this.hasilAtur(); // hasil PIC dipantau per kegiatan AKTIF saja (dulu seluruh dh_hasil semua kegiatan sejak awal; 2026-12-27)
+        setTimeout(() => this.akhirIsi().catch(() => { }), 20000);
         d.onValue(this.r("dh_upd"), snap => this.updSoon(snap.val() || {}), () => { }); // kegiatan diubah / dihapus di akun atau perangkat lain (admin utama <-> Faros): samakan langsung
       } catch (e) { this.ready = false; this.initP = null; this.err = "net"; }
       this.status(); return this.ready;
@@ -6072,7 +6073,7 @@ const Pic = {
     const hkMap = {}; if (a.papa) kelasList(a).forEach(l => { const hk = hariKelas(ev, l); if (hk) hkMap[kelasKey(l)] = hk; }); // alat dengan hari lebih sedikit (hari ke-5 dst. khusus Kelas 1)
     const nrPic = D => Object.fromEntries(Object.entries(D || {}).map(([d, r]) => [d, { kid: String(r.kid || "").startsWith("u_") ? "_m" : (r.kid || ""), nama: r.nama || "", nip: r.nip || "", inst: r.inst || "", mid: r.mid || "", mtxt: r.mtxt || "", ttd: r.ttd ? 1 : 0 }]));
     return {
-      nama: judulDasar(a), jenis: a.jenis || "", kegiatan: String(a.kegiatan || "").trim(), bk: Math.max(0, +a.barisKosong || 0), sfx: sufMap().get(ev.id) || "", ...(a.pjk3 === "jabar" ? { pjk3: "jabar" } : {}), tgl: hari, tempat: a.tempat || "", damkar: fotoDua(a), papa: !!a.papa, b3: isB3(a), kelas: kelasList(a), kota: a.kota || "", jamMulai: a.jamMulai || "", jamSelesai: a.jamSelesai || "", zona: a.zona || "WIB",
+      nama: judulDasar(a), jenis: a.jenis || "", kegiatan: String(a.kegiatan || "").trim(), bk: Math.max(0, +a.barisKosong || 0), sfx: sufMap().get(ev.id) || "", ...(a.pjk3 === "jabar" ? { pjk3: "jabar" } : {}), tgl: hari, akhir: hari.slice().sort().pop() || "", tempat: a.tempat || "", damkar: fotoDua(a), papa: !!a.papa, b3: isB3(a), kelas: kelasList(a), kota: a.kota || "", jamMulai: a.jamMulai || "", jamSelesai: a.jamSelesai || "", zona: a.zona || "WIB",
       ttdWeb: !!a.ttd, ...(FMT2({ acara: a }) ? { fmt: 2 } : {}), hk: hkMap, tglTtd: a.tglTtd || "", jabTtd: a.jabatanTtd || "", namaTtd: a.namaTtd || "",
       peserta: ev.peserta.filter(p => (p.nama || "").trim()).map(p => { // wt = tanggal yang sudah ditandatangani di website, wf/wf2 = foto sudah ada di website (supaya APK tidak menampilkan "belum" untuk yang sudah selesai di web)
         const o = { id: p.id, nama: p.nama.trim(), instansi: p.instansi || "", kelas: a.papa ? (kt || p.kelas || "") : "", batal: !!p.batal, remedial: !!p.remedial && !p.batal, ut: p.ut || "", up: p.up || "", sm: p.sm || "", nl: p.nl || {}, et: p.et || "", hasil: p.hasil || "" };
@@ -6155,6 +6156,28 @@ const Pic = {
     try { return await fn(); } finally { rel(); if (L[kid] && this.kl[kid] === L[kid]) { /* rantai tetap dipakai */ } }
   },
   coba(k, maks) { const c = (this.rc = this.rc || {}); c[k] = (c[k] || 0) + 1; return c[k] <= (maks || 3); }, // batas coba-ulang per sesi untuk gambar yang tercatat tetapi tidak terbaca
+  /* Kegiatan aktif (dipantau realtime): hari terakhir <= 45 hari lalu, atau <= 180 hari & belum Selesai, atau sedang dibuka. Kegiatan lama hanya lewat tombol 📲 PIC (tarik penuh). */
+  aktifIds() {
+    const iso = t => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+    const now = Date.now(), b1 = iso(now - 45 * 864e5), b2 = iso(now - 180 * 864e5), s = new Set();
+    if (S && S.id) s.add(S.id);
+    EV.forEach(e => { const l = ((e.hari || []).filter(Boolean).slice().sort().pop()) || e.tanggal2 || e.tanggal || ""; if (!l || l >= b1 || (l >= b2 && !selesaiKeg(e.id))) s.add(e.id); });
+    return s;
+  },
+  hasilAtur() { // pasang/lepas pendengar dh_hasil/{kid}; hasil kegiatan yang dilepas tetap disimpan (snapAll) agar tidak digabung ulang
+    if (!this.ready || !this.d) return;
+    const mau = this.aktifIds(), H = this.hsub = this.hsub || new Map(), A = this.snapH = this.snapH || {}; this.hGot = this.hGot || new Set();
+    for (const [kid, off] of [...H]) if (!mau.has(kid)) { try { off(); } catch (_) { } H.delete(kid); this.hGot.delete(kid); }
+    for (const kid of mau) if (!H.has(kid)) H.set(kid, this.d.onValue(this.r("dh_hasil/" + kid), snap => { const v = snap.val(); if (v) A[kid] = v; else delete A[kid]; this.hGot.add(kid); if (this.hGot.size >= H.size) this.snapAll = A; /* status Selesai (selesaiKeg / Cloud.align) baru dipakai setelah semua pendengar menjawab */ this.snapT = Date.now(); this.pullSoon(); },
+      e => { this.err = /permission/i.test(String(e && e.message)) ? "rules" : "net"; H.delete(kid); this.status(); }));
+  },
+  async akhirIsi() { // sekali per perangkat: isi dh_kegiatan/{kid}/akhir (hari terakhir) untuk kegiatan lama, supaya APK cukup memantau kegiatan aktif
+    if (!this.ready || await idbGet("akhir-v1")) return;
+    const all = (await this.batas(this.d.get(this.r("dh_kegiatan")), 60000)).val() || {}, up = {};
+    Object.entries(all).forEach(([id, k]) => { if (!k || typeof k !== "object" || k.akhir) return; const t = (Array.isArray(k.tgl) ? k.tgl : Object.values(k.tgl || {})).filter(Boolean).sort(); if (t.length) up[id + "/akhir"] = t[t.length - 1]; });
+    if (Object.keys(up).length) await this.batas(this.d.update(this.r("dh_kegiatan"), up), 30000);
+    await idbPut("akhir-v1", Date.now());
+  },
   pullSoon(ms) { clearTimeout(this.pt); this.pt = setTimeout(() => this.pullAll(false, false, true), ms || 300); }, // cepat: hasil PIC masuk ±0,3 dtk setelah server berubah
   /* gambar dari PIC: hanya yang berubah yang diunduh (sidik `mh` dari tiap akun PIC); tanpa `mh` (APK lama) / pertama kali: unduh semua */
   async mediaFor(kid, byPic, full) {
@@ -6178,7 +6201,8 @@ const Pic = {
     this.pulling = true; let total = 0;
     const rep = this.rep = { periksa: 0, ubah: 0, jenis: {}, tanpaPerangkat: 0 };
     try {
-      const all = live && this.snapAll && Date.now() - this.snapT < 120e3 ? this.snapAll : (await this.d.get(this.r("dh_hasil"))).val() || {}; // pakai snapshot pendengar (tanpa unduh ulang seluruh dh_hasil)
+      this.hasilAtur();
+      const all = !manual && !force && this.hsub ? this.snapH : (await this.d.get(this.r("dh_hasil"))).val() || {}; if (all !== this.snapH && this.snapH) Object.entries(all).forEach(([k, v]) => { if (!(this.hsub && this.hsub.has(k))) this.snapH[k] = v; }); // otomatis: snapshot pendengar per kegiatan aktif (dulu tiap 1 menit mengunduh ulang seluruh dh_hasil); tombol 📲 PIC / paksa: tarik penuh
       const kids = Object.keys(all).sort((a, b) => (a === S.id ? -1 : b === S.id ? 1 : 0)); let nxK = 0; // kegiatan yang sedang dibuka didahulukan
       const satu = async (kid) => {
         const nodes = Object.values(all[kid] || {}).filter(x => x && typeof x === "object");
@@ -6859,7 +6883,7 @@ const Surat = {
       return { err: Surat.err, baru: Surat.nBaru || 0, rep: Surat.rep || null, drive: Cloud.ready() };
     }
   };
-  if (navigator.webdriver) window.__dhUji = { get S() { return S; }, set S(v) { S = v; }, doSave, applyState, Surat, Aset, renderPages, idbGet, idbPut, lapPenye, normalize }; // hanya untuk uji otomatis (Playwright)
+  if (navigator.webdriver) window.__dhUji = { get S() { return S; }, set S(v) { S = v; }, doSave, applyState, Surat, Aset, renderPages, idbGet, idbPut, lapPenye, normalize, Pic, get EV() { return EV; } }; // hanya untuk uji otomatis (Playwright)
   Ev.quick();
   $("#saveSt").textContent = EV.length ? "Pilih kegiatan" : "Tersimpan otomatis";
 })();

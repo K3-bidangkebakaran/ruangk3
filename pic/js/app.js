@@ -323,7 +323,7 @@ const nrOf = (h, k, d, raw) => { const o = { kid: '', nama: '', nip: '', inst: '
 const kelasArr = k => Array.isArray(k && k.kelas) ? k.kelas : Object.values((k && k.kelas) || {});
 const urutKelas = (k, list) => { if (!k || !k.papa) return list; const ks = kelasArr(k), ki = p => { const i = ks.indexOf(p.kelas); return i < 0 ? 999 : i; }; return list.slice().sort((a, b) => ki(a) - ki(b)); };
 const instKel = p => esc(p.instansi || '') + (p.kelas ? (p.instansi ? ' · ' : '') + '<b class="kls">' + esc(p.kelas) + '</b>' : '');
-const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v117';
+const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v118';
 /* PJK3 akun PIC (dh_pic/{uid}.pjk3, 2026-12-25): 'jabar' = PJK3 LPMI Jawa Barat (hanya kegiatan LPMI02), selain itu PJK3 LPMI (kegiatan LPMI01).
    Kegiatan PJK3 lain hanya DISEMBUNYIKAN dari daftar (tidak dihapus dari HP, isian yang belum terkirim tetap dikirim). */
 const pjkMilik = k => !k ? false : ((ME && ME.pjk3 === 'jabar') ? k.pjk3 === 'jabar' : k.pjk3 !== 'jabar');
@@ -594,7 +594,7 @@ function startFoto() {
 }
 const fotoMenunggu = kid => Object.keys(FOTOST[kid] || {}).filter(key => !FSKIP.has(kid + '|' + key)).length;
 let hasilOff = null, hasilUid = null, hasilSig = '', restoring = new Set(), hasilDenied = 0; // hasilDenied: aturan Firebase menolak membaca hasil akun PIC lain
-function stopHasil() { if (ownOff) { try { ownOff(); } catch (e) { } } ownOff = null; ownSig = ''; if (hasilOff) { try { hasilOff(); } catch (e) { } } hasilOff = null; hasilUid = null; hasilSig = ''; OH = {}; OHV++; }
+function stopHasil() { if (ownOff) { try { ownOff(); } catch (e) { } } ownOff = null; ownSig = ''; if (hasilOff) { try { hasilOff.off(); } catch (e) { } } hasilOff = null; hasilUid = null; hasilSig = ''; hasilSigK = ''; OH = {}; OHV++; }
 let ownOff = null, ownSig = '';
 function startHasilOwn() { // aturan menolak baca hasil akun lain: tetap pantau hasil akun ini (sinkron antar HP dengan akun yang sama)
   if (!hasilDenied || !fbOk() || !window.PicFB.watchHasilOwn) return;
@@ -602,12 +602,31 @@ function startHasilOwn() { // aturan menolak baca hasil akun lain: tetap pantau 
   if (ownOff) { try { ownOff(); } catch (e) { } } ownSig = sg; const uid = ME.uid;
   try { ownOff = window.PicFB.watchHasilOwn(kids, obj => { if (ME && ME.uid === uid) hasilGot(obj || {}); }); } catch (e) { ownOff = null; }
 }
-function startHasil() { // hasil semua akun PIC (dh_hasil): akun lain tampak di sini; kerja akun ini dari HP lain ikut terambil
-  if (!fbOk() || !window.PicFB.watchHasil || (hasilOff && hasilUid === ME.uid)) return;
+function startHasil() { // hasil akun PIC per kegiatan AKTIF (2026-12-27; dulu seluruh dh_hasil semua kegiatan): akun lain tampak di sini; kerja akun ini dari HP lain ikut terambil
+  if (!fbOk() || !window.PicFB.hasilPer) return;
+  if (hasilOff && hasilUid === ME.uid) { hasilAtur(); return; }
   if (hasilDenied && Date.now() - hasilDenied < 600000) return; // ditolak aturan: coba lagi tiap 10 menit saja
-  if (hasilOff) { try { hasilOff(); } catch (e) { } } hasilOff = null;
-  const uid = ME.uid; hasilUid = uid;
-  try { hasilOff = window.PicFB.watchHasil(obj => { if (ME && ME.uid === uid) if (hasilDenied) { hasilDenied = 0; if (ownOff) { try { ownOff(); } catch (e) { } } ownOff = null; ownSig = ''; renderSoft(); } hasilGot(obj || {}); }, e => { if (/permission/i.test(String((e && (e.code || e.message)) || e || ''))) { const baru = !hasilDenied; hasilDenied = Date.now(); if (baru) renderSoft(); startHasilOwn(); } if (hasilUid === uid) { hasilOff = null; hasilUid = null; } }); } catch (e) { hasilOff = null; hasilUid = null; }
+  if (hasilOff) { try { hasilOff.off(); } catch (e) { } } hasilOff = null;
+  const uid = ME.uid; hasilUid = uid; hasilSigK = '';
+  try {
+    hasilOff = window.PicFB.hasilPer(obj => { if (!(ME && ME.uid === uid)) return; if (hasilDenied) { hasilDenied = 0; if (ownOff) { try { ownOff(); } catch (e) { } } ownOff = null; ownSig = ''; renderSoft(); } hasilGot(obj || {}); clearTimeout(ohT); ohT = setTimeout(() => iPut('oh', OH), 3000); },
+      e => { if (/permission/i.test(String((e && (e.code || e.message)) || e || ''))) { const baru = !hasilDenied; hasilDenied = Date.now(); if (hasilOff) { try { hasilOff.off(); } catch (x) { } } if (hasilUid === uid) { hasilOff = null; hasilUid = null; } if (baru) renderSoft(); startHasilOwn(); } });
+    const H0 = hasilOff;
+    iGet('oh').then(async c => { if (hasilOff !== H0) return; if (c && typeof c === 'object') { H0.awal(c); hasilGot({ ...c, ...OH }); } else hasilPenuh(); }).catch(() => { }); // hasil kegiatan lama dari simpanan HP; belum ada = unduh sekali
+    hasilAtur();
+  } catch (e) { hasilOff = null; }
+}
+let hasilSigK = '', ohT = 0, ohFullAt = 0;
+const akhirOf = k => (k && k.akhir) || ((k && k.tgl) || []).filter(Boolean).slice().sort().pop() || '';
+const isoMundur = d => { const t = new Date(Date.now() - d * 864e5); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); };
+function hasilKids() { // kegiatan yang hasilnya dipantau realtime: hari terakhir <= 45 hari lalu, <= 180 hari & belum Selesai, sedang dibuka, atau punya isian belum terkirim
+  const b1 = isoMundur(45), b2 = isoMundur(180);
+  return Object.keys(KEGS).filter(kid => { const a = akhirOf(KEGS[kid]); return kid === P.kid || (H[kid] && H[kid].dirty) || !a || a >= b1 || (a >= b2 && !selesaiEff(kid)); }).sort();
+}
+function hasilAtur() { if (!hasilOff || !hasilOff.atur) return; const ks = hasilKids(), sg = ks.join(','); if (sg === hasilSigK) return; hasilSigK = sg; hasilOff.atur(ks); }
+async function hasilPenuh() { // sekali (HP baru / mingguan): hasil SEMUA kegiatan, supaya status kegiatan lama (Selesai oleh akun lain, dst.) tetap benar walau tidak dipantau
+  if (!fbOk() || !online() || !window.PicFB.hasilSemua || Date.now() - ohFullAt < 600000) return; ohFullAt = Date.now();
+  try { const all = await window.PicFB.hasilSemua(); if (hasilOff && hasilOff.awal) hasilOff.awal(all); hasilGot({ ...all, ...OH }); await iPut('oh', OH); } catch (e) { ohFullAt = 0; }
 }
 function hasilGot(obj) {
   OH = obj; OHV++; // OVC dibangun ulang per kegiatan saat dibaca
@@ -875,6 +894,7 @@ async function restore(kid, old) { // HP baru / data lokal hilang: ambil kembali
 
 /* Kegiatan dari server. Dua jalur memakai fungsi yang sama: pendengar realtime (perubahan dari web tampil dalam hitungan detik)
    dan pull() (cadangan: dipanggil saat dibuka / kembali online / tiap 1 menit bila pendengar putus). */
+let AKH = { ok: false, t: 0 }, AKH_L = false, SAMPAH = {}, sampahOff = null, watchMode = '', watchDay = '', lastPart = false; // AKH.ok: semua kegiatan di server sudah punya `akhir` -> cukup pantau kegiatan aktif
 let lastSrvObj = {}, goneT = null, lastSrv = '', watchOff = null, watchUid = null, watchGot = 0, pendR = false;
 let UPL = 0; // pemilih berkas sedang terbuka: jangan render ulang layar (input bisa hilang sebelum berkas terpilih)
 let UT = 0, UTSELF = 0; // waktu terakhir jari/mouse menggulir layar (gulir buatan aplikasi sendiri tidak dihitung)
@@ -884,14 +904,15 @@ const busy = () => { const a = document.activeElement; return !!CAM || Date.now(
 function renderSoft() { if (busy()) { pendR = true; return; } pendR = false; render(); } // jangan merusak layar yang sedang diketik/dipakai kamera
 setInterval(() => { if (pendR && !busy()) renderSoft(); }, 500);
 document.addEventListener('focusout', () => { if (pendR) setTimeout(() => { if (pendR && !busy()) renderSoft(); }, 150); });
-async function applyKegs(srv) {
-  const sg = fnv(JSON.stringify(srv)); if (sg === lastSrv) return false; lastSrv = sg;
+async function applyKegs(srv, part) { // part: srv hanya kegiatan aktif (kegiatan lain di HP tetap; dihapus admin = lewat dh_sampah)
+  const sg = (part ? 'p' : 'f') + fnv(JSON.stringify(srv)); if (sg === lastSrv) return false; lastSrv = sg; lastPart = !!part;
   const baru = [];
   Object.keys(srv).forEach(kid => { const k = srv[kid]; if (!k || typeof k !== 'object') return; k.id = kid; if (!Array.isArray(k.peserta)) k.peserta = Object.values(k.peserta || {}); { const ks1 = kelasArr(k).filter(Boolean); if (k.papa && !k.b3 && ks1.length === 1) k.peserta.forEach(p => { if (p && (p.nama || '').trim() && p.kelas !== ks1[0]) p.kelas = ks1[0]; }); } /* hanya satu alat: semua peserta ikut alat itu (data lama yang alatnya belum dipilih tidak boleh tersembunyi di kartu 'Tanpa kelas') */ if (!Array.isArray(k.tgl)) k.tgl = Object.values(k.tgl || {}); if (!KEGS[kid]) baru.push(kid); KEGS[kid] = k; });
   lastSrvObj = srv; let tunggu = false;
   Object.keys(KEGS).forEach(kid => { // dihapus admin: buang dari HP. Bila masih ada data belum terkirim, beri waktu 10 menit lalu tetap dibuang (kegiatannya sudah tidak ada, hasilnya tidak bisa dipakai admin)
     const h0 = H[kid];
     if (srv[kid]) { if (h0 && h0.goneAt) { delete h0.goneAt; saveH(kid); } return; }
+    if (part) { const sp = SAMPAH[kid]; if (!sp || !((+sp.t || 0) > (+(KEGS[kid] && KEGS[kid].upd) || 0))) return; } // mode aktif: hanya kegiatan yang tercatat dihapus SETELAH versi terakhirnya (dipulihkan = upd lebih baru, tetap)
     const h = H[kid];
     if (h && (h.dirty || mediaList(h).some(([k, d]) => h.sent[k] !== fnv(d)))) {
       if (!h.goneAt) { h.goneAt = Date.now(); saveH(kid); }
@@ -899,11 +920,13 @@ async function applyKegs(srv) {
     }
     delete KEGS[kid]; delete H[kid]; iDel('h:' + kid); iDel('w:' + kid); delete WM[kid]; delete WH[kid]; delete wmSig[kid];
   });
-  if (tunggu) { clearTimeout(goneT); goneT = setTimeout(() => { lastSrv = ''; applyKegs(lastSrvObj); }, 610000); }
+  if (tunggu) { clearTimeout(goneT); goneT = setTimeout(() => { lastSrv = ''; applyKegs(lastSrvObj, lastPart); }, 610000); }
   await saveK(); pullErr = '';
   baru.forEach(kid => { if (!H[kid]) restore(kid); });
   try { admGot(ADM_LAST); } catch (e) { }
-  ttdpRepubAll(); startHasilOwn(); renderSoft(); return true;
+  if (!part) { const ok = Object.values(srv).every(k => !k || typeof k !== 'object' || !(Array.isArray(k.tgl) ? k.tgl : Object.values(k.tgl || {})).filter(Boolean).length || !!k.akhir); // semua kegiatan sudah ditandai web (akhir): HP boleh hanya memantau kegiatan aktif
+    AKH = { ok, t: Date.now() }; iPut('akh', AKH); if (ok && watchMode === 'full') setTimeout(() => { stopWatch(); startWatch(); }, 0); }
+  ttdpRepubAll(); startHasilOwn(); hasilAtur(); renderSoft(); return true;
 }
 let admOff = null, admUid = null;
 function stopAdm() { if (admOff) { try { admOff(); } catch (e) { } } admOff = null; admUid = null; }
@@ -923,22 +946,30 @@ function admGot(obj) { ADM_LAST = obj; // tiap tindakan admin (waktu t lebih bar
   });
   if (ch) { renderSoft(); }
 }
-function stopWatch() { stopAdm(); if (watchOff) { try { watchOff(); } catch (e) { } } watchOff = null; watchUid = null; watchGot = 0; }
+function stopWatch() { stopAdm(); if (watchOff) { try { watchOff(); } catch (e) { } } watchOff = null; watchUid = null; watchGot = 0; watchMode = ''; }
 function startWatch() {
   startNara(); startTtdp(); startFoto(); startHasil(); startAdm();
   if (!fbOk() || !window.PicFB.watchKegiatan) return;
-  if (watchOff && watchUid === ME.uid) return;
+  const aktif = AKH.ok && !!window.PicFB.watchKegiatanAktif, mode = aktif ? 'aktif' : 'full';
+  if (watchOff && watchUid === ME.uid && watchMode === mode && (!aktif || watchDay === todayIso())) return;
   stopWatch();
-  const uid = ME.uid; watchUid = uid;
+  const uid = ME.uid; watchUid = uid; watchMode = mode; watchDay = todayIso();
+  const err = () => { if (watchUid === uid) { watchOff = null; watchUid = null; watchGot = 0; watchMode = ''; } };
   try {
-    watchOff = window.PicFB.watchKegiatan(srv => { if (ME && ME.uid === uid) { watchGot = Date.now(); applyKegs(srv || {}).catch(() => { }); } }, () => { if (watchUid === uid) { watchOff = null; watchUid = null; watchGot = 0; } });
-  } catch (e) { watchOff = null; watchUid = null; }
+    if (aktif) { // kegiatan aktif saja: hari terakhir <= 45 hari lalu atau diubah 14 hari terakhir (2026-12-27; dulu seluruh dh_kegiatan sejak awal)
+      watchOff = window.PicFB.watchKegiatanAktif(isoMundur(45), Date.now() - 14 * 864e5, srv => { if (ME && ME.uid === uid) { watchGot = Date.now(); applyKegs(srv || {}, true).catch(() => { }); } }, err);
+      if (!sampahOff && window.PicFB.watchSampah) { try { sampahOff = window.PicFB.watchSampah(o => { SAMPAH = o || {}; if (watchMode === 'aktif' && watchGot) { lastSrv = ''; applyKegs(lastSrvObj, true).catch(() => { }); } }, () => { sampahOff = null; }); } catch (e) { sampahOff = null; } }
+    } else watchOff = window.PicFB.watchKegiatan(srv => { if (ME && ME.uid === uid) { watchGot = Date.now(); applyKegs(srv || {}).catch(() => { }); } }, err);
+  } catch (e) { watchOff = null; watchUid = null; watchMode = ''; }
 }
 async function pull(force) {
   if (!fbOk() || !online()) return;
+  if (!AKH_L) { AKH = (await iGet('akh')) || { ok: false, t: 0 }; AKH_L = true; }
+  const mingguan = AKH.ok && Date.now() - (AKH.t || 0) > 7 * 864e5; // seminggu sekali tetap diperiksa penuh (kegiatan lama yang diubah / dihapus)
+  if (mingguan) { force = true; hasilPenuh(); }
   startWatch(); soffUpdate();
   try {
-    const live = !force && watchOff && watchGot; // pendengar realtime hidup: tak perlu unduh ulang seluruh daftar
+    const live = !force && watchOff && (watchGot || watchMode === 'aktif'); // pendengar realtime hidup / mode aktif: tak perlu unduh seluruh daftar
     const [srv, prof] = await Promise.all([live ? null : window.PicFB.kegiatan(), window.PicFB.profile(ME.uid)]);
     if (!prof) { await doLogout(true, 'Akun PIC ini sudah dihapus oleh admin utama.'); return; }
     if (prof.aktif === false) { await doLogout(true, 'Akun ini dinonaktifkan oleh admin utama.'); return; }
@@ -1011,7 +1042,7 @@ async function doLogout(force, msg) {
   try { if (window.PicFB) await window.PicFB.logout(); } catch (e) {}
   INGAT = false; INGHTML = ''; clearTimeout(INGT); { const ov = $('#ovl'); if (ov) ov.innerHTML = ''; }
   ME = null; KEGS = {}; const ks = Object.keys(H); H = {};
-  await iDel('me'); await iDel('kegs'); await Promise.all(ks.map(k => iDel('h:' + k)));
+  await iDel('me'); await iDel('kegs'); await iDel('akh'); await iDel('oh'); AKH = { ok: false, t: 0 }; AKH_L = false; SAMPAH = {}; if (sampahOff) { try { sampahOff(); } catch (e) { } } sampahOff = null; await Promise.all(ks.map(k => iDel('h:' + k)));
   P = { screen: 'login', kid: null, day: 0, q: '', err: msg || '' }; render();
 }
 function askLogout() {
@@ -2009,9 +2040,9 @@ document.addEventListener('submit', async e => {
 });
 
 /* ---------- jaringan ---------- */
-window.addEventListener('online', () => { renderPill(); pull(true); sync(); });
+window.addEventListener('online', () => { renderPill(); pull(); sync(); }); // pendengar Firebase tersambung lagi sendiri; unduh penuh hanya lewat tombol Sinkron / Muat ulang
 window.addEventListener('offline', () => renderPill());
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderPill(); pull(true); sync(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { renderPill(); pull(); sync(); } }); // dulu pull(true) = seluruh dh_kegiatan diunduh tiap aplikasi dibuka kembali
 /* Sinkron penuh terjadwal (sama dengan website, Pic.JADWAL_SINKRON di daftar-hadir/index.html): pada waktunya semua kegiatan diunduh ulang dan hasil akun ini dikirim ulang.
    HP yang mati / aplikasi tertutup saat jadwal tiba menjalankannya LANGSUNG begitu dibuka (sekali per jadwal per akun per HP). rev dinaikkan (bukan upd) agar website menggabung ulang tanpa mengubah urutan "terbaru menang". */
 const JADWAL_SINKRON = [Date.UTC(2026, 10, 15, 21, 0)]; // 16 Nov 2026 06.00 WIT (= 05.00 WITA = 04.00 WIB)
@@ -2085,6 +2116,7 @@ window.addEventListener('pic-fb-ready', () => { if (ME) { pull(); sync(); setTim
   setTimeout(cek, 3000);
 })();
 
+if (navigator.webdriver) window.__picUji = { st: () => ({ mode: watchMode, ok: AKH.ok, kegs: Object.keys(KEGS).sort(), hk: hasilKids(), oh: Object.keys(OH).sort() }), oh: k => Object.keys(OH[k] || {}), buka: k => { P.kid = k; hasilAtur(); } }; // uji otomatis saja
 /* ---------- mulai ---------- */
 (async () => {
   const me = await iGet('me');
