@@ -1378,6 +1378,19 @@ async function idb(mode, fn) {
 const idbGet = k => idb("readonly", st => st.get(k)).catch(() => null);
 const idbPut = (k, v) => idb("readwrite", st => st.put(v, k));
 const idbDel = k => idb("readwrite", st => st.delete(k)).catch(() => { });
+/* bedaNode(a, b): perubahan node kegiatan sebagai peta path -> nilai (null = dihapus) sampai kedalaman 2 (mis. peserta/3, lap/nr). Array diperlakukan seperti
+   di Firebase (objek berkunci angka), jadi mengubah 1 peserta hanya mengirim 1 peserta. */
+const sjsN = x => JSON.stringify(x, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, kk) => (o[kk] = v[kk], o), {}) : v);
+function bedaNode(a, b) {
+  const up = {}, isO = x => x && typeof x === "object";
+  for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
+    if (k === "upd") continue;
+    const x = (a || {})[k], y = (b || {})[k]; if (sjsN(x) === sjsN(y)) continue;
+    if (isO(x) && isO(y) && Array.isArray(x) === Array.isArray(y)) { for (const k2 of new Set([...Object.keys(x), ...Object.keys(y)])) if (sjsN(x[k2]) !== sjsN(y[k2])) up[k + "/" + k2] = y[k2] === undefined ? null : y[k2]; }
+    else up[k] = y === undefined ? null : y;
+  }
+  return up;
+}
 
 let loadBusy = 0; // >0 selama pengguna membuka kegiatan: pekerjaan latar (sinkron Drive, pemulihan, kirim PIC) menunggu supaya penyimpanan browser tidak macet
 const sleepMs = ms => new Promise(r => setTimeout(r, ms));
@@ -3372,7 +3385,7 @@ function kpSet(on, simpan) {
     $(".tb-r").prepend($("#kpToggle")); // ☰ Daftar kegiatan pindah ke bilah kontrol
     const kelas = t => /upload|unggah|mengirim|menyimpan/i.test(t) ? "up" : /bermasalah|terlepas|gagal|ditolak|error/i.test(t) ? "bad" : /tersambung|terhubung|tersinkron/i.test(t) ? "ok" : "";
     let stH = "";
-    const kirimSt = () => { const it = ["picBtn", "cloudBtn"].map(id => { const b = document.getElementById(id); if (!b) return null; const t = b.textContent.replace(/[^\p{L}\p{N} /.…%:-]/gu, "").replace(/\s+/g, " ").trim(); return { id, t, title: b.title || "", c: kelas(t) }; }).filter(Boolean), h = JSON.stringify(it); if (h === stH) return; stH = h; try { window.parent.postMessage({ rk3: "dh-st", items: it }, location.origin); } catch (_) { } };
+    const kirimSt = () => { const it = ["picBtn", "cloudBtn"].map(id => { const b = document.getElementById(id); if (!b) return null; const t = b.textContent.replace(/[^\p{L}\p{N} /.,·…%:-]/gu, "").replace(/\s+/g, " ").trim(); return { id, t, title: b.title || "", c: kelas(t) }; }).filter(Boolean), h = JSON.stringify(it); if (h === stH) return; stH = h; try { window.parent.postMessage({ rk3: "dh-st", items: it }, location.origin); } catch (_) { } };
     try { const mo = new MutationObserver(kirimSt); ["picBtn", "cloudBtn"].forEach(id => { const b = document.getElementById(id); if (b) mo.observe(b, { childList: true, characterData: true, subtree: true, attributes: true }); }); } catch (_) { }
     setTimeout(kirimSt, 300); setInterval(kirimSt, 5000);
     window.addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.rk3 === "dh-klik" && /^(picBtn|cloudBtn)$/.test(e.data.id)) { const b = document.getElementById(e.data.id); if (b) b.click(); } });
@@ -3406,6 +3419,7 @@ function kpSet(on, simpan) {
     else if (landingOn) { applyState(); setTab("data"); }
   });
   window.addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.rk3 === "dh-panel") kpRender(); });
+  window.dhHasilSnap = kid => { const v = Pic.snapH && Pic.snapH[kid]; return v ? JSON.stringify(v) : ""; }; // dibaca panel admin (satu origin) saat pesan dh-hasil
   // menu Timeline Kegiatan di panel admin: buka kegiatan tertentu / kegiatan baru di Input Kegiatan
   window.addEventListener("message", e => { if (e.origin !== location.origin || !e.data) return; const m = e.data;
     if (m.rk3 === "dh-buka" && m.id) { if (m.id !== S.id) Ev.load(m.id); else if (landingOn) { applyState(); setTab("data"); } }
@@ -5978,6 +5992,7 @@ const Pic = {
         d.onValue(this.r("dh_ttdp_st"), snap => this.pullTtdpSoon(250, snap.val() || {}), () => { });
         d.onValue(this.r("dh_foto_st"), snap => this.pullFotoSoon(600, snap.val() || {}), () => { }); // foto dari link dokumentasi (foto/): website ikut mengambil, tidak menunggu HP PIC yang membagikan link // peserta tanda tangan lewat link: masuk langsung ke daftar hadir
         d.onValue(this.r("dh_nara_st"), snap => this.pullNaraSoon(250, snap.val() || {}), () => { }); // narasumber tanda tangan lewat link: masuk langsung ke baris narasumber (tanpa menunggu PIC)
+        d.onValue(d.ref(this.db, ".info/serverTimeOffset"), sn => { this.off = +sn.val() || 0; }, () => { });
         this.hasilAtur(); // hasil PIC dipantau per kegiatan AKTIF saja (dulu seluruh dh_hasil semua kegiatan sejak awal; 2026-12-27)
         setTimeout(() => this.akhirIsi().catch(() => { }), 20000);
         d.onValue(this.r("dh_upd"), snap => this.updSoon(snap.val() || {}), () => { }); // kegiatan diubah / dihapus di akun atau perangkat lain (admin utama <-> Faros): samakan langsung
@@ -5993,7 +6008,7 @@ const Pic = {
     else if (!navigator.onLine) txt = "📲 PIC: offline";
     else if (!this.ready) txt = "📲 PIC: menghubungkan…";
     else if (this.dirty.size) txt = "📲 PIC: mengirim…";
-    else txt = "📲 PIC tersambung";
+    else { txt = "📲 PIC tersambung"; const jt = this.jedaTxt(); if (jt) { txt += " · " + jt; const L = this.jedaL || [], rt = L.length ? Math.round(L.reduce((a, b) => a + b, 0) / L.length / 100) / 10 : 0; tip += `\nJeda sinkron: isian PIC terakhir${this.jeda.nama ? " (" + this.jeda.nama + ")" : ""} sampai di website ${jt} setelah diisi di APK; rata-rata ${String(rt).replace(".", ",")} dtk dari ${L.length} isian terakhir.`; } }
     b.textContent = txt; b.title = tip;
   },
   async start() {
@@ -6087,7 +6102,7 @@ const Pic = {
     if (!(await this.load())) { this.status(); clearTimeout(this.t); this.t = setTimeout(() => this.flush(), 30000); return; }
     try {
       for (const id of [...this.drops]) { // kegiatan yang dihapus: hilang dari aplikasi PIC SEKARANG, tetapi hasil & gambar PIC disimpan 30 hari di "Sampah" (bisa dipulihkan)
-        await this.d.remove(this.r(`dh_kegiatan/${id}`)); // APK membuang kegiatan yang tidak ada di dh_kegiatan; Apps Script juga melewatinya
+        await this.d.remove(this.r(`dh_kegiatan/${id}`)); idbDel("pic-n:" + id).catch(() => { }); // APK membuang kegiatan yang tidak ada di dh_kegiatan; Apps Script juga melewatinya
         try { await Surat.lepas(id); } catch (_) { const L0 = (await idbGet("srt-lepas").catch(() => null)) || []; if (!L0.includes(id)) { L0.push(id); idbPut("srt-lepas", L0).catch(() => { }); } } // nomor SKL & Sertifikat Sementara kegiatan ini dipakai lagi oleh kegiatan berikutnya
         const t = Date.now(); try { await this.d.set(this.r(`dh_sampah/${id}`), { t, by: Cloud.dev() }); } catch (_) { } // penanda (aturan Firebase menolak = tetap aman, ada catatan lokal)
         const L = (await idbGet("pic-sampah")) || {}; L[id] = L[id] || t; await idbPut("pic-sampah", L).catch(() => { });
@@ -6109,13 +6124,13 @@ const Pic = {
         await this.pubSelfie(id, ev, n); // daftar nama link absen selfie diterbitkan lebih dulu (ringan), tidak menunggu unggah gambar
         if (!this.hash[id]) { // kegiatan baru: langsung tampil di APK, gambar dari website menyusul di bawah
           const n0 = { ...n }, w0 = this.hash["wms:" + id] || ""; if (w0) n0.wm = w0;
-          await this.d.set(this.r(`dh_kegiatan/${id}`), { ...n0, upd: Date.now() }); this.hash[id] = fnv(JSON.stringify(n0)); await idbPut("pic-hash", this.hash).catch(() => { });
+          await this.kirimNode(id, n0); this.hash[id] = fnv(JSON.stringify(n0)); await idbPut("pic-hash", this.hash).catch(() => { });
         }
         let wmGagal = false;
         try { n.wm = await this.pubWeb(id, ev); } catch (e) { n.wm = this.hash["wms:" + id] || ""; wmGagal = true; } // gambar yang hanya ada di website ikut dikirim (supaya Word & foto di APK sama dengan website); gagal = dicoba lagi otomatis
         if (!n.wm) delete n.wm;
         const h = fnv(JSON.stringify(n));
-        if (this.hash[id] !== h) { await this.d.set(this.r(`dh_kegiatan/${id}`), { ...n, upd: Date.now() }); this.hash[id] = h; await idbPut("pic-hash", this.hash); }
+        if (this.hash[id] !== h) { await this.kirimNode(id, n); this.hash[id] = h; await idbPut("pic-hash", this.hash); }
         if (!wmGagal) this.dirty.delete(id);
       } catch (e) { gagal = gagal || e; } }
       if (gagal) throw gagal;
@@ -6168,8 +6183,27 @@ const Pic = {
     if (!this.ready || !this.d) return;
     const mau = this.aktifIds(), H = this.hsub = this.hsub || new Map(), A = this.snapH = this.snapH || {}; this.hGot = this.hGot || new Set();
     for (const [kid, off] of [...H]) if (!mau.has(kid)) { try { off(); } catch (_) { } H.delete(kid); this.hGot.delete(kid); }
-    for (const kid of mau) if (!H.has(kid)) H.set(kid, this.d.onValue(this.r("dh_hasil/" + kid), snap => { const v = snap.val(); if (v) A[kid] = v; else delete A[kid]; this.hGot.add(kid); if (this.hGot.size >= H.size) this.snapAll = A; /* status Selesai (selesaiKeg / Cloud.align) baru dipakai setelah semua pendengar menjawab */ this.snapT = Date.now(); this.pullSoon(); },
+    for (const kid of mau) if (!H.has(kid)) H.set(kid, this.d.onValue(this.r("dh_hasil/" + kid), snap => { const v = snap.val(); this.catatJeda(kid, v); if (v) A[kid] = v; else delete A[kid]; this.hGot.add(kid); this.kabarInduk(kid); if (this.hGot.size >= H.size) this.snapAll = A; /* status Selesai (selesaiKeg / Cloud.align) baru dipakai setelah semua pendengar menjawab */ this.snapT = Date.now(); this.pullSoon(); },
       e => { this.err = /permission/i.test(String(e && e.message)) ? "rules" : "net"; H.delete(kid); this.status(); }));
+  },
+  /* Pengukur jeda sinkron (2026-12-27): isian PIC (cap waktu server `upd`) sampai di website berapa detik kemudian. Hanya isian baru (< 10 mnt). */
+  catatJeda(kid, v) {
+    const J = this.jedaSeen = this.jedaSeen || {}, now = Date.now() + (this.off || 0);
+    Object.entries(v || {}).forEach(([uid, h]) => { const u = +(h && h.upd) || 0, k = kid + "/" + uid; if (!u || u <= (J[k] || 0)) return; const awal = !(k in J); J[k] = u; if (awal) return;
+      const ms = Math.max(0, now - u); if (ms > 600000) return; this.jeda = { ms, t: Date.now(), kid, nama: String(h.picNama || "") }; (this.jedaL = this.jedaL || []).push(ms); if (this.jedaL.length > 20) this.jedaL.shift(); this.status(); });
+  },
+  kabarInduk(kid) { // panel admin (Rekap / KPI / Timeline) ikut diperbarui seketika dari pendengar yang sama, tanpa unduhan tambahan
+    if (window.parent === window) return; (this.kbq = this.kbq || new Set()).add(kid); clearTimeout(this.kbt);
+    this.kbt = setTimeout(() => { const q = [...this.kbq]; this.kbq.clear(); q.forEach(k => { try { window.parent.postMessage({ rk3: "dh-hasil", kid: k }, location.origin); } catch (_) { } }); }, 1200);
+  },
+  jedaTxt() { const j = this.jeda; if (!j || Date.now() - j.t > 30 * 60000) return ""; const d = j.ms / 1000; return d < 10 ? d.toFixed(1).replace(".", ",") + " dtk" : Math.round(d) + " dtk"; },
+  /* kirim node kegiatan ke APK: hanya bagian yang berubah (update multi-path) bila kiriman terakhir diketahui & node masih ada di server; selain itu kirim lengkap */
+  async kirimNode(id, n) {
+    const L = JSON.parse(JSON.stringify(n)), last = await idbGet("pic-n:" + id).catch(() => null);
+    let ada = false; if (last) { try { ada = !!(await this.batas(this.d.get(this.r(`dh_kegiatan/${id}/upd`)), 20000)).val(); } catch (_) { } }
+    if (last && ada) { const up = bedaNode(last, L); up.upd = Date.now(); await this.d.update(this.r(`dh_kegiatan/${id}`), up); }
+    else await this.d.set(this.r(`dh_kegiatan/${id}`), { ...L, upd: Date.now() });
+    await idbPut("pic-n:" + id, L).catch(() => { });
   },
   async akhirIsi() { // sekali per perangkat: isi dh_kegiatan/{kid}/akhir (hari terakhir) untuk kegiatan lama, supaya APK cukup memantau kegiatan aktif
     if (!this.ready || await idbGet("akhir-v1")) return;

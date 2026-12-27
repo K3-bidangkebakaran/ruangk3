@@ -4879,7 +4879,7 @@
             // Admin Pusat baru login: cek apakah ada data berat yang perlu dioptimalkan otomatis.
             if (isUtama && typeof window.perbaruiInfoOptimasi === 'function') setTimeout(() => window.perbaruiInfoOptimasi(), 3000);
             // Penanda sesi Admin Pusat untuk halaman /daftar-hadir/ (pengaman tampilan saja; pengaman data = Kode Akses Apps Script)
-            if (isUtama || isLpmi) { try { localStorage.setItem('rk3_admin_at', String(Date.now())); } catch (e) {} setTimeout(() => { try { window.mkRunPantau && window.mkRunPantau(); } catch (e) {} }, 4000); } // permintaan Running dari aplikasi marketing
+            if (isUtama || isLpmi) { try { localStorage.setItem('rk3_admin_at', String(Date.now())); } catch (e) {} setTimeout(() => { try { window.mkRunPantau && window.mkRunPantau(); } catch (e) {} }, 4000); setTimeout(() => { try { window.dhLatar && window.dhLatar(); } catch (e) {} }, 6000); } // permintaan Running dari aplikasi marketing
             if (isUtama || isLpmi) { const pw = window.__pinMasuk; window.__pinMasuk = null; if (pw && typeof window.dhDriveMulai === 'function') window.dhDriveMulai(isUtama ? 'pusat' : window.__rk3Pjk3, pw); }
             
             document.querySelectorAll('.admin-utama-only').forEach(el => {
@@ -6389,7 +6389,7 @@
         });
 
         document.getElementById('btn-admin-logout')?.addEventListener('click', async () => {
-            currentUser = null; try { window.adminSesiHapus && window.adminSesiHapus(); } catch (e) {} window.__rk3Pjk3 = ''; try { window.mkRunStop && window.mkRunStop(); } catch (e) {}
+            currentUser = null; try { window.adminSesiHapus && window.adminSesiHapus(); } catch (e) {} window.__rk3Pjk3 = ''; try { window.mkRunStop && window.mkRunStop(); } catch (e) {} try { window.dhRtBerhenti && window.dhRtBerhenti(); } catch (e) {}
             try { localStorage.removeItem('rk3_admin_at'); localStorage.removeItem('rk3_dh_cache'); /* rk3_dh_cfg sengaja dipertahankan: koneksi Drive permanen, hanya tombol Putuskan yang menghapus */ localStorage.removeItem('rk3_dh_view'); } catch (e) {}
             try { ['dh-frame', 'dh-pic-frame', 'mk-frame', 'srt-frame'].forEach(id => { const fr = document.getElementById(id); if (fr && fr.getAttribute('src')) fr.src = 'about:blank'; }); } catch (e) {}
             try { await window.withTimeout(signInAnonymously(auth), TIMEOUT_JARINGAN_MS); } catch(e){}
@@ -10897,6 +10897,37 @@
         document.getElementById('dh-tab-app')?.addEventListener('click', () => window.dhTampilView('app'));
         document.getElementById('dh-tab-pic')?.addEventListener('click', () => window.dhTampilView('pic'));
         document.getElementById('btn-dh-pic-muat')?.addEventListener('click', () => { const pf = document.getElementById('dh-pic-frame'); if (pf) { try { localStorage.setItem('rk3_admin_at', String(Date.now())); } catch (e) {} pf.src = '/pic/admin.html'; } });
+        /* 2026-12-27 Rekap / KPI / Timeline REALTIME: aplikasi Daftar Hadir (dh-frame) sudah memantau dh_hasil kegiatan aktif; tiap ada isian PIC baru ia
+           mengirim {rk3:'dh-hasil', kid} -> panel membaca salinan itu (tanpa unduhan dh_hasil tambahan), menghitung ulang kelengkapan kegiatan itu saja
+           (dh_kegiatan/{kid} kecil) dan menggambar ulang. dh_adm (Selesai paksa, kecil) dipantau langsung. */
+        let dhRtQ = new Set(), dhRtT = 0, dhAdmOff = null;
+        const dhRtJalan = async () => {
+            const f = document.getElementById('dh-frame'), q = [...dhRtQ]; dhRtQ.clear(); if (!dhHasilAll || !f || !f.contentWindow || !dhIsAdmin()) return;
+            let ubah = false;
+            for (const id of q) {
+                let v = null; try { const t = f.contentWindow.dhHasilSnap && f.contentWindow.dhHasilSnap(id); v = t ? JSON.parse(t) : null; } catch (e) { continue; }
+                if (JSON.stringify(v || null) === JSON.stringify(dhHasilAll[id] || null)) continue;
+                if (v) dhHasilAll[id] = v; else delete dhHasilAll[id]; ubah = true;
+                if (dhEvents.some(e => e.id === id)) { try { await dhProgLoad(); const k = (await window.withTimeout(get(ref(db, dhBase() + '/dh_kegiatan/' + id)), 20000)).val(); if (k) { dhLapSig[id] = ''; dhHitungSatu(id, k, JSON.parse(JSON.stringify(v || {}))); } } catch (e) { /* kelengkapan kegiatan ini dihitung lagi pada pemuatan berikutnya */ } }
+            }
+            if (ubah) { dhHasilAt = Date.now(); window.dhRender(); }
+        };
+        const dhAdmDengar = () => { if (dhAdmOff || !dhIsAdmin()) return; try { dhAdmOff = onValue(ref(db, dhBase() + '/dh_adm'), sn => { const v = sn.val() || {}; if (JSON.stringify(v) === JSON.stringify(dhAdm)) return; dhAdm = v; if (dhHasilAll) window.dhRender(); }, () => { dhAdmOff = null; }); } catch (e) { dhAdmOff = null; } };
+        window.dhRtBerhenti = () => { try { dhAdmOff && dhAdmOff(); } catch (e) {} dhAdmOff = null; };
+        window.addEventListener('message', (ev) => {
+            if (ev.origin !== location.origin) return; const m = ev.data; if (!m || m.rk3 !== 'dh-hasil' || typeof m.kid !== 'string') return;
+            const f = document.getElementById('dh-frame'); if (!f || ev.source !== f.contentWindow) return;
+            dhAdmDengar(); dhRtQ.add(m.kid); clearTimeout(dhRtT); dhRtT = setTimeout(dhRtJalan, 400);
+        });
+        /* 2026-12-27: aplikasi Daftar Hadir dimuat di latar sesudah Admin Utama / Admin LPMI login, supaya isian PIC tetap digabung & dikirim ke Drive
+           walau menu Daftar Hadir tidak dibuka (dulu hanya setelah menu Daftar Hadir / Timeline / KPI dibuka). */
+        window.dhLatar = async function() {
+            if (!dhIsAdmin()) return; try { if (navigator.connection && navigator.connection.saveData) return; } catch (e) {}
+            for (let i = 0; i < 40 && !dhCfg(); i++) { await new Promise(r => setTimeout(r, 500)); if (!dhIsAdmin()) return; } // tunggu koneksi Drive dipulihkan
+            if (!dhCfg()) return;
+            const f = document.getElementById('dh-frame'); if (f && !f.getAttribute('src')) { try { localStorage.setItem('rk3_admin_at', String(Date.now())); } catch (e) {} f.src = '/daftar-hadir/'; }
+            dhAdmDengar();
+        };
         window.addEventListener('message', (ev) => { // kegiatan dihapus di aplikasi Input Kegiatan -> langsung hilang dari Rekap
             if (ev.origin !== location.origin) return;
             const m = ev.data; if (!m || m.rk3 !== 'dh-del' || typeof m.id !== 'string') return;

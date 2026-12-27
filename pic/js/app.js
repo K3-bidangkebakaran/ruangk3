@@ -323,7 +323,7 @@ const nrOf = (h, k, d, raw) => { const o = { kid: '', nama: '', nip: '', inst: '
 const kelasArr = k => Array.isArray(k && k.kelas) ? k.kelas : Object.values((k && k.kelas) || {});
 const urutKelas = (k, list) => { if (!k || !k.papa) return list; const ks = kelasArr(k), ki = p => { const i = ks.indexOf(p.kelas); return i < 0 ? 999 : i; }; return list.slice().sort((a, b) => ki(a) - ki(b)); };
 const instKel = p => esc(p.instansi || '') + (p.kelas ? (p.instansi ? ' · ' : '') + '<b class="kls">' + esc(p.kelas) + '</b>' : '');
-const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v118';
+const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v119';
 /* PJK3 akun PIC (dh_pic/{uid}.pjk3, 2026-12-25): 'jabar' = PJK3 LPMI Jawa Barat (hanya kegiatan LPMI02), selain itu PJK3 LPMI (kegiatan LPMI01).
    Kegiatan PJK3 lain hanya DISEMBUNYIKAN dari daftar (tidak dihapus dari HP, isian yang belum terkirim tetap dikirim). */
 const pjkMilik = k => !k ? false : ((ME && ME.pjk3 === 'jabar') ? k.pjk3 === 'jabar' : k.pjk3 !== 'jabar');
@@ -759,7 +759,7 @@ function friendlyErr(e) {
    svMerge: sebelum mengirim, baca berkas di server; isian dari HP lain yang belum ada di sini ditambahkan (isian di HP ini menang bila sama), gambarnya diunduh. */
 async function svMerge(kid, h) {
   if (!window.PicFB.hasil) return;
-  const sv = await window.PicFB.hasil(kid); if (!sv || typeof sv !== 'object' || !sv.dev || sv.dev === DEV) return;
+  const sv = hasilOff && hasilOff.has && hasilOff.has(kid) ? ((OH[kid] || {})[ME.uid] || null) : await window.PicFB.hasil(kid); /* dipantau realtime: pakai salinan server yang sudah ada (tanpa permintaan tambahan) */ if (!sv || typeof sv !== 'object' || !sv.dev || sv.dev === DEV) return;
   const sig = sv.dev + ':' + (sv.upd || 0) + ':' + (sv.rev || 0); if (h.svSig === sig) return;
   const add = (t, s) => { Object.keys(s || {}).forEach(k => { if (!(k in t)) t[k] = s[k]; }); };
   /* tanda bercap waktu (Selesai, nilai praktek ke evaluator, tanggal-jam watermark, tindakan admin): yang lebih baru menang.
@@ -813,6 +813,17 @@ async function infoSync(kid) {
   await window.PicFB.infoPut(kid, ids.length ? infoNode(k, d, ids) : null, put, lama.filter(x => !ids.includes(x)));
   h.infoIds = ids; h.infoSig = sig; await saveH(kid);
 }
+/* beda(a, b): perubahan dari kiriman terakhir a ke isian baru b sebagai peta path -> nilai (null = dihapus), sampai kedalaman 2 (mis. hadir/<pid>, nilai/<pid>, lap/nr). */
+const sjs = x => JSON.stringify(x, (k, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce((o, kk) => (o[kk] = v[kk], o), {}) : v);
+function beda(a, b) {
+  const up = {}, isO = x => x && typeof x === 'object' && !Array.isArray(x);
+  for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) {
+    const x = (a || {})[k], y = (b || {})[k]; if (sjs(x) === sjs(y)) continue;
+    if (isO(x) && isO(y)) { for (const k2 of new Set([...Object.keys(x), ...Object.keys(y)])) if (sjs(x[k2]) !== sjs(y[k2])) up[k + '/' + k2] = y[k2] === undefined ? null : y[k2]; }
+    else up[k] = y === undefined ? null : y;
+  }
+  return up;
+}
 let retryT = 0;
 async function sync() {
   if (ME && window.PicFB && !window.PicFB.uid() && online() && pending()) { syncErr = 'Sesi login berakhir. Hubungi admin atau masuk ulang.'; renderPill(); return; }
@@ -838,8 +849,10 @@ async function sync() {
       for (const key of [...(h.gone || [])]) { await window.PicFB.putMedia(kid, key, ''); h.gone = h.gone.filter(x => x !== key); await saveH(kid); renderPill(); }
       if (h.dirty) {
         try { await svMerge(kid, h); } catch (e) { if (!/permission/i.test(String((e && (e.code || e.message)) || e))) throw e; } // HP lain dengan akun yang sama sudah menulis lebih dulu: gabungkan dulu agar isiannya tidak tertimpa
-        const upd = h.upd;
-        await window.PicFB.putHasil(kid, flags(h));
+        const upd = h.upd, F = JSON.parse(JSON.stringify(flags(h))), svAda = !(hasilOff && hasilOff.has && hasilOff.has(kid)) || !!(OH[kid] || {})[ME.uid], up = h.sb && svAda && window.PicFB.patchHasil ? beda(h.sb, F) : null; // dokumen di server hilang: kirim lengkap lagi
+        if (up) { if (Object.keys(up).length) await window.PicFB.patchHasil(kid, up); } // hanya bagian yang berubah (2026-12-27): kiriman kecil, HP lain menerima perubahan kecil
+        else await window.PicFB.putHasil(kid, F); // pertama kali di HP ini: kirim lengkap
+        h.sb = F;
         if (h.upd === upd) h.dirty = false;
         await saveH(kid);
       }
@@ -2116,7 +2129,7 @@ window.addEventListener('pic-fb-ready', () => { if (ME) { pull(); sync(); setTim
   setTimeout(cek, 3000);
 })();
 
-if (navigator.webdriver) window.__picUji = { st: () => ({ mode: watchMode, ok: AKH.ok, kegs: Object.keys(KEGS).sort(), hk: hasilKids(), oh: Object.keys(OH).sort() }), oh: k => Object.keys(OH[k] || {}), buka: k => { P.kid = k; hasilAtur(); } }; // uji otomatis saja
+if (navigator.webdriver) window.__picUji = { st: () => ({ mode: watchMode, ok: AKH.ok, kegs: Object.keys(KEGS).sort(), hk: hasilKids(), oh: Object.keys(OH).sort() }), oh: k => Object.keys(OH[k] || {}), buka: k => { P.kid = k; hasilAtur(); }, batal: (k, pid) => { const h = hOf(k); h.batal[pid] = !h.batal[pid]; touch(k); }, h: k => JSON.parse(JSON.stringify(H[k] || null)), dbg: () => ({ syncing, fb: fbOk(), on: online(), pend: pending(), syncErr }) }; // uji otomatis saja
 /* ---------- mulai ---------- */
 (async () => {
   const me = await iGet('me');
