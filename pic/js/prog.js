@@ -87,7 +87,7 @@ const MATERI_KAT = [
   { id: 'dmc5', judul: "Damkar Kelas C Hari 5 – Praktek", grp: 'ahli', isi: ["Praktek Rescue dengan SCBA", "Praktek Pemadaman Kebakaran dengan Alat Tradisional", "Praktek Pemadaman Kebakaran dengan APAR", "Praktek Pemadaman Kebakaran dengan Regu Hidrant"] },
   { id: 'dmc6', judul: "Damkar Kelas C Hari 6 – Evaluasi", grp: 'kemnaker', isi: ["Evaluasi Teman K3", "Remedial", "Pengumuman Hasil Evaluasi Kelas C"] },
   { id: 'ang1', judul: 'Regulasi Pesawat Angkat', grp: 'wasnaker', isi: ['Kebijakan dan Dasar-dasar K3', 'Undang-Undang No.1 Tahun 1970', 'Permenaker No.8 Tahun 2020'] },
-  { id: 'prakw', judul: 'Praktek', grp: 'wasnaker', isi: ['Praktek'] },
+  { id: 'prakw', judul: 'Praktek', grp: 'wasnaker', sembunyi: 1, isi: ['Praktek'] },
   { id: 'crane2', judul: 'Crane Teknis 1', grp: 'praktisi', isi: ['Pengetahuan Dasar Crane', 'Pengetahuan Dasar Kelistrikan', 'Pengetahuan Job Safety Analysis', 'Sebab-Sebab Kecelakaan', 'Pengetahuan Tenaga Penggerak & Hidrolik Penggerak', 'Perangkat Keselamatan Kerja (Safety Devices)'] },
   { id: 'crane3', judul: 'Crane Teknis 2', grp: 'praktisi', isi: ['Faktor-faktor yang mempengaruhi beban kerja aman', 'Pengoperasian Aman', 'Perawatan dan Pemeriksaan Harian', 'Stabilitas'] },
   { id: 'crane4', judul: 'Crane Teknis 3 (Kelas 1)', grp: 'praktisi', isi: ['Tali Kawat Baja (08.00 – 10.30)', 'Alat Bantu Angkat dan Pengikatan (10.30 – 13.45)', 'Menghitung Berat Beban (13.45 – 16.15)'] },
@@ -159,7 +159,7 @@ const nrAdmin = (k, key) => { const m = NRK_RE.exec(key); return m[1] ? (((LAPK(
 const nrOf = (h, k, d, raw) => { const o = { kid: '', nama: '', nip: '', inst: '', mid: '', mtxt: '' }, own = (d in h.nr) ? h.nr[d] : null, ov = ovOf(h), xr = ov && ov.nr[d], base = nrAdmin(k, d); Object.keys(o).forEach(f => { const x = xr && xr[f]; let v; if (own && (f in own) && ownWins(h, x)) v = own[f]; else if (x) v = x.v; else v = own ? own[f] : base[f]; o[f] = String(v == null ? '' : v); }); const m = raw ? null : MATERI_KAT.find(x => x.id === o.mid); if (m) o.mtxt = m.isi.join('\n'); return o; };
 const kelasArr = k => Array.isArray(k && k.kelas) ? k.kelas : Object.values((k && k.kelas) || {});
 const urutKelas = (k, list) => { if (!k || !k.papa) return list; const ks = kelasArr(k), ki = p => { const i = ks.indexOf(p.kelas); return i < 0 ? 999 : i; }; return list.slice().sort((a, b) => ki(a) - ki(b)); };
-const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v113';
+const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v115';
 const kelasKey = l => 'k' + fnv(String(l)).split(':')[0];
 const B3_REN = [['Petugas Penyelamat Ruang Terbatas', 'PETUGAS PENYELAMAT (RESCUE) RUANG TERBATAS']];
 function b3Ren(h) {

@@ -246,7 +246,7 @@ const MATERI_KAT = [
   { id: 'dmc5', judul: "Damkar Kelas C Hari 5 – Praktek", grp: 'ahli', isi: ["Praktek Rescue dengan SCBA", "Praktek Pemadaman Kebakaran dengan Alat Tradisional", "Praktek Pemadaman Kebakaran dengan APAR", "Praktek Pemadaman Kebakaran dengan Regu Hidrant"] },
   { id: 'dmc6', judul: "Damkar Kelas C Hari 6 – Evaluasi", grp: 'kemnaker', isi: ["Evaluasi Teman K3", "Remedial", "Pengumuman Hasil Evaluasi Kelas C"] },
   { id: 'ang1', judul: 'Regulasi Pesawat Angkat', grp: 'wasnaker', isi: ['Kebijakan dan Dasar-dasar K3', 'Undang-Undang No.1 Tahun 1970', 'Permenaker No.8 Tahun 2020'] },
-  { id: 'prakw', judul: 'Praktek', grp: 'wasnaker', isi: ['Praktek'] },
+  { id: 'prakw', judul: 'Praktek', grp: 'wasnaker', sembunyi: 1, isi: ['Praktek'] },
   { id: 'crane2', judul: 'Crane Teknis 1', grp: 'praktisi', isi: ['Pengetahuan Dasar Crane', 'Pengetahuan Dasar Kelistrikan', 'Pengetahuan Job Safety Analysis', 'Sebab-Sebab Kecelakaan', 'Pengetahuan Tenaga Penggerak & Hidrolik Penggerak', 'Perangkat Keselamatan Kerja (Safety Devices)'] },
   { id: 'crane3', judul: 'Crane Teknis 2', grp: 'praktisi', isi: ['Faktor-faktor yang mempengaruhi beban kerja aman', 'Pengoperasian Aman', 'Perawatan dan Pemeriksaan Harian', 'Stabilitas'] },
   { id: 'crane4', judul: 'Crane Teknis 3 (Kelas 1)', grp: 'praktisi', isi: ['Tali Kawat Baja (08.00 – 10.30)', 'Alat Bantu Angkat dan Pengikatan (10.30 – 13.45)', 'Menghitung Berat Beban (13.45 – 16.15)'] },
@@ -315,7 +315,7 @@ const MATERI_KAT = [
   {"id": "ptp26", "judul": "Ahli K3 PTP Hari 26 – Penyusunan OJT", "grp": "*", "isi": ["Penyusunan OJT"]}
 ];
 const naraOf = id => NARA_KAT.find(n => n.id === id) || null;
-const materiOpsi = (kid, inst) => { const n = naraOf(kid), w = inst ? /wasnaker/i.test(String(inst)) : !!(n && n.grp === 'wasnaker'); return w ? MATERI_KAT.filter(m => m.grp === 'wasnaker' || m.grp === '*') : MATERI_KAT; }; // semua materi terbuka, kecuali narasumber Wasnaker (hanya materi Wasnaker + umum)
+const materiOpsi = (kid, inst, cur) => { const n = naraOf(kid), w = inst ? /wasnaker/i.test(String(inst)) : !!(n && n.grp === 'wasnaker'); const L = w ? MATERI_KAT.filter(m => m.grp === 'wasnaker' || m.grp === '*') : MATERI_KAT; return L.filter(m => !m.sembunyi || m.id === cur); }; // semua materi terbuka, kecuali narasumber Wasnaker (hanya materi Wasnaker + umum)
 // isian narasumber per hari: isian PIC (bila ada) menimpa isian dari admin
 const nrAdmin = (k, key) => { const m = NRK_RE.exec(key); return m[1] ? (((LAPK(k).nrk || {})[m[1]] || {})[m[2]] || {}) : ((LAPK(k).nr || {})[key] || {}); }; // isian dari admin (web) untuk satu baris
 const nrOf = (h, k, d, raw) => { const o = { kid: '', nama: '', nip: '', inst: '', mid: '', mtxt: '' }, own = (d in h.nr) ? h.nr[d] : null, ov = ovOf(h), xr = ov && ov.nr[d], base = nrAdmin(k, d); Object.keys(o).forEach(f => { const x = xr && xr[f]; let v; if (own && (f in own) && ownWins(h, x)) v = own[f]; else if (x) v = x.v; else v = own ? own[f] : base[f]; o[f] = String(v == null ? '' : v); }); const m = raw ? null : MATERI_KAT.find(x => x.id === o.mid); if (m) o.mtxt = m.isi.join('\n'); return o; }; // raw: teks materi apa adanya (tanpa diisi ulang dari katalog) = isi Word di website
@@ -323,7 +323,7 @@ const nrOf = (h, k, d, raw) => { const o = { kid: '', nama: '', nip: '', inst: '
 const kelasArr = k => Array.isArray(k && k.kelas) ? k.kelas : Object.values((k && k.kelas) || {});
 const urutKelas = (k, list) => { if (!k || !k.papa) return list; const ks = kelasArr(k), ki = p => { const i = ks.indexOf(p.kelas); return i < 0 ? 999 : i; }; return list.slice().sort((a, b) => ki(a) - ki(b)); };
 const instKel = p => esc(p.instansi || '') + (p.kelas ? (p.instansi ? ' · ' : '') + '<b class="kls">' + esc(p.kelas) + '</b>' : '');
-const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v114';
+const NR_KEY = /^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$/, NR_MAX = 4, APP_VER = 'v115';
 /* PJK3 akun PIC (dh_pic/{uid}.pjk3, 2026-12-25): 'jabar' = PJK3 LPMI Jawa Barat (hanya kegiatan LPMI02), selain itu PJK3 LPMI (kegiatan LPMI01).
    Kegiatan PJK3 lain hanya DISEMBUNYIKAN dari daftar (tidak dihapus dari HP, isian yang belum terkirim tetap dikirim). */
 const pjkMilik = k => !k ? false : ((ME && ME.pjk3 === 'jabar') ? k.pjk3 === 'jabar' : k.pjk3 !== 'jabar');
@@ -629,7 +629,7 @@ function naraPilih(r, kid) {
   if (!kid) { r.kid = r.nama = r.nip = r.inst = r.mid = r.mtxt = ''; return; } // '— Pilih narasumber —': isian baris dikosongkan
   r.kid = kid; const n = naraOf(kid);
   if (n) { r.nama = n.nama; r.nip = n.nip; r.inst = n.inst; }
-  if (r.mid && r.mid !== 'manual' && !materiOpsi(kid, r.inst).some(m => m.id === r.mid)) { r.mid = ''; r.mtxt = ''; }
+  if (r.mid && r.mid !== 'manual' && !materiOpsi(kid, r.inst, r.mid).some(m => m.id === r.mid)) { r.mid = ''; r.mtxt = ''; }
 }
 function materiPilih(r, mid) { r.mid = mid; const m = MATERI_KAT.find(x => x.id === mid); if (m) r.mtxt = m.isi.join('\n'); }
 const saveH = kid => iPut('h:' + kid, H[kid]);
@@ -1496,7 +1496,7 @@ function render() {
         <div class="field"><label for="np${i}_${n}">NIP (boleh kosong)</label><input id="np${i}_${n}" data-nr="nip" value="${esc(r.nip)}" autocomplete="off"></div>
         <div class="field"><label for="ni${i}_${n}">Instansi</label><input id="ni${i}_${n}" data-nr="inst" value="${esc(r.inst)}" autocomplete="off" placeholder="Contoh: Kemnaker"></div>`
         : r.kid ? `<div class="field"><label for="ni${i}_${n}">Instansi (bisa diubah)</label><input id="ni${i}_${n}" data-nr="inst" value="${esc(r.inst)}" autocomplete="off" placeholder="Instansi"></div><div class="nauto"><small>NIP: ${esc(r.nip) || '–'}</small></div>` : ''}
-      ${r.kid ? `<div class="field"><label for="nm${i}_${n}">Materi</label><select id="nm${i}_${n}" data-nr="mid"><option value="">— Pilih materi —</option>${materiOpsi(r.kid, r.inst).map(m => `<option value="${m.id}"${r.mid === m.id ? ' selected' : ''}>${esc(m.judul)}</option>`).join('')}<option value="manual"${r.mid === 'manual' ? ' selected' : ''}>✍️ Isi manual</option></select></div>` : ''}
+      ${r.kid ? `<div class="field"><label for="nm${i}_${n}">Materi</label><select id="nm${i}_${n}" data-nr="mid"><option value="">— Pilih materi —</option>${materiOpsi(r.kid, r.inst, r.mid).map(m => `<option value="${m.id}"${r.mid === m.id ? ' selected' : ''}>${esc(m.judul)}</option>`).join('')}<option value="manual"${r.mid === 'manual' ? ' selected' : ''}>✍️ Isi manual</option></select></div>` : ''}
       ${mk ? `<div class="nbul">${mk.isi.map(x => `<div><i>↓</i><span>${esc(x)}</span></div>`).join('')}</div>` : r.mid === 'manual' ? `<div class="field"><label for="nt${i}_${n}">Isi materi (satu baris = satu poin)</label><textarea id="nt${i}_${n}" data-nr="mtxt" rows="4" placeholder="Contoh: Evaluasi Teori">${esc(r.mtxt)}</textarea></div>` : ''}
       ${nrOnline(r) ? `<div class="hint"><b>Tanda tangan: Online.</b> Narasumber Kemnaker tidak perlu tanda tangan; kolom Tanda Tangan di laporan otomatis tertulis "Online".</div>${n ? '<div class="row"><button type="button" class="btn" data-act="nrclr">Kosongkan baris</button></div>' : ''}` : `${sg ? `<div class="sigbtn done" style="margin:2px 0;max-width:300px;min-height:90px;border-style:solid"><img src="${sg}" alt="TTD narasumber" style="max-height:84px"></div>` : src ? `<div class="hint"><b>Tanda tangan narasumber sudah ada (${src === 'pic' ? 'diisi PIC lain' : 'di website'}).</b> Tidak perlu tanda tangan lagi; boleh tanda tangan ulang bila ingin mengganti.</div>` : '<div class="hint">Belum ada tanda tangan narasumber.</div>'}
       <div class="row"><button type="button" class="btn pri" data-act="nrsig">${sg ? 'Ganti tanda tangan' : 'Tanda tangan narasumber'}</button>${sg ? '<button type="button" class="btn" data-act="nrsigdel">Hapus</button>' : ''}${n ? '<button type="button" class="btn" data-act="nrclr">Kosongkan baris</button>' : ''}</div>
