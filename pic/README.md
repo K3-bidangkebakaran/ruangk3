@@ -545,3 +545,8 @@ Catatan: seperti selfie/foto, narasumber (anonim) dan PIC (akun) sama-sama login
 ## v99 — Tanggal & jam di watermark foto bisa dimatikan PIC
 - Kotak centang "Tanggal & jam di watermark foto" di layar Dokumentasi Peserta, Dokumentasi Harian, dan Link Foto Dokumentasi (per kegiatan, berlaku untuk semua akun PIC; tanda paling baru menang). Field `tsOff`, `tsT` di `dh_hasil/{kid}/{uid}`; info link foto `dh_foto/{kid}.noJam`. Tanpa aturan Firebase baru. Selfie tetap memakai tanggal & jam.
 - Jabatan TTD Ahli di Daftar Nilai kini otomatis sesuai bidang kegiatan (dikirim website lewat `lap.s2jab`).
+
+## Kirim hanya bagian yang berubah (v119, 2026-12-27)
+- APK: `dh_hasil/{kid}/{uid}` ditulis lewat `update` (hanya path yang berubah sejak kiriman terakhir `h.sb`); kiriman pertama di HP / dokumen server hilang = `set` lengkap.
+- Website: `dh_kegiatan/{kid}` ditulis lewat `update` (selisih dari kiriman terakhir, IDB `pic-n:<kid>`), node belum ada di server = `set` lengkap.
+- Aturan Firebase tidak berubah (`update` memakai izin `.write` yang sama).

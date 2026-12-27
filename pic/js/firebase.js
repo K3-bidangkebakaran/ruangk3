@@ -12,7 +12,7 @@
 //   dh_media/{kid}/{key}      gambar (dataURL): s_<pid>_<tanggal> = TTD peserta, f_<pid> = foto, pic = TTD PIC
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
 import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-import { getDatabase, ref, get, set, remove, onValue, runTransaction, query, orderByChild, startAt } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
+import { getDatabase, ref, get, set, update, remove, onValue, runTransaction, query, orderByChild, startAt } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyA2ow2lR4Z3lX7zBcZC5Xg3eWlDm7KNAAg',
@@ -145,6 +145,8 @@ window.PicFB = {
     for (const key of (del || [])) await withTimeout(remove(ref(db, `${ROOT}/dh_info_foto/${kid}/${key}`)), 30000);
     await withTimeout(info ? set(ref(db, `${ROOT}/dh_info/${kid}/${u.uid}`), clean(info)) : remove(ref(db, `${ROOT}/dh_info/${kid}/${u.uid}`)), 30000);
   },
+  // kirim hanya bagian yang berubah (2026-12-27): up = peta path -> nilai (null = hapus), path relatif terhadap dh_hasil/{kid}/{uid}
+  async patchHasil(kid, up) { await withTimeout(update(ref(db, `${ROOT}/dh_hasil/${kid}/${auth.currentUser.uid}`), clean({ ...up, picUid: auth.currentUser.uid })), 30000); },
   async putHasil(kid, hasil) { await withTimeout(set(ref(db, `${ROOT}/dh_hasil/${kid}/${auth.currentUser.uid}`), clean({ ...hasil, picUid: auth.currentUser.uid })), 30000); },
   // Link tanda tangan narasumber (halaman ruangk3.com/narasumber/): info baris -> dh_nara/{kid}/{key}; TTD -> dh_nara_ttd; penanda waktu -> dh_nara_st
   async naraPub(kid, key, info) { await withTimeout(set(ref(db, `${ROOT}/dh_nara/${kid}/${key}`), clean({ ...info, upd: Date.now() })), 30000); },
@@ -166,12 +168,13 @@ window.PicFB = {
   // hasil semua akun PIC (kecil: tanda saja, gambar ada di dh_media): supaya akun PIC lain tampak langsung tanpa menunggu admin membuka website
   // hasil per kegiatan (2026-12-27): pendengar hanya untuk kegiatan aktif; atur(kids) memasang/melepas, hasil kegiatan yang dilepas tetap disimpan
   hasilPer(cb, errCb) {
-    const subs = new Map(), acc = {}; let t = 0;
+    const subs = new Map(), acc = {}, got = new Set(); let t = 0;
     const kirim = () => { clearTimeout(t); t = setTimeout(() => cb({ ...acc }), 120); };
     return {
       atur(kids) { const mau = new Set(kids || []);
-        for (const [k, off] of [...subs]) if (!mau.has(k)) { try { off(); } catch (e) { } subs.delete(k); }
-        for (const k of mau) if (!subs.has(k)) subs.set(k, onValue(ref(db, `${ROOT}/dh_hasil/${k}`), (snap) => { const v = snap.val(); if (v) acc[k] = v; else delete acc[k]; kirim(); }, (e) => { subs.delete(k); if (errCb) errCb(e); })); },
+        for (const [k, off] of [...subs]) if (!mau.has(k)) { try { off(); } catch (e) { } subs.delete(k); got.delete(k); }
+        for (const k of mau) if (!subs.has(k)) subs.set(k, onValue(ref(db, `${ROOT}/dh_hasil/${k}`), (snap) => { const v = snap.val(); if (v) acc[k] = v; else delete acc[k]; got.add(k); kirim(); }, (e) => { subs.delete(k); got.delete(k); if (errCb) errCb(e); })); },
+      has(k) { return subs.has(k) && got.has(k); }, // hasil kegiatan ini sedang dipantau dan sudah diterima (salinan server terbaru ada di HP)
       awal(obj) { Object.entries(obj || {}).forEach(([k, v]) => { if (v && !subs.has(k)) acc[k] = v; }); }, // kegiatan yang tidak dipantau: pakai data simpanan / unduhan penuh terbaru
       off() { for (const f of subs.values()) { try { f(); } catch (e) { } } subs.clear(); clearTimeout(t); }
     };
