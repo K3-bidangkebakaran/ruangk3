@@ -959,14 +959,14 @@ body.kp-on .quick{display:none}
         </div>
         <div class="lap-2">
           <div>
-            <div class="field"><label for="lpJ1">Jabatan kiri</label><textarea id="lpJ1" data-lp="s1.jab" rows="2"></textarea></div>
+            <div class="field"><label for="lpJ1">Pengawas (kiri)</label><span class="hint">Tidak dicetak lagi di Daftar Nilai; dipakai Berita Acara (Mengetahui).</span><textarea id="lpJ1" data-lp="s1.jab" rows="2"></textarea></div>
             <div class="field"><label for="lpN1">Nama</label><input id="lpN1" data-lp="s1.nama" placeholder="Contoh: REPY, ST" autocomplete="off"></div>
             <div class="field"><label for="lpP1">NIP</label><input id="lpP1" data-lp="s1.nip" placeholder="Contoh: 198512192015041009" autocomplete="off"></div>
             <div class="lap-sig"><div class="thumb" id="lpT1"></div><button class="btn sm" data-act="sig1">✍️ Tanda tangan</button></div>
           </div>
           <div>
             <div class="field"><label for="lpJ2">Jabatan kanan</label><textarea id="lpJ2" data-lp="s2.jab" rows="2"></textarea></div>
-            <div class="field"><label for="lpN2">Nama</label><input id="lpN2" data-lp="s2.nama" placeholder="Contoh: ADRIAH ANUGERAH, SE" autocomplete="off"></div>
+            <div class="field"><label for="lpN2">Nama</label><input id="lpN2" data-lp="s2.nama" placeholder="Contoh: ADRIAH ANUGERAH, SE" autocomplete="off"><span class="hint">Otomatis dari Absensi Narasumber (Ahli K3 / Evaluasi Praktek) beserta TTD-nya; isian ini dipakai bila tidak ada.</span></div>
             <div class="lap-sig"><div class="thumb" id="lpT2"></div><button class="btn sm" data-act="sig2">✍️ Tanda tangan</button></div>
           </div>
         </div>
@@ -1484,6 +1484,18 @@ const JAB_AHLI = { damkar: "AHLI K3 KEBAKARAN", angkat: "AHLI K3 PESAWAT ANGKAT 
 const jabAhliAuto = a => (a && (JAB_AHLI[a.jenis] || (a.damkar ? JAB_AHLI.damkar : ""))) || JAB_AHLI_LAMA;
 const jabAhliManual = j => { const t = String(j || "").trim(); return t && t !== JAB_AHLI_LAMA ? t : ""; };
 const jabAhli = ev => jabAhliManual(ev && ev.lap && ev.lap.s2 && ev.lap.s2.jab) || jabAhliAuto(ev && ev.acara);
+const ahliNilai = ev => { // penandatangan Ahli K3 Daftar Nilai (2026-12-27): otomatis dari Absensi Narasumber (Ahli K3 / evaluator praktek), cadangan isian manual s2
+  const L = (ev && ev.lap) || {}, s2 = L.s2 || {}, a = (ev && ev.acara) || {}, days = hariList(a).filter(Boolean);
+  const rows = nrCetak(L, days).map(k => nrEf((L.nr || {})[k])).filter(x => String(x.nama || "").trim());
+  const grp = x => (NARA_KAT.find(n => n.id === x.kid) || {}).grp || "", isAhli = x => grp(x) === "ahli" || /ahli\s*k3/i.test(x.inst || "");
+  const isEp = x => { const m = x.mid ? MATERI_KAT.find(y => y.id === x.mid) : null; return /evaluasi\s*prakti?e?k/i.test((x.mtxt || "") + " " + (m ? m.judul + " " + (m.isi || []).join(" ") : "")); };
+  const bukan = x => /kemnaker|wasnaker|pengawas|dinas/i.test((x.inst || "") + " " + grp(x) + " " + x.nama);
+  const pil = rows.filter(x => isAhli(x) && isEp(x)).pop() || rows.filter(isAhli).pop() || rows.filter(x => isEp(x) && !bukan(x)).pop();
+  if (!pil) return { ...s2, jab: jabAhli(ev) };
+  const nm = String(pil.nama).trim(), sm = rows.filter(x => String(x.nama).trim().toLowerCase() === nm.toLowerCase() && x.ttd).pop();
+  const ttd = (sm && sm.ttd) || (String(s2.nama || "").trim().toLowerCase() === nm.toLowerCase() ? s2.ttd || "" : "");
+  return { jab: jabAhli(ev), nama: nm, nip: "", ttd, auto: 1 };
+};
 const jenisOf = a => a.jenis != null && a.jenis !== "" ? a.jenis : ((a.kegiatan || "").trim() || a.damkar || a.papa ? "lain" : "");
 /* Rigger bukan "operator": judulnya JURU IKAT RIGGER; alat lain tetap OPERATOR <alat/kelas>. */
 const angkatLabel = ks => {
@@ -2032,7 +2044,7 @@ function renderSet(S) { // S = kegiatan (atau kegiatan turunan satu kelas); menu
     const sg = s => `<div class="lp-sg"><div class="jab">${esc(s.jab || "").replace(/\n/g, "<br>")}</div><div class="sp">${s.ttd ? `<img src="${s.ttd}" alt="">` : ""}</div><div class="nm">${esc(s.nama || "") || "&nbsp;"}</div>${s.nip ? `<div class="nip">NIP. ${esc(s.nip)}</div>` : ""}</div>`;
     const head = pi => pi ? `<div class="lp-h">DAFTAR NILAI PESERTA <small>(lanjutan)</small></div><div class="lp-gap"></div>`
       : `<div class="lp-h">DAFTAR NILAI PESERTA</div><div class="lp-h">${esc(LT.keg) || "&nbsp;"}</div><div class="lp-h s3">TANGGAL : ${esc(LT.tgl1)}</div><div class="lp-gap"></div>`;
-    const bodyN = (c, pi, st, tail) => head(pi) + tbl(c, st) + (tail ? `<div class="lp-dt">${esc(LT.ttd) || "&nbsp;"}</div><div class="lp-sgs">${sg(L.s1)}${sg({ ...L.s2, jab: jabAhli(S) })}</div>` : "");
+    const bodyN = (c, pi, st, tail) => head(pi) + tbl(c, st) + (tail ? `<div class="lp-dt">${esc(LT.ttd) || "&nbsp;"}</div><div class="lp-sgs"><div class="lp-sg"></div>${sg(ahliNilai(S))}</div>` : "");
     const chs = lapChunk(rows, bodyN); let n0 = 0;
     chs.forEach((c, pi) => { html += page(bodyN(c, pi, n0, pi === chs.length - 1), "pg-lap pg-nl"); n0 += c.length; });
     nNl = chs.length;
@@ -4601,7 +4613,7 @@ const Word = (() => {
         + D.par(s.nama ? lr(D, s.nama, { b: 1, u: 1 }) : "", { jc: "center" })
         + (s.nip ? D.par(lr(D, "NIP. " + s.nip, { sz: 21 }), { jc: "center" }) : "");
     };
-    const sign = D.table([tw(87), tw(87)], D.row(D.cell(tw(87), blk(L.s1 || {})) + D.cell(tw(87), blk({ ...(L.s2 || {}), jab: jabAhli(ev) }))), { border: false });
+    const sign = D.table([tw(87), tw(87)], D.row(D.cell(tw(87), D.par("")) + D.cell(tw(87), blk(ahliNilai(ev)))), { border: false });
     const xml = lapTitle(D, "DAFTAR NILAI PESERTA") + lapTitle(D, T.keg) + lapTitle(D, "TANGGAL : " + T.tgl1, { sz: 26, after: 3 })
       + lapTable(D, Wm, lapHead(D, Wm, ["NO", "NAMA", "INSTANSI", "NILAI UJIAN TEORI", "NILAI UJIAN PRAKTEK", ...(eT ? ["NILAI SEMINAR"] : [])], "FFD84A") + body)
       + D.par(lr(D, T.ttd), { jc: "center", ind: tw(87), before: tw(4), keep: 1 }) + sign;

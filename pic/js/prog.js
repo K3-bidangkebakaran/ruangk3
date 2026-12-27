@@ -49,6 +49,26 @@ const nrTtd = (h, key, k) => !!nrTtdSrc(h, k, key) || nrOnline(nrOf(h, k, key));
 const nTtdSrc = (h, k, n) => h['n' + n] ? 'own' : (ovOf(h) && ovOf(h)['n' + n]) ? 'pic' : (k && LAPK(k)['s' + n + 'ttd']) ? 'web' : '';
 const nTtd = (h, n, k) => !!nTtdSrc(h, k, n);
 const hfN = (h, d) => ((h.hfoto && h.hfoto[d]) || []).length + (() => { const o = ovOf(h), st = o && o.hf[d]; return st ? st.size : 0; })();
+const XM = {}, XH = {};
+const me4u = uid => String(uid || 'x').replace(/[^a-z0-9]/gi, '').slice(0, 4).toLowerCase() || 'x';
+function xmPlan(kid) { // daftar gambar akun PIC LAIN yang tercatat di server: [{key, uid, nama, hs}] (yang terbaru menimpa)
+  const m = OH[kid]; if (!m || !ME) return [];
+  const h = hOf(kid), own = new Set(mediaList(h).map(x => x[0])), out = new Map();
+  Object.entries(m).filter(([u, x]) => u !== ME.uid && x && typeof x === 'object').sort((a, b) => (a[1].upd || 0) - (b[1].upd || 0)).forEach(([uid, x]) => {
+    const nama = x.picNama || 'PIC lain', mh = x.mh || {}, add = key => { if (!own.has(key)) out.set(key, { key, uid, nama, hs: String(mh[key] || '') }); };
+    Object.entries(x.hadir || {}).forEach(([pid, days]) => Object.keys(days || {}).forEach(d => add(`s_${pid}_${d}`)));
+    FOTO_KEYS.forEach(fk => Object.keys(x[fk] || {}).forEach(pid => add(fMk(fk) + pid)));
+    if (x.ttdPic) add('pic'); if (x.ttdN1) add('n1'); if (x.ttdN2) add('n2');
+    const l = x.lap || {}, nrT = (key, r) => { if (r && typeof r === 'object' && r.ttd) add('nr_' + key); };
+    Object.entries(l.nr || {}).forEach(([d, r]) => nrT(d, r)); Object.entries(l.nrk || {}).forEach(([kk, D]) => Object.entries(D || {}).forEach(([d, r]) => nrT(kk + '~' + d, r)));
+    Object.entries(l.hari || {}).forEach(([d, hh]) => ((hh && hh.ids) || []).forEach(i => add(`d_${d}_${me4u(uid)}_${i}`)));
+  });
+  return [...out.values()];
+}
+const xmGet = (kid, key) => (XM[kid] && XM[kid][key]) || '';
+const WM = {}, WH = {};
+const wmGet = (kid, key) => (WM[kid] && WM[kid][key]) || '';
+const wmDay = (kid, d) => Object.keys(WM[kid] || {}).filter(x => x.startsWith('wd_' + d + '_')).sort((a, b) => (+a.split('_').pop() || 0) - (+b.split('_').pop() || 0));
 const isBatal = (h, p) => { const o = ovOf(h), x = o && o.batal[p.id]; if ((p.id in h.batal) && ownWins(h, x)) return !!h.batal[p.id]; return x ? x.v : !!p.batal; };
 const isRem = (h, p) => { if (isBatal(h, p)) return false; const o = ovOf(h), x = o && o.remedial[p.id]; if (h.remedial && (p.id in h.remedial) && ownWins(h, x)) return !!h.remedial[p.id]; return x ? x.v : !!p.remedial; };
 const webT = (p, d) => !!(p && p.wt && p.wt[d]);
@@ -69,6 +89,7 @@ const fotoKeysP = (k, p) => FOTO_KEYS.slice(0, fotoN(k, p));
 const LAPK = k => ({ ...((k && k.lap) || {}), evalT: false });
 const AHLI_RX = /ahli[^()/]*(muda[^()/]*(lingkungan|\blk\b)|lingkungan\s*kerja|pesawat\s*angkat|pesawat\s*angkut|\bpapa\b|kebakaran|damkar|pesawat\s*tenaga|\bptp\b)/i;
 const semPic = (k, ln) => ln && ln.sem != null ? !!ln.sem : AHLI_RX.test([k && k.nama, ...kelasArr(k || {})].join(' | '));
+const me4 = () => String((ME && ME.uid) || 'x').replace(/[^a-z0-9]/gi, '').slice(0, 4).toLowerCase() || 'x';
 const nilaiOf = (h, p, f) => { const o = ovOf(h), x = o && o.nilai[p.id] && o.nilai[p.id][f]; if (h.nilai[p.id] && f in h.nilai[p.id] && ownWins(h, x)) return String(h.nilai[p.id][f] || ''); return x ? String(x.v || '') : String(p[f] || ''); };
 const kelOf = (h, p) => { const o = ovOf(h), x = o && o.kel[p.id]; if ((p.id in h.kel) && ownWins(h, x)) return h.kel[p.id]; return x ? x.v : (p.hasil || ''); };
 const nilaiLengkap = (h, ln, p) => (!ln.nilai || !!(nilaiOf(h, p, 'ut') || nilaiOf(h, p, 'up'))) && (!(ln.nilai && ln.evalT) || !!nilaiOf(h, p, 'et')) && (!ln.hasil || !!kelOf(h, p));
@@ -186,7 +207,23 @@ const nrKeys = (h, k, d, pfx = '') => { // pfx = awalan alat ('' bila bukan PAPA
 };
 const fm = (iso, o) => new Intl.DateTimeFormat('id-ID', o).format(new Date(iso + 'T00:00:00'));
 const tglPendek = i => fm(i, { day: 'numeric', month: 'short' });
+const mediaList = h => {
+  const out = [];
+  Object.keys(h.hadir).forEach(pid => Object.keys(h.hadir[pid]).forEach(d => { if (h.hadir[pid][d]) out.push([`s_${pid}_${d}`, h.hadir[pid][d]]); }));
+  Object.keys(h.foto).forEach(pid => { if (h.foto[pid]) out.push([`f_${pid}`, h.foto[pid]]); });
+  FOTO_KEYS.slice(1).forEach(fk => Object.keys(h[fk] || {}).forEach(pid => { if (h[fk][pid]) out.push([`${fMk(fk)}${pid}`, h[fk][pid]]); }));
+  if (h.ttdPic) out.push(['pic', h.ttdPic]);
+  if (h.n1) out.push(['n1', h.n1]);
+  if (h.n2) out.push(['n2', h.n2]);
+  Object.keys(h.nrs || {}).forEach(d => { if (h.nrs[d]) out.push([`nr_${d}`, h.nrs[d]]); });
+  Object.keys(h.hfoto || {}).forEach(d => (h.hfoto[d] || []).forEach(f => out.push([`d_${d}_${me4()}_${f.i}`, f.u])));
+  return out;
+};
 function withKl(kl, fn) { const o = P.kl; P.kl = kl; try { return fn(); } finally { P.kl = o; } }
+function ahliAuto(kid, k) { // penandatangan Ahli K3 Daftar Nilai dari Absensi Narasumber (sama dengan website, wrd.js ahliNilai); null = tidak ada, pakai isian manual
+  try { const W = window.Wrd; if (!W || !W.ahliNilai) return null; const e = wrdEv(kid, k), g = W.kelasGroups(e).find(x => x.ev.peserta.length), r = W.ahliNilai(g ? g.ev : e);
+    return r && r.auto ? r : null; } catch (e) { return null; }
+}
 function lapCek(kid) {
   const k = KEGS[kid], h = hOf(kid), ln = LAPK(k), papa = papaOf(k), days = k.tgl || [];
   const grp = papa ? klGroups(k) : [{ kl: undefined, n: (k.peserta || []).length }], secs = [];
@@ -263,7 +300,8 @@ function lapCek(kid) {
   // 6. Penandatangan Daftar Nilai
   if (ln.nilai) {
     const s = base('ttn', 'Penandatangan Daftar Nilai', 'ttn', null), jab = x => String(ln[x] || '').replace(/\n/g, ' ') || (x === 's1jab' ? 'Pengawas' : 'Ahli K3');
-    [['Kota (baris tanggal)', kotaOf(h, k).trim()], ['Nama ' + jab('s1jab'), lapNama(h, k, 's1', 'nama').trim()], ['TTD ' + jab('s1jab'), nTtd(h, 1, k)], ['Nama ' + jab('s2jab'), lapNama(h, k, 's2', 'nama').trim()], ['TTD ' + jab('s2jab'), nTtd(h, 2, k)]]
+    const ah = ahliAuto(kid, k); // Pengawas tidak dicetak lagi; Ahli K3 otomatis dari Absensi Narasumber (2026-12-27)
+    [['Kota (baris tanggal)', kotaOf(h, k).trim()], ['Nama Ahli K3', (ah && ah.nama) || lapNama(h, k, 's2', 'nama').trim()], ['TTD Ahli K3', ah ? !!ah.ttd : nTtd(h, 2, k)]]
       .forEach(([t, v]) => { s.total++; if (v) s.ok++; s.rows.push({ t, st: v ? 'ok' : 'bad', s: typeof v === 'string' ? v : '' }); });
     if (s.total > s.ok) s.kurang = `${s.total - s.ok} isian belum`;
     add(s);
@@ -274,6 +312,42 @@ function lapCek(kid) {
     if (!ok) s.kurang = 'belum ditandatangani'; add(s); }
   const nOk = secs.filter(s => s.st === 'ok').length, all = nOk === secs.length, avg = secs.reduce((a, s) => a + s.pct, 0) / (secs.length || 1);
   return { secs, nOk, all, pct: all ? 100 : Math.min(99, Math.floor(avg * 100)) };
+}
+const svgU = s => 'data:image/svg+xml;utf8,' + encodeURIComponent(s);
+const FLAG = {
+  sig: svgU('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 36"><text x="30" y="27" text-anchor="middle" font-family="Arial" font-size="26" fill="#2e7d5b">✔</text></svg>'),
+  foto: svgU('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><rect width="300" height="200" fill="#eef5f1"/><text x="150" y="95" text-anchor="middle" font-family="Arial" font-size="30" fill="#2e7d5b">✔ Foto sudah ada</text><text x="150" y="130" text-anchor="middle" font-family="Arial" font-size="20" fill="#5b7f6d">(website / PIC lain)</text></svg>')
+};
+const SFD = {}, SFP = {}, SFS = {}, SFT = {};
+function wrdEv(kid, k) { // susun "kegiatan" seperti di website dari data admin + isian PIC (HP ini & akun lain) + gambar
+  const h = hOf(kid), ov = ovOf(h), ln = LAPK(k), days = (k.tgl || []).slice(), arr = v => Array.isArray(v) ? v : Object.values(v || {});
+  const b3 = !!k.b3 || k.jenis === 'b3', jenis = k.jenis || (b3 ? 'b3' : (k.papa ? 'angkat' : '')), kls = kelasArr(k).filter(Boolean), sfd = SFD[kid] || {};
+  const n1 = h.n1 || xmGet(kid, 'n1') || wmGet(kid, 'n1') || (ln.s1ttd ? FLAG.sig : ''), n2 = h.n2 || xmGet(kid, 'n2') || wmGet(kid, 'n2') || (ln.s2ttd ? FLAG.sig : '');
+  const a = { kegiatan: k.kegiatan || k.nama || '', jenis, papa: !!k.papa, kelas: kls, hari: days, tanggal: days[0] || '', tanggal2: days[days.length - 1] || '', jamMulai: k.jamMulai || '', jamSelesai: k.jamSelesai || '', zona: k.zona || 'WIB', tempat: k.tempat || '', kota: k.kota || '',
+    tglTtd: k.tglTtd || '', jabatanTtd: k.jabTtd || '', namaTtd: k.namaTtd || h.ttdPicNama || (ov && ov.ttdNama) || '', ttd: h.ttdPic || xmGet(kid, 'pic') || wmGet(kid, 'pic') || (k.ttdWeb ? FLAG.sig : ''), barisKosong: k.bk || 0, damkar: !!k.damkar };
+  const peserta = (k.peserta || []).filter(p => (p.nama || '').trim()).map(p => {
+    const ttd = {}; days.forEach(d => { const u = (h.hadir[p.id] && h.hadir[p.id][d]) || xmGet(kid, `s_${p.id}_${d}`) || wmGet(kid, `s_${p.id}_${d}`); if (u) ttd[d] = u; else if (webT(p, d) || xT(h, p.id, d)) ttd[d] = FLAG.sig; });
+    const fo = key => (h[key] && h[key][p.id]) || xmGet(kid, fMk(key) + p.id) || wmGet(kid, fMk(key) + p.id) || ((webF(p, key) || xF(h, p.id, key)) ? FLAG.foto : '');
+    const sf = {}; days.forEach(d => ['p', 's'].forEach(s => { const u = sfd[`${p.id}~${d}~${s}`]; if (u) (sf[d] = sf[d] || {})[s] = u; }));
+    return { id: p.id, nama: p.nama, instansi: p.instansi || '', kelas: p.kelas || '', batal: isBatal(h, p), remedial: isRem(h, p), ut: nilaiOf(h, p, 'ut'), up: nilaiOf(h, p, 'up'), sm: nilaiOf(h, p, 'sm'), et: nilaiOf(h, p, 'et'), hasil: kelOf(h, p), foto: fo('foto'), foto2: fo('foto2'), foto3: fo('foto3'), foto4: fo('foto4'), foto5: fo('foto5'), foto6: fo('foto6'), ttd, sf };
+  });
+  const hari = {}, px = xmPlan(kid);
+  days.forEach(d => {
+    const own = (h.hfoto[d] || []).map(f => f.u), oth = px.filter(x => x.key.startsWith('d_' + d + '_')).sort((p, q) => p.key < q.key ? -1 : 1).map(x => xmGet(kid, x.key) || FLAG.foto), fotos = own.concat(oth, wmDay(kid, d).map(x => wmGet(kid, x))), tot = Math.max(+((ln.hn || {})[d]) || 0, fotos.length);
+    while (fotos.length < tot) fotos.push(FLAG.foto);
+    hari[d] = { materi: materiOf(h, k, d), fotos };
+  });
+  const row = (key) => { const r = nrOf(h, k, key, true), adm = nrAdmin(k, key); return { ...r, ttd: (h.nrs && h.nrs[key]) || xmGet(kid, 'nr_' + key) || wmGet(kid, 'nr_' + key) || (adm.ttd ? FLAG.sig : '') }; };
+  const keysOf = (pfx, adm) => { const s = new Set(adm.map(x => pfx + x)); [h.nr, h.nrs, ov && ov.nr].forEach(o => Object.keys(o || {}).forEach(x => { if (pfx ? x.startsWith(pfx) : !x.includes('~')) s.add(x); })); return [...s]; };
+  const nr = {}, nrk = {}, nrOff = {}, nrOffK = {};
+  if (b3) {
+    kls.forEach(l => { const kk = kelasKey(l), pf = kk + '~', o = {}; keysOf(pf, Object.keys((ln.nrk || {})[kk] || {})).forEach(key => { o[key.slice(pf.length)] = row(key); }); nrk[kk] = o; });
+    Object.keys(ln.nrOff || {}).forEach(key => { const m = NRK_RE.exec(key); if (ln.nrOff[key] && m[1]) (nrOffK[m[1]] = nrOffK[m[1]] || {})[m[2]] = 1; });
+  } else { keysOf('', Object.keys(ln.nr || {})).forEach(key => { nr[key] = row(key); }); Object.keys(ln.nrOff || {}).forEach(key => { if (ln.nrOff[key]) nrOff[key] = 1; }); }
+  const lap = { nilai: !!ln.nilai, evalT: !!ln.evalT, sem: semPic(k, ln), hasil: !!ln.hasil, harian: !!ln.harian, nara: !!ln.nara, selfie: !!ln.selfie, rundown: ln.rundown == null ? null : !!ln.rundown, batch: ln.batch || '', nKota: kotaOf(h, k), nTgl: ln.nTgl || '',
+    s1: { jab: ln.s1jab || '', nama: lapNama(h, k, 's1', 'nama'), nip: lapNama(h, k, 's1', 'nip'), ttd: n1 }, s2: { jab: ln.s2jab || '', nama: lapNama(h, k, 's2', 'nama'), nip: '', ttd: n2 }, hari, nr, nrk, nrOff, nrOffK };
+  const hk = {}; Object.entries(k.hk || {}).forEach(([kk, v]) => { hk[kk] = arr(v); });
+  return { id: kid, created: k.dibuat || 0, acara: a, peserta, lap, hkMap: hk };
 }
 window.PicProgres = {
   hitung(k, hasil) { // k = kegiatan (harus ada k.id); hasil = { uid: dh_hasil/{id}/{uid} } dari semua akun PIC
