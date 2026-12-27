@@ -49,10 +49,20 @@ export function waktuTxt(ms, zona) {
 export const tersubmit = l => !!(l && +l.selesai);
 /* Running dari aplikasi marketing (koordinator): permintaan kecil mk_runreq/{jid} = {pjk3: 'lpmi'|'jabar', d, t, by, nama} diproses panel admin web PJK3 itu
    (Admin Utama / LPMI01 untuk 'lpmi', Admin Utama / LPMI02 untuk 'jabar') -> kegiatan baru di Input Kegiatan Daftar Hadir, lalu mk_jadwal/{jid}/run. */
+/* Tanggal kegiatan dipilih satu per satu (2026-12-27, seperti Input Kegiatan Daftar Hadir): jadwal.hari = ['YYYY-MM-DD', ...] terurut, mulai/selesai = tanggal pertama/terakhir.
+   Jadwal lama tanpa hari = semua tanggal mulai..selesai. */
+export const MAKS_HARI = 35;
+export function hariJadwal(j) {
+  j = j || {}; const h = Array.isArray(j.hari) ? j.hari : typeof j.hari === 'string' ? j.hari.split(',') : null;
+  if (h && h.filter(Boolean).length) return [...new Set(h.filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)))].sort();
+  const out = []; if (!j.mulai) return out;
+  for (let t = new Date(j.mulai + 'T00:00:00Z'), e = new Date((j.selesai || j.mulai) + 'T00:00:00Z'); t <= e && out.length < MAKS_HARI; t.setUTCDate(t.getUTCDate() + 1)) out.push(t.toISOString().slice(0, 10));
+  return out;
+}
 export const PJK3_RUN = { lpmi: 'PJK3 LPMI', jabar: 'PJK3 LPMI JAWA BARAT' };
 export function runPayload(j, jid, links) { // data kegiatan untuk Daftar Hadir (TANPA NIK & berkas)
   const ps = []; (links || []).forEach(l => pesertaList(l).forEach(x => { const jj = l.jadwal || j; ps.push({ nama: x.nama || '', pt: x.pt || l.pt || '', kelas: kelasPeserta(x, jj), alat: x.alat || '', kls: x.kls || '', hp: x.hp || '', mk: l.mkNama || '', top: topTxt(l), mkp: (l.rid || '') + '/' + x.id }); }));
-  return { jid, jenis: j.jenis || 'lain', kelasDamkar: j.kelasDamkar || '', prog: j.prog || [], nama: j.nama || '', mulai: j.mulai, selesai: j.selesai || j.mulai, tempat: j.tempat || '', zona: j.zona || 'WITA', peserta: ps };
+  return { jid, jenis: j.jenis || 'lain', kelasDamkar: j.kelasDamkar || '', prog: j.prog || [], nama: j.nama || '', mulai: j.mulai, selesai: j.selesai || j.mulai, hari: hariJadwal(j), tempat: j.tempat || '', zona: j.zona || 'WITA', peserta: ps };
 }
 export const tertutup = l => !!l && Date.now() >= (+l.tutup || 0);
 
