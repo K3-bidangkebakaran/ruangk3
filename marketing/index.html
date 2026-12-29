@@ -410,8 +410,24 @@ function vLink(c) {
    Peserta dicocokkan lewat mkp = "<rid link>/<id peserta>" (dikirim saat Running), cadangan nama yang sama persis (kegiatan yang di-Running sebelum ini).
    PDF disusun di HP (surat/surat.js, pustaka dimuat saat tombol ditekan). */
 const SRT = {};
+/* 2026-12-29: jadwal yang TIDAK di-Running dari aplikasi marketing (kegiatan dibuat langsung di Input Kegiatan Daftar Hadir) dulu tidak pernah
+   menemukan SKL-nya. Cadangan: cari ringkasan surat dh_surat/{kid}/_ dengan hari terakhir (m1) & hari pertama (m0) sama,
+   PJK3 sama; dipakai hanya bila tepat satu yang cocok. Peserta lalu dicocokkan lewat nama yang sama persis (suratP). */
+const KIDC = {};
+function kidCari(j, jid) {
+  const hr = M.hariJadwal ? M.hariJadwal(j) : [j.mulai, j.selesai], m0 = hr[0] || j.mulai, m1 = hr[hr.length - 1] || j.selesai; if (!m1) return null;
+  const c = KIDC[jid];
+  if (!c || (!c.busy && Date.now() - c.t > 600000)) {
+    KIDC[jid] = { t: Date.now(), kid: c ? c.kid : null, busy: 1 };
+    M.withTimeout(get(query(P('dh_surat'), orderByChild('_/m1'), equalTo(m1))), 20000).then(x => {
+      const pj = j.pjk3 === 'jabar' ? 'jabar' : '', ks = Object.entries(x.val() || {}).filter(([, k]) => { const g = (k && k._) || {}; return (!g.jid || g.jid === jid) && g.m0 === m0 && ((g.pj === 'jabar' ? 'jabar' : '') === pj); });
+      KIDC[jid] = { t: Date.now(), kid: ks.length === 1 ? ks[0][0] : null }; if (ks.length === 1) render();
+    }).catch(() => { KIDC[jid] = { t: Date.now() - 540000, kid: c ? c.kid : null }; });
+  }
+  return KIDC[jid].kid;
+}
 function suratKeg(jid) {
-  const j = (S.jadwalAll || {})[jid] || S.jadwal[jid], kid = j && j.run && j.run.id; if (!kid) return null;
+  const j = (S.jadwalAll || {})[jid] || S.jadwal[jid], kid = j && ((j.run && j.run.id) || kidCari(j, jid)); if (!kid) return null;
   const c = SRT[kid];
   if (!c || (!c.busy && Date.now() - c.t > 120000)) {
     SRT[kid] = { t: Date.now(), d: c ? c.d : null, busy: 1 };
