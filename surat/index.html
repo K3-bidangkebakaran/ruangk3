@@ -94,7 +94,7 @@ function render() {
       ${S.lap ? `<div class="note">${S.lap}</div>` : ''}
     </div>
     <div class="kpi"><div><small>Kegiatan</small><b>${L.length}</b></div><div><small>Peserta lulus (surat terbit)</small><b>${n}</b></div></div>
-    ${L.length ? L.map(K => `<div class="keg"><div class="kh ${K.pj}"><div><h3>${esc(K.meta.k || K.ps[0].k)}<span class="pj">${PJN[K.pj]}</span></h3><small>${esc(SR.rentang(K.meta.m0, K.meta.m1))} · ${K.ps.length} peserta lulus</small></div>
+    ${L.length ? L.map(K => `<div class="keg"><div class="kh ${K.pj}"><div><h3>${esc(K.meta.k || K.ps[0].k)}<span class="pj">${PJN[K.pj]}</span>${K.meta.uji ? '<span class="pj" style="background:#fde68a;color:#92400e">PERCOBAAN · nomor terpisah</span>' : ''}</h3><small>${esc(SR.rentang(K.meta.m0, K.meta.m1))} · ${K.ps.length} peserta lulus</small></div>
         <div class="row"><button type="button" class="btn sm" data-all="skl" data-kid="${esc(K.kid)}">⬇ Semua SKL (PDF)</button><button type="button" class="btn sm" data-all="stf" data-kid="${esc(K.kid)}">⬇ Semua Sertifikat (PDF)</button></div></div>
         <div class="tw"><table><thead><tr><th>No</th><th>Nama peserta</th><th>Instansi</th><th>Kegiatan / program</th><th>No. SKL</th><th>No. Sertifikat</th><th></th></tr></thead><tbody>
         ${K.ps.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(String(r.n).toUpperCase())}</b></td><td>${esc(r.i || '-')}</td><td>${esc(r.k)}</td><td class="no">${esc(r.skl.no)}</td><td class="no">${esc(r.stf.no)}</td>
