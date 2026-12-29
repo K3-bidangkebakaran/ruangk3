@@ -837,6 +837,8 @@ body.kp-on .quick{display:none}
         <input id="f-tempat" data-k="tempat" placeholder="cth. Aula Training PT LPMI, Morowali"></div>
       <div class="field lvf"><label for="f-pjk3">Penyelenggara</label>
         <input id="f-pjk3" data-k="penyelenggara" list="dlPjk3" placeholder="PJK3 LPMI"><datalist id="dlPjk3"></datalist></div>
+      <div class="field lvf"><label for="f-ujisrt">Kegiatan percobaan</label>
+        <select id="f-ujisrt" data-k="ujiSurat"><option value="">Tidak (kegiatan sebenarnya)</option><option value="1">Ya, percobaan: SKL &amp; Sertifikat langsung terbit, nomor terpisah</option></select></div>
       <div class="lpn-box" id="lpnBox" hidden>
         <div class="lpn-t">Data Laporan Penyelenggaraan &amp; Berita Acara</div>
         <div class="field lvf" id="lpnSkpRow"><label for="f-bidskp">Bidang SKP</label>
@@ -6758,19 +6760,19 @@ const Surat = {
     return (g.kelas && m && (a.jenis === "angkat" || isB3(a))) ? m[1].trim() : jud;
   },
   data(ev) {
-    const a = ev.acara || {}, ps = {}, kini = isoOf(new Date()); let akhir = "", m0a = "";
+    const a = ev.acara || {}, ps = {}, kini = isoOf(new Date()), uji = a.ujiSurat ? 1 : 0; let akhir = "", m0a = ""; // uji = kegiatan percobaan (permintaan Adrian 2026-12-29): langsung terbit walau belum selesai, nomor dari penghitung terpisah dh_surat_no/uji_<tahun>
     for (const g of kelasGroups(ev)) {
       const hr = hariList(g.ev.acara).filter(Boolean); if (!hr.length) continue;
-      const m0 = hr[0], m1 = hr[hr.length - 1]; if (m1 > kini || m1 < this.MULAI) continue; // belum selesai / selesai sebelum SKL berlaku
+      const m0 = hr[0], m1 = hr[hr.length - 1]; if (!uji && (m1 > kini || m1 < this.MULAI)) continue; // belum selesai / selesai sebelum SKL berlaku
       const k = this.judul(ev, g);
       for (const p of g.ev.peserta) {
         const n = String(p.nama || "").replace(/\s+/g, " ").trim(); if (!n) continue;
-        ps[p.id] = { n, i: String(p.instansi || "").replace(/\s+/g, " ").trim(), k, m0, m1, kt: String(a.kota || a.tempat || "").trim(), tt: m1, me: String(a.metode || "").trim() || "Offline", pj: a.pjk3 === "jabar" ? "jabar" : "", ...(p.mkp ? { mkp: String(p.mkp) } : {}), ok: !p.batal && p.hasil === "lulus" ? 1 : 0 };
+        ps[p.id] = { n, i: String(p.instansi || "").replace(/\s+/g, " ").trim(), k, m0, m1, kt: String(a.kota || a.tempat || "").trim(), tt: m1, me: String(a.metode || "").trim() || "Offline", pj: a.pjk3 === "jabar" ? "jabar" : "", ...(p.mkp ? { mkp: String(p.mkp) } : {}), ...(uji ? { uji: 1 } : {}), ok: !p.batal && p.hasil === "lulus" ? 1 : 0 };
         if (m1 > akhir) akhir = m1; if (!m0a || m0 < m0a) m0a = m0;
       }
     }
     if (!akhir) return null;
-    return { ps, akhir, meta: { k: String(a.kegiatan || "").trim(), m0: m0a, m1: akhir, pj: a.pjk3 === "jabar" ? "jabar" : "", ...(a.mkJid ? { jid: a.mkJid } : {}) } };
+    return { ps, akhir, meta: { k: String(a.kegiatan || "").trim(), m0: m0a, m1: akhir, pj: a.pjk3 === "jabar" ? "jabar" : "", ...(a.mkJid ? { jid: a.mkJid } : {}), ...(uji ? { uji: 1 } : {}) } };
   },
   /* 2026-12-29: keterangan Lulus / Tidak lulus / Cancel dari APK PIC (dh_hasil/{kid}) dipasang langsung sebelum syarat surat diperiksa.
      Dulu hanya dari salinan kegiatan (perangkat / data.json Drive), sehingga kegiatan yang Lulus-nya diisi di APK tetapi belum tergabung
@@ -6806,7 +6808,7 @@ const Surat = {
       this.rep = { cek: 0, keg: [] };
       for (const { e, lok } of cand) {
         if (!e || !e.id || TOMBS.has(e.id) || Cloud.gone.has(e.id)) continue;
-        const hr = (e.hari || []).filter(Boolean), m0 = hr[0] || e.tanggal || "", m1 = hr[hr.length - 1] || e.tanggal2 || e.tanggal || ""; if (!m1 || m0 > kini || m1 < batas) continue; // selesai sebelum MULAI: tetap diperiksa (data() melewatinya) supaya surat yang terlanjur terbit dibuang bila tanggal dimundurkan
+        const hr = (e.hari || []).filter(Boolean), m0 = hr[0] || e.tanggal || "", m1 = hr[hr.length - 1] || e.tanggal2 || e.tanggal || ""; if (!m1 || m1 < batas) continue; // kegiatan yang belum mulai ikut diperiksa (bisa kegiatan percobaan); data() melewatinya bila bukan percobaan // selesai sebelum MULAI: tetap diperiksa (data() melewatinya) supaya surat yang terlanjur terbit dibuang bila tanggal dimundurkan
         if (!lok && m1 < this.MULAI && !(sig[e.id] && sig[e.id].s && sig[e.id].s !== "[{},null]")) continue; // kegiatan Drive lama tanpa surat: tidak perlu diunduh
         const HS = await this.hasilPic(e.id), hu = Object.values(HS || {}).reduce((m, h) => Math.max(m, +(h && h.upd) || 0), 0); // isian APK (Lulus/Cancel) dibaca langsung, tidak menunggu digabung ke data.json
         if (sig[e.id] && sig[e.id].u === e.updated && sig[e.id].d === kini && (sig[e.id].h || 0) === hu) continue; // tidak berubah sejak diperiksa hari ini
@@ -6844,7 +6846,7 @@ const Surat = {
   },
   async lepas(kid) { // kegiatan dihapus: surat dibuang, nomornya dikembalikan (antrean srt-bebas tahan gagal/offline)
     const d = Pic.d, cur = (await Pic.batas(d.get(Pic.r(`dh_surat/${kid}`)), 20000)).val() || {}, Q = (await idbGet("srt-bebas")) || [];
-    Object.keys(cur).forEach(pid => { const c = cur[pid]; if (pid === "_" || !c) return; ["skl", "stf"].forEach(j => { const no = c[j] && c[j].no, n = +(c[j] && c[j].n); const th = /\/(\d{4})$/.exec(String(no || "")); if (n && th) Q.push({ th: th[1], j, n }); }); });
+    Object.keys(cur).forEach(pid => { const c = cur[pid]; if (pid === "_" || !c) return; ["skl", "stf"].forEach(j => { const no = c[j] && c[j].no, n = +(c[j] && c[j].n); const th = /\/(\d{4})$/.exec(String(no || "")); if (n && th) Q.push({ th: (c.uji ? "uji_" : "") + th[1], j, n }); }); });
     await idbPut("srt-bebas", Q);
     if (Object.keys(cur).length) await Pic.batas(d.remove(Pic.r(`dh_surat/${kid}`)), 20000);
     await this.bebaskan();
@@ -6865,10 +6867,10 @@ const Surat = {
     if (!sama(cur._, W.meta)) up[`dh_surat/${kid}/_`] = W.meta;
     /* 2026-12-26 (permintaan Adrian): peserta yang dihapus dari kegiatan / tidak lulus lagi (termasuk tanda `cabut` lama) -> suratnya dibuang
        dan nomornya dikembalikan ke nomor bebas SEBELUM penerbitan baru, jadi nomor tidak terlompati. Lulus lagi = mendapat nomor baru. */
-    const lepas = Object.keys(cur).filter(pid => pid !== "_" && cur[pid] && (cur[pid].skl || cur[pid].stf) && (!W.ps[pid] || !W.ps[pid].ok || cur[pid].cabut));
+    const lepas = Object.keys(cur).filter(pid => pid !== "_" && cur[pid] && (cur[pid].skl || cur[pid].stf) && (!W.ps[pid] || !W.ps[pid].ok || cur[pid].cabut || !!cur[pid].uji !== !!W.ps[pid].uji));
     if (lepas.length) {
       const Q = (await idbGet("srt-bebas").catch(() => null)) || [], rm = {};
-      lepas.forEach(pid => { const c = cur[pid]; rm[`dh_surat/${kid}/${pid}`] = null; ["skl", "stf"].forEach(j => { const n = +(c[j] && c[j].n), th = /\/(\d{4})$/.exec(String((c[j] && c[j].no) || "")); if (n && th) Q.push({ th: th[1], j, n }); }); });
+      lepas.forEach(pid => { const c = cur[pid]; rm[`dh_surat/${kid}/${pid}`] = null; ["skl", "stf"].forEach(j => { const n = +(c[j] && c[j].n), th = /\/(\d{4})$/.exec(String((c[j] && c[j].no) || "")); if (n && th) Q.push({ th: (c.uji ? "uji_" : "") + th[1], j, n }); }); });
       await Pic.batas(d.update(d.ref(Pic.db, Pic.ROOT), rm), 20000); // gagal = dilempar, diulang di putaran berikutnya (nomor belum dibebaskan)
       await idbPut("srt-bebas", Q); lepas.forEach(pid => { delete cur[pid]; });
       await this.bebaskan().catch(() => { });
@@ -6887,7 +6889,7 @@ const Surat = {
       try {
         const kl = await Pic.batas(d.runTransaction(Pic.r(`dh_surat/${kid}/${pid}`), x => (x && (x.skl || (x.lock && x.lock !== this.dev && Date.now() - (x.lockT || 0) < 120000))) ? undefined : { ...(x || {}), lock: this.dev, lockT: Date.now() }), 20000);
         if (!kl.committed) continue; const kv = kl.snapshot.val() || {}; if (kv.skl || kv.lock !== this.dev) continue;
-        let v = null; const th = w.tt.slice(0, 4), nr = await Pic.batas(d.runTransaction(Pic.r(`dh_surat_no/${th}`), x => { const o = this.ambilNo(x); v = o.v; return o.x; }), 20000);
+        let v = null; const th = (w.uji ? "uji_" : "") + w.tt.slice(0, 4), nr = await Pic.batas(d.runTransaction(Pic.r(`dh_surat_no/${th}`), x => { const o = this.ambilNo(x); v = o.v; return o.x; }), 20000);
         if (!nr.committed || !v) { gagal = true; continue; }
         this.nBaru = (this.nBaru || 0) + 1;
         await Pic.batas(d.set(Pic.r(`dh_surat/${kid}/${pid}`), { ...isi(w), skl: { no: this.nomor("skl", v.skl, w.tt), n: v.skl }, stf: { no: this.nomor("stf", v.stf, w.tt), n: v.stf }, t: Date.now(), u: Date.now() }), 20000);
