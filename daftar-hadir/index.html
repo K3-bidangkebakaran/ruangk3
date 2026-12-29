@@ -6183,7 +6183,7 @@ const Pic = {
     if (!this.ready || !this.d) return;
     const mau = this.aktifIds(), H = this.hsub = this.hsub || new Map(), A = this.snapH = this.snapH || {}; this.hGot = this.hGot || new Set();
     for (const [kid, off] of [...H]) if (!mau.has(kid)) { try { off(); } catch (_) { } H.delete(kid); this.hGot.delete(kid); }
-    for (const kid of mau) if (!H.has(kid)) H.set(kid, this.d.onValue(this.r("dh_hasil/" + kid), snap => { const v = snap.val(); this.catatJeda(kid, v); if (v) A[kid] = v; else delete A[kid]; this.hGot.add(kid); this.kabarInduk(kid); if (this.hGot.size >= H.size) this.snapAll = A; /* status Selesai (selesaiKeg / Cloud.align) baru dipakai setelah semua pendengar menjawab */ this.snapT = Date.now(); this.pullSoon(); },
+    for (const kid of mau) if (!H.has(kid)) H.set(kid, this.d.onValue(this.r("dh_hasil/" + kid), snap => { const v = snap.val(); this.catatJeda(kid, v); if (v) A[kid] = v; else delete A[kid]; this.hGot.add(kid); this.kabarInduk(kid); if (typeof Surat !== "undefined" && this.hGot.size >= H.size) Surat.soon(20000); /* isian APK (Lulus / Selesai) berubah: periksa SKL lagi */ if (this.hGot.size >= H.size) this.snapAll = A; /* status Selesai (selesaiKeg / Cloud.align) baru dipakai setelah semua pendengar menjawab */ this.snapT = Date.now(); this.pullSoon(); },
       e => { this.err = /permission/i.test(String(e && e.message)) ? "rules" : "net"; H.delete(kid); this.status(); }));
   },
   /* Pengukur jeda sinkron (2026-12-27): isian PIC (cap waktu server `upd`) sampai di website berapa detik kemudian. Hanya isian baru (< 10 mnt). */
@@ -6772,6 +6772,21 @@ const Surat = {
     if (!akhir) return null;
     return { ps, akhir, meta: { k: String(a.kegiatan || "").trim(), m0: m0a, m1: akhir, pj: a.pjk3 === "jabar" ? "jabar" : "", ...(a.mkJid ? { jid: a.mkJid } : {}) } };
   },
+  /* 2026-12-29: keterangan Lulus / Tidak lulus / Cancel dari APK PIC (dh_hasil/{kid}) dipasang langsung sebelum syarat surat diperiksa.
+     Dulu hanya dari salinan kegiatan (perangkat / data.json Drive), sehingga kegiatan yang Lulus-nya diisi di APK tetapi belum tergabung
+     (kegiatan Selesai dibekukan, hanya ada di Drive, Apps Script lama) tidak pernah mendapat SKL. Aturan sama dengan Pic.merge: akun diurutkan upd, terbaru menang. */
+  async hasilPic(kid) {
+    const sn = Pic.snapH && Pic.snapH[kid]; if (sn) return sn;
+    try { return (await Pic.batas(Pic.d.get(Pic.r("dh_hasil/" + kid)), 20000)).val() || {}; } catch (_) { return {}; }
+  },
+  pasangPic(ev, HS) {
+    const by = new Map((ev.peserta || []).map(p => [p.id, p]));
+    Object.values(HS || {}).filter(h => h && typeof h === "object").sort((a, b) => (+a.upd || 0) - (+b.upd || 0)).forEach(h => {
+      Object.entries(h.kel || {}).forEach(([pid, x]) => { const p = by.get(pid); if (p) p.hasil = x === "lulus" || x === "tidak" ? x : ""; });
+      Object.entries(h.batal || {}).forEach(([pid, v]) => { const p = by.get(pid); if (p && typeof v === "boolean") p.batal = v; });
+    });
+    return ev;
+  },
   soon(ms) { clearTimeout(this.t); this.t = setTimeout(() => this.jalan().catch(() => { }), ms == null ? 4000 : ms); },
   start() { this.soon(45000); setInterval(() => this.soon(0), 4 * 60000); },
   async jalan() {
@@ -6793,21 +6808,23 @@ const Surat = {
         if (!e || !e.id || TOMBS.has(e.id) || Cloud.gone.has(e.id)) continue;
         const hr = (e.hari || []).filter(Boolean), m0 = hr[0] || e.tanggal || "", m1 = hr[hr.length - 1] || e.tanggal2 || e.tanggal || ""; if (!m1 || m0 > kini || m1 < batas) continue; // selesai sebelum MULAI: tetap diperiksa (data() melewatinya) supaya surat yang terlanjur terbit dibuang bila tanggal dimundurkan
         if (!lok && m1 < this.MULAI && !(sig[e.id] && sig[e.id].s && sig[e.id].s !== "[{},null]")) continue; // kegiatan Drive lama tanpa surat: tidak perlu diunduh
-        if (sig[e.id] && sig[e.id].u === e.updated && sig[e.id].d === kini) continue; // tidak berubah sejak diperiksa hari ini
+        const HS = await this.hasilPic(e.id), hu = Object.values(HS || {}).reduce((m, h) => Math.max(m, +(h && h.upd) || 0), 0); // isian APK (Lulus/Cancel) dibaca langsung, tidak menunggu digabung ke data.json
+        if (sig[e.id] && sig[e.id].u === e.updated && sig[e.id].d === kini && (sig[e.id].h || 0) === hu) continue; // tidak berubah sejak diperiksa hari ini
         let ev = null;
         if (lok) ev = e.id === S.id ? S : await idbGet("event:" + e.id);
         else { const c = await idbGet("dbev:" + e.id).catch(() => null); if (c && c.u === e.updated && c.ev) ev = c.ev; else { try { ev = await Cloud.fetchEvent(e.id, null, true); if (e.updated) idbPut("dbev:" + e.id, { u: e.updated, ev }).catch(() => { }); } catch (_) { ev = null; } } }
         if (!ev || !ev.acara) continue;
+        ev = this.pasangPic(JSON.parse(JSON.stringify(ev)), HS);
         this.rep.cek++;
         const W = this.data(ev) || { ps: {}, akhir: m1, meta: null }; // belum ada kelompok yang memenuhi (belum selesai / selesai sebelum MULAI): surat lama (bila ada) dibuang
         if (W.meta) this.rep.keg.push({ k: W.meta.k, m1: W.akhir, lulus: Object.values(W.ps).filter(w => w.ok).length });
-        list.push({ id: e.id, u: e.updated, W }); ev = null;
+        list.push({ id: e.id, u: e.updated, h: hu, W }); ev = null;
       }
       list.sort((a, b) => a.W.akhir.localeCompare(b.W.akhir) || String((a.W.meta || {}).m0 || "").localeCompare(String((b.W.meta || {}).m0 || ""))); // urut tanggal selesai: nomor berurutan antar kegiatan
       for (const x of list) {
         const s = JSON.stringify([x.W.ps, x.W.meta]);
-        if (sig[x.id] && sig[x.id].s === s) { sig[x.id].u = x.u; sig[x.id].d = kini; continue; }
-        if (await this.satu(x.id, x.W)) sig[x.id] = { u: x.u, s, d: kini };
+        if (sig[x.id] && sig[x.id].s === s) { sig[x.id].u = x.u; sig[x.id].d = kini; sig[x.id].h = x.h; continue; }
+        if (await this.satu(x.id, x.W)) sig[x.id] = { u: x.u, s, d: kini, h: x.h };
         await idbPut("srt-sig2", sig).catch(() => { });
       }
       await idbPut("srt-sig2", sig).catch(() => { }); this.err = "";
